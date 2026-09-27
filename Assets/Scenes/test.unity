@@ -136,6 +136,7 @@ GameObject:
   - component: {fileID: 330585549}
   - component: {fileID: 330585550}
   - component: {fileID: 330585551}
+  - component: {fileID: 330585553}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -227,8 +228,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   m_RenderShadows: 1
   m_RequiresDepthTextureOption: 2
   m_RequiresOpaqueTextureOption: 2
@@ -304,11 +305,13 @@ MonoBehaviour:
   vaultRenderer: {fileID: 1548335002}
   flyCameraController: {fileID: 330585548}
   targetCamera: {fileID: 330585545}
+  solarBodyRenderer: {fileID: 1548335005}
   clickSelectionAngleDegrees: 0.75
   enableGazeSelection: 1
   gazeSelectionAngleDegrees: 0.5
   gazeFocusSeconds: 2.25
   gazeScanIntervalSeconds: 0.08
+  zoomEnabled: 1
   detailDistance: 2.75
   approachDurationSeconds: 1.25
   minimumStartDiameter: 0.015
@@ -396,8 +399,43 @@ MonoBehaviour:
   localSkyController: {fileID: 1548335003}
   missionController: {fileID: 330585550}
   constellationOverlayRenderer: {fileID: 1548335004}
+  starDetailController: {fileID: 330585552}
+  constellationDrawingController: {fileID: 330585553}
   targetCamera: {fileID: 330585545}
   refreshIntervalSeconds: 0.1
+--- !u!114 &330585553
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330585543}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8e5b4095e6ae43f3b810d006f6be2c21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  vaultRenderer: {fileID: 1548335002}
+  flyCameraController: {fileID: 330585548}
+  starDetailController: {fileID: 330585552}
+  missionController: {fileID: 330585550}
+  constellationOverlayRenderer: {fileID: 1548335004}
+  targetCamera: {fileID: 330585545}
+  fallbackConstellationCode: Ori
+  clickSelectionAngleDegrees: 0.75
+  lineRadiusInset: 0.32
+  lineWidth: 0.07
+  maxArcStepDegrees: 2.5
+  failureDisplaySeconds: 1.5
+  successColor: {r: 0.15, g: 0.92, b: 1, a: 0.9}
+  failureColor: {r: 1, g: 0.06, b: 0.08, a: 1}
+  emissionStrength: 2.2
+  hardMode: 0
+  targetHintDiameter: 0.95
+  targetHintRadiusInset: 0.62
+  targetHintOpacity: 0.5
+  targetHintPulseScale: 0.12
+  targetHintColor: {r: 0.38, g: 0.88, b: 1, a: 1}
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
@@ -767,6 +805,8 @@ GameObject:
   - component: {fileID: 1548335002}
   - component: {fileID: 1548335003}
   - component: {fileID: 1548335004}
+  - component: {fileID: 1548335005}
+  - component: {fileID: 1548335006}
   m_Layer: 0
   m_Name: Celestial Vault Prototype
   m_TagString: Untagged
@@ -804,7 +844,7 @@ MonoBehaviour:
   catalogRelativePath: Data/hyg_stars.bytes
   starNamesRelativePath: Data/star_names.json
   magnitudeLimit: 7
-  excludeSun: 0
+  excludeSun: 1
   vaultRadius: 90
   yawOffsetDegrees: 0
   minStarSize: 0.025
@@ -839,8 +879,8 @@ MonoBehaviour:
   manualLongitudeDegrees: -106.4222214
   manualElevationMeters: 10
   initialLocationPreset: {fileID: 0}
-  timeMode: 0
-  fixedUtcIso8601: 2026-01-01T00:00:00Z
+  timeMode: 1
+  fixedUtcIso8601: 2026-08-17T19:00:00Z
   simulationSpeed: 60
   refreshIntervalSeconds: 0.5
   hideBelowHorizon: 1
@@ -865,11 +905,68 @@ MonoBehaviour:
   missionController: {fileID: 330585550}
   mode: 1
   lineRadiusInset: 0.2
-  tubeRadius: 0.055
   maxArcStepDegrees: 2.5
-  lineColor: {r: 0.2, g: 0.8, b: 1, a: 0.75}
+  lineColor: {r: 0.35, g: 0.6, b: 1, a: 0.8}
   emissionStrength: 1.45
   enableRuntimeToggleKey: 1
+  lineCoreWidthDegrees: 0.07
+  lineGlowWidthDegrees: 0.45
+  glowStrength: 0.35
+  starGapMinDegrees: 0.25
+  starGapMaxDegrees: 0.8
+  endFadeDegrees: 0.25
+  backgroundFigureOpacity: 0.4
+  fadeSeconds: 0.35
+--- !u!114 &1548335005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1548335000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 419b2c2e084b4a7ebed53bfdcd0016b7, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  vaultRenderer: {fileID: 1548335002}
+  localSkyController: {fileID: 1548335003}
+  visualAngularDiameterDegrees: 2.4
+  hideBelowHorizon: 1
+  refreshIntervalSeconds: 0.15
+--- !u!114 &1548335006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1548335000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da4c1e8a84c14e4691a3d303be556c6c, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  vaultRenderer: {fileID: 1548335002}
+  overlayRenderer: {fileID: 1548335004}
+  artEnabled: 1
+  enableRuntimeToggleKey: 1
+  artRadiusInset: 0.1
+  gridResolution: 8
+  artTint: {r: 0.85, g: 0.9, b: 1, a: 1}
+  artOpacity: 0.3
+  activeArtOpacity: 0.5
+  fadeSeconds: 0.4
+  revealSeconds: 1.4
+  glowTint: {r: 0.35, g: 0.5, b: 1, a: 1}
+  nebulaTint: {r: 0.68, g: 0.42, b: 1, a: 1}
+  glowStrength: 1.6
+  glowMipLevel: 3
+  shimmerStrength: 0.2
+  sparkleDensity: 64
+  sparkleAmount: 0.35
+  sparkleStrength: 1.2
+  twinkleSpeed: 1.5
+  revealEdgeStrength: 2.5
 --- !u!1 &1702873415
 GameObject:
   m_ObjectHideFlags: 0

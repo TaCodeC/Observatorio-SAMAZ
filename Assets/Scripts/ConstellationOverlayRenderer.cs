@@ -26,11 +26,18 @@ public enum ConstellationOverlayMode
 [DisallowMultipleComponent]
 public sealed class ConstellationOverlayRenderer : MonoBehaviour
 {
-    private const string FallbackShaderResourcePath = "Shaders/ConstellationLineURP";
-    private const int TubeSides = 4;
+    private const string FallbackShaderResourcePath = "Shaders/ConstellationFigureLineURP";
+    // Star gaps never shorten a segment below this arc, so short links stay visible.
+    private const float MinimumVisibleArcDegrees = 0.15f;
+    private const float FaintestGapMagnitude = 6f;
+    private const float BrightestGapMagnitude = -1f;
 
     private static readonly int LineColorId = Shader.PropertyToID("_LineColor");
     private static readonly int EmissionStrengthId = Shader.PropertyToID("_EmissionStrength");
+    private static readonly int OpacityId = Shader.PropertyToID("_Opacity");
+    private static readonly int CoreFractionId = Shader.PropertyToID("_CoreFraction");
+    private static readonly int GlowStrengthId = Shader.PropertyToID("_GlowStrength");
+    private static readonly int EndFadeDegreesId = Shader.PropertyToID("_EndFadeDegrees");
     private static readonly int SkyCenterId = Shader.PropertyToID("_SkyCenter");
     private static readonly int HorizonClipEnabledId = Shader.PropertyToID("_HorizonClipEnabled");
     private static readonly int HorizonClipHeightId = Shader.PropertyToID("_HorizonClipHeight");
@@ -43,13 +50,32 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
     [SerializeField] private ConstellationOverlayMode mode = ConstellationOverlayMode.Mission;
     [Tooltip("Las líneas quedan ligeramente delante de las estrellas para conservar legibilidad.")]
     [SerializeField, Min(0.001f)] private float lineRadiusInset = 0.2f;
-    [SerializeField, Min(0.005f)] private float tubeRadius = 0.055f;
     [SerializeField, Range(0.25f, 12f)] private float maxArcStepDegrees = 2.5f;
-    [SerializeField] private Color lineColor = new Color(0.2f, 0.8f, 1f, 0.75f);
+    [SerializeField] private Color lineColor = new Color(0.35f, 0.6f, 1f, 0.8f);
     [SerializeField, Min(0f)] private float emissionStrength = 1.45f;
     [SerializeField] private bool enableRuntimeToggleKey = true;
 
+    [Header("Estilo de línea")]
+    [Tooltip("Ancho angular del núcleo nítido de la línea, en grados.")]
+    [SerializeField, Range(0.01f, 1f)] private float lineCoreWidthDegrees = 0.07f;
+    [Tooltip("Ancho angular total de la cinta, halo incluido, en grados.")]
+    [SerializeField, Range(0.02f, 2f)] private float lineGlowWidthDegrees = 0.45f;
+    [Tooltip("Intensidad del halo suave alrededor del núcleo.")]
+    [SerializeField, Range(0f, 2f)] private float glowStrength = 0.35f;
+    [Tooltip("Hueco que deja la línea junto a una estrella tenue, en grados.")]
+    [SerializeField, Range(0f, 3f)] private float starGapMinDegrees = 0.25f;
+    [Tooltip("Hueco que deja la línea junto a una estrella muy brillante, en grados.")]
+    [SerializeField, Range(0f, 3f)] private float starGapMaxDegrees = 0.8f;
+    [Tooltip("Longitud del desvanecido en cada extremo de la línea, en grados.")]
+    [SerializeField, Range(0f, 2f)] private float endFadeDegrees = 0.25f;
+    [Tooltip("Opacidad de las figuras que no son la de la misión cuando se muestran todas.")]
+    [SerializeField, Range(0f, 1f)] private float backgroundFigureOpacity = 0.4f;
+    [Tooltip("Duración del fundido al mostrar u ocultar el trazado, en segundos.")]
+    [SerializeField, Range(0f, 3f)] private float fadeSeconds = 0.35f;
+
     private readonly List<Vector3> meshVertices = new List<Vector3>(8192);
+    private readonly List<Vector4> meshUvs = new List<Vector4>(8192);
+    private readonly List<Color> meshColors = new List<Color>(8192);
     private readonly List<int> meshTriangles = new List<int>(16384);
 
     private ConstellationLineCatalog catalog;
@@ -61,16 +87,18 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
     private int observedFrameRevision = int.MinValue;
     private ConstellationOverlayMode observedMode;
     private string observedTargetCode;
+    private string highlightedConstellationCode = string.Empty;
     private bool rebuildRequested = true;
     private bool loadFailureLogged;
     private int drawnSegmentCount;
     private int missingEndpointCount;
+    private float fadeOpacity;
 
     public ConstellationOverlayMode Mode => mode;
     public int DrawnSegmentCount => drawnSegmentCount;
     public int MissingEndpointCount => missingEndpointCount;
     public int LoadedFigureCount => catalog == null ? 0 : catalog.FigureCount;
-    public string ActiveConstellationCode => ResolveMissionConstellationCode();
+    public string ActiveConstellationCode => ResolveRenderedConstellationCode();
 
     public string ModeDisplayName
     {
@@ -92,7 +120,7 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
     {
         get
         {
-            string code = ResolveMissionConstellationCode();
+            string code = ResolveRenderedConstellationCode();
             if (string.IsNullOrWhiteSpace(code))
             {
                 return string.Empty;
@@ -131,9 +159,16 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
     private void OnValidate()
     {
         lineRadiusInset = Mathf.Max(0.001f, lineRadiusInset);
-        tubeRadius = Mathf.Max(0.005f, tubeRadius);
         maxArcStepDegrees = Mathf.Clamp(maxArcStepDegrees, 0.25f, 12f);
         emissionStrength = Mathf.Max(0f, emissionStrength);
+        lineCoreWidthDegrees = Mathf.Clamp(lineCoreWidthDegrees, 0.01f, 1f);
+        lineGlowWidthDegrees = Mathf.Clamp(lineGlowWidthDegrees, lineCoreWidthDegrees, 2f);
+        glowStrength = Mathf.Clamp(glowStrength, 0f, 2f);
+        starGapMinDegrees = Mathf.Clamp(starGapMinDegrees, 0f, 3f);
+        starGapMaxDegrees = Mathf.Clamp(starGapMaxDegrees, starGapMinDegrees, 3f);
+        endFadeDegrees = Mathf.Clamp(endFadeDegrees, 0f, 2f);
+        backgroundFigureOpacity = Mathf.Clamp01(backgroundFigureOpacity);
+        fadeSeconds = Mathf.Clamp(fadeSeconds, 0f, 3f);
         rebuildRequested = true;
     }
 
@@ -152,22 +187,36 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
         }
 
         int currentFrameRevision = vaultRenderer != null ? vaultRenderer.CelestialFrameRevision : int.MinValue;
-        string currentTargetCode = ResolveMissionConstellationCode();
-        if (rebuildRequested
-            || currentFrameRevision != observedFrameRevision
-            || mode != observedMode
-            || !string.Equals(currentTargetCode, observedTargetCode, StringComparison.OrdinalIgnoreCase))
+        string currentTargetCode = ResolveRenderedConstellationCode();
+        if (!rebuildRequested
+            && currentFrameRevision == observedFrameRevision
+            && mode == observedMode
+            && string.Equals(currentTargetCode, observedTargetCode, StringComparison.OrdinalIgnoreCase))
         {
-            RebuildMesh(currentTargetCode);
-            observedFrameRevision = currentFrameRevision;
-            observedMode = mode;
-            observedTargetCode = currentTargetCode;
-            rebuildRequested = false;
+            return;
         }
+
+        // Hiding keeps the previous mesh until the fade reaches zero; the rebuild that empties
+        // it happens on the first frame after the lines have fully dissolved.
+        bool fadingOut = mode == ConstellationOverlayMode.Hidden
+                         && fadeOpacity > 0f
+                         && runtimeMeshRenderer != null
+                         && runtimeMeshRenderer.enabled;
+        if (fadingOut)
+        {
+            return;
+        }
+
+        RebuildMesh(currentTargetCode);
+        observedFrameRevision = currentFrameRevision;
+        observedMode = mode;
+        observedTargetCode = currentTargetCode;
+        rebuildRequested = false;
     }
 
     private void LateUpdate()
     {
+        UpdateFade();
         UpdateMaterialProperties();
     }
 
@@ -196,6 +245,22 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
         }
 
         mode = newMode;
+        rebuildRequested = true;
+    }
+
+    /// <summary>
+    /// Temporarily overrides the mission figure shown by the TEST overlay. The drawing activity
+    /// uses this so its guide always matches the constellation the player is tracing.
+    /// </summary>
+    public void SetHighlightedConstellationCode(string constellationCode)
+    {
+        string normalizedCode = constellationCode?.Trim() ?? string.Empty;
+        if (string.Equals(highlightedConstellationCode, normalizedCode, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        highlightedConstellationCode = normalizedCode;
         rebuildRequested = true;
     }
 
@@ -262,14 +327,14 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
             Shader shader = Resources.Load<Shader>(FallbackShaderResourcePath);
             if (shader == null)
             {
-                shader = Shader.Find("Observatorio/ConstellationLineURP");
+                shader = Shader.Find("Observatorio/ConstellationFigureLineURP");
             }
 
             if (shader == null)
             {
                 if (!loadFailureLogged)
                 {
-                    Debug.LogError("No se encontró el shader Observatorio/ConstellationLineURP.", this);
+                    Debug.LogError("No se encontró el shader Observatorio/ConstellationFigureLineURP.", this);
                     loadFailureLogged = true;
                 }
 
@@ -315,6 +380,8 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
     private void RebuildMesh(string missionConstellationCode)
     {
         meshVertices.Clear();
+        meshUvs.Clear();
+        meshColors.Clear();
         meshTriangles.Clear();
         drawnSegmentCount = 0;
         missingEndpointCount = 0;
@@ -327,17 +394,25 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
 
         if (mode == ConstellationOverlayMode.All)
         {
+            // With every figure on screen the active one keeps full strength and the rest step
+            // back, so the mission target still reads first. Without a target none are dimmed.
+            bool hasActiveFigure = !string.IsNullOrWhiteSpace(missionConstellationCode);
+            Color activeColor = Color.white;
+            Color backgroundColor = new Color(1f, 1f, 1f, hasActiveFigure ? backgroundFigureOpacity : 1f);
             IReadOnlyList<ConstellationLineFigure> figures = catalog.Figures;
             for (int index = 0; index < figures.Count; index++)
             {
-                AppendFigure(figures[index]);
+                ConstellationLineFigure candidate = figures[index];
+                bool isActive = hasActiveFigure
+                                && string.Equals(candidate.Code, missionConstellationCode, StringComparison.OrdinalIgnoreCase);
+                AppendFigure(candidate, isActive ? activeColor : backgroundColor);
             }
         }
         else if (mode == ConstellationOverlayMode.Mission
                  && !string.IsNullOrWhiteSpace(missionConstellationCode)
                  && catalog.TryGetFigure(missionConstellationCode, out ConstellationLineFigure figure))
         {
-            AppendFigure(figure);
+            AppendFigure(figure, Color.white);
         }
 
         runtimeMesh.Clear(false);
@@ -349,6 +424,8 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
         }
 
         runtimeMesh.SetVertices(meshVertices);
+        runtimeMesh.SetUVs(0, meshUvs);
+        runtimeMesh.SetColors(meshColors);
         runtimeMesh.SetTriangles(meshTriangles, 0, false);
         float boundsDiameter = Mathf.Max(1f, vaultRenderer.VaultRadius * 2.1f);
         runtimeMesh.bounds = new Bounds(Vector3.zero, Vector3.one * boundsDiameter);
@@ -368,7 +445,7 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
         }
     }
 
-    private void AppendFigure(ConstellationLineFigure figure)
+    private void AppendFigure(ConstellationLineFigure figure, Color vertexColor)
     {
         IReadOnlyList<ConstellationLinePath> paths = figure.Polylines;
         for (int pathIndex = 0; pathIndex < paths.Count; pathIndex++)
@@ -376,20 +453,42 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
             IReadOnlyList<int> hipIds = paths[pathIndex].HipIds;
             for (int hipIndex = 0; hipIndex < hipIds.Count - 1; hipIndex++)
             {
-                if (!vaultRenderer.TryGetStarDirectionByHipId(hipIds[hipIndex], out Vector3 firstDirection, out _)
-                    || !vaultRenderer.TryGetStarDirectionByHipId(hipIds[hipIndex + 1], out Vector3 secondDirection, out _))
+                if (!vaultRenderer.TryGetStarByHipId(hipIds[hipIndex], out StellarVaultRenderer.StarInfo firstStar)
+                    || !vaultRenderer.TryGetStarByHipId(hipIds[hipIndex + 1], out StellarVaultRenderer.StarInfo secondStar))
                 {
                     missingEndpointCount++;
                     continue;
                 }
 
-                AppendGreatCircleTube(firstDirection, secondDirection);
+                AppendGreatCircleRibbon(
+                    firstStar.Direction,
+                    secondStar.Direction,
+                    CalculateStarGapDegrees(firstStar.Magnitude),
+                    CalculateStarGapDegrees(secondStar.Magnitude),
+                    vertexColor
+                );
                 drawnSegmentCount++;
             }
         }
     }
 
-    private void AppendGreatCircleTube(Vector3 firstDirection, Vector3 secondDirection)
+    private float CalculateStarGapDegrees(float magnitude)
+    {
+        if (float.IsNaN(magnitude) || float.IsInfinity(magnitude))
+        {
+            return starGapMinDegrees;
+        }
+
+        float brightness01 = Mathf.InverseLerp(FaintestGapMagnitude, BrightestGapMagnitude, magnitude);
+        return Mathf.Lerp(starGapMinDegrees, starGapMaxDegrees, brightness01);
+    }
+
+    private void AppendGreatCircleRibbon(
+        Vector3 firstDirection,
+        Vector3 secondDirection,
+        float startGapDegrees,
+        float endGapDegrees,
+        Color vertexColor)
     {
         float dot = Mathf.Clamp(Vector3.Dot(firstDirection, secondDirection), -1f, 1f);
         float arcDegrees = Mathf.Acos(dot) * Mathf.Rad2Deg;
@@ -407,42 +506,65 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
         }
 
         rotationAxis.Normalize();
-        int arcSteps = Mathf.Max(1, Mathf.CeilToInt(arcDegrees / maxArcStepDegrees));
+
+        float totalGap = startGapDegrees + endGapDegrees;
+        float availableGap = Mathf.Max(0f, arcDegrees - MinimumVisibleArcDegrees);
+        if (totalGap > availableGap)
+        {
+            float gapScale = totalGap > 0f ? availableGap / totalGap : 0f;
+            startGapDegrees *= gapScale;
+            endGapDegrees *= gapScale;
+        }
+
+        float visibleDegrees = arcDegrees - startGapDegrees - endGapDegrees;
+        int arcSteps = Mathf.Max(1, Mathf.CeilToInt(visibleDegrees / maxArcStepDegrees));
         float domeRadius = Mathf.Max(0.01f, vaultRenderer.VaultRadius - lineRadiusInset);
+        float halfWidth = Mathf.Tan(lineGlowWidthDegrees * 0.5f * Mathf.Deg2Rad) * domeRadius;
+        // The rotation axis is perpendicular to the whole arc, so offsetting along it yields a
+        // constant-width ribbon that faces the observer at the dome center.
+        Vector3 sideOffset = rotationAxis * halfWidth;
         int firstVertex = meshVertices.Count;
 
         for (int step = 0; step <= arcSteps; step++)
         {
             float interpolation = step / (float)arcSteps;
-            Vector3 direction = Quaternion.AngleAxis(arcDegrees * interpolation, rotationAxis) * firstDirection;
+            float degreesFromStart = visibleDegrees * interpolation;
+            float degreesToEnd = visibleDegrees - degreesFromStart;
+            Vector3 direction = Quaternion.AngleAxis(startGapDegrees + degreesFromStart, rotationAxis) * firstDirection;
             direction.Normalize();
-            Vector3 tangent = Vector3.Cross(rotationAxis, direction).normalized;
-            Vector3 bitangent = Vector3.Cross(tangent, direction).normalized;
             Vector3 center = direction * domeRadius;
 
-            for (int side = 0; side < TubeSides; side++)
-            {
-                float angle = side * (Mathf.PI * 2f / TubeSides);
-                Vector3 offset = (bitangent * Mathf.Cos(angle) + direction * Mathf.Sin(angle)) * tubeRadius;
-                meshVertices.Add(center + offset);
-            }
+            meshVertices.Add(center + sideOffset);
+            meshUvs.Add(new Vector4(1f, degreesFromStart, degreesToEnd, 0f));
+            meshColors.Add(vertexColor);
+
+            meshVertices.Add(center - sideOffset);
+            meshUvs.Add(new Vector4(-1f, degreesFromStart, degreesToEnd, 0f));
+            meshColors.Add(vertexColor);
         }
 
         for (int step = 0; step < arcSteps; step++)
         {
-            int currentRing = firstVertex + step * TubeSides;
-            int nextRing = currentRing + TubeSides;
-            for (int side = 0; side < TubeSides; side++)
-            {
-                int nextSide = (side + 1) % TubeSides;
-                meshTriangles.Add(currentRing + side);
-                meshTriangles.Add(nextRing + side);
-                meshTriangles.Add(nextRing + nextSide);
-                meshTriangles.Add(currentRing + side);
-                meshTriangles.Add(nextRing + nextSide);
-                meshTriangles.Add(currentRing + nextSide);
-            }
+            int current = firstVertex + step * 2;
+            meshTriangles.Add(current);
+            meshTriangles.Add(current + 2);
+            meshTriangles.Add(current + 3);
+            meshTriangles.Add(current);
+            meshTriangles.Add(current + 3);
+            meshTriangles.Add(current + 1);
         }
+    }
+
+    private void UpdateFade()
+    {
+        float targetOpacity = mode == ConstellationOverlayMode.Hidden ? 0f : 1f;
+        if (fadeSeconds <= 0f)
+        {
+            fadeOpacity = targetOpacity;
+            return;
+        }
+
+        fadeOpacity = Mathf.MoveTowards(fadeOpacity, targetOpacity, Time.unscaledDeltaTime / fadeSeconds);
     }
 
     private void UpdateMaterialProperties()
@@ -454,6 +576,10 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
 
         runtimeMaterial.SetColor(LineColorId, lineColor);
         runtimeMaterial.SetFloat(EmissionStrengthId, emissionStrength);
+        runtimeMaterial.SetFloat(OpacityId, fadeOpacity);
+        runtimeMaterial.SetFloat(CoreFractionId, Mathf.Clamp(lineCoreWidthDegrees / lineGlowWidthDegrees, 0.01f, 1f));
+        runtimeMaterial.SetFloat(GlowStrengthId, glowStrength);
+        runtimeMaterial.SetFloat(EndFadeDegreesId, endFadeDegrees);
         runtimeMaterial.SetVector(SkyCenterId, vaultRenderer != null ? vaultRenderer.SkyCenterWorldPosition : Vector3.zero);
         runtimeMaterial.SetFloat(
             HorizonClipEnabledId,
@@ -497,6 +623,13 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
         }
 
         return string.Empty;
+    }
+
+    private string ResolveRenderedConstellationCode()
+    {
+        return string.IsNullOrWhiteSpace(highlightedConstellationCode)
+            ? ResolveMissionConstellationCode()
+            : highlightedConstellationCode;
     }
 
     private void HandleRuntimeToggleKey()

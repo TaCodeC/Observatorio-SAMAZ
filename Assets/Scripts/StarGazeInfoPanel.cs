@@ -75,13 +75,26 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
             return;
         }
 
-        if (vaultRenderer == null || targetCamera == null)
+        if (targetCamera == null)
         {
             HidePanel();
             return;
         }
 
-        if (vaultRenderer.TryFindStarInView(targetCamera, maxSelectionAngleDegrees, out StellarVaultRenderer.StarInfo starInfo))
+        // Reuse the detail controller's query so the HUD recognizes the separately-rendered
+        // solar body as well as catalogue stars.
+        StellarVaultRenderer.StarInfo starInfo;
+        if (starDetailController != null && starDetailController.TryGetStarAtScreenPosition(
+                new Vector2(targetCamera.pixelWidth * 0.5f, targetCamera.pixelHeight * 0.5f),
+                maxSelectionAngleDegrees,
+                out starInfo))
+        {
+            ShowStar(starInfo, false, default);
+        }
+        else if (vaultRenderer != null && vaultRenderer.TryFindStarInView(
+                     targetCamera,
+                     maxSelectionAngleDegrees,
+                     out starInfo))
         {
             ShowStar(starInfo, false, default);
         }
@@ -236,6 +249,15 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
         StarDetailAppearance detailAppearance)
     {
         StringBuilder builder = new StringBuilder();
+        bool isSolarBody = starInfo.HipId < 0
+            && starInfo.Magnitude < -10f
+            && starInfo.DistanceParsecs <= 0.0001f;
+
+        if (isSolarBody)
+        {
+            builder.AppendLine("Cuerpo: el Sol");
+            builder.AppendLine("Posición: cielo local actual");
+        }
 
         if (starInfo.HipId > 0)
         {
@@ -258,7 +280,7 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
             builder.AppendLine($"Tipo espectral: {starInfo.SpectralType}");
         }
 
-        if (!string.IsNullOrWhiteSpace(starInfo.Constellation))
+        if (!isSolarBody && !string.IsNullOrWhiteSpace(starInfo.Constellation))
         {
             builder.AppendLine($"Constelacion IAU: {starInfo.Constellation.ToUpperInvariant()}");
         }

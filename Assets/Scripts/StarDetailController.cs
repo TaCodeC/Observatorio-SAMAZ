@@ -15,6 +15,7 @@ using UnityEngine.InputSystem;
 public sealed class StarDetailController : MonoBehaviour
 {
     private const string DetailShaderResourcePath = "Shaders/StarDetailURP";
+    private const string CoronaShaderResourcePath = "Shaders/StarCoronaURP";
 
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     private static readonly int CellColorId = Shader.PropertyToID("_CellColor");
@@ -22,13 +23,24 @@ public sealed class StarDetailController : MonoBehaviour
     private static readonly int EmissionStrengthId = Shader.PropertyToID("_EmissionStrength");
     private static readonly int GranulationScaleId = Shader.PropertyToID("_GranulationScale");
     private static readonly int GranulationSpeedId = Shader.PropertyToID("_GranulationSpeed");
+    private static readonly int SolarStyleId = Shader.PropertyToID("_SolarStyle");
     private static readonly int ActivityId = Shader.PropertyToID("_Activity");
+    private static readonly int ConvectionContrastId = Shader.PropertyToID("_ConvectionContrast");
+    private static readonly int SpotStrengthId = Shader.PropertyToID("_SpotStrength");
+    private static readonly int FaculaStrengthId = Shader.PropertyToID("_FaculaStrength");
+    private static readonly int LimbDarkeningId = Shader.PropertyToID("_LimbDarkening");
+    private static readonly int ChromosphereStrengthId = Shader.PropertyToID("_ChromosphereStrength");
     private static readonly int TimeSeedId = Shader.PropertyToID("_TimeSeed");
+    private static readonly int CoronaColorId = Shader.PropertyToID("_CoronaColor");
+    private static readonly int CoronaIntensityId = Shader.PropertyToID("_CoronaIntensity");
+    private static readonly int CoronaActivityId = Shader.PropertyToID("_Activity");
+    private static readonly int CoronaTimeSeedId = Shader.PropertyToID("_TimeSeed");
 
     [Header("Referencias")]
     [SerializeField] private StellarVaultRenderer vaultRenderer;
     [SerializeField] private StellarFlyCameraController flyCameraController;
     [SerializeField] private Camera targetCamera;
+    [SerializeField] private SolarBodyRenderer solarBodyRenderer;
 
     [Header("Selección")]
     [SerializeField, Range(0.1f, 5f)] private float clickSelectionAngleDegrees = 0.75f;
@@ -38,12 +50,16 @@ public sealed class StarDetailController : MonoBehaviour
     [SerializeField, Min(0.02f)] private float gazeScanIntervalSeconds = 0.08f;
 
     [Header("Vista de detalle")]
+    [Tooltip("Permite abrir la estrella seleccionada en primer plano. Se alterna con J en la escena TEST.")]
+    [SerializeField] private bool zoomEnabled = true;
     [SerializeField, Min(0.5f)] private float detailDistance = 2.75f;
     [SerializeField, Min(0.05f)] private float approachDurationSeconds = 1.25f;
     [SerializeField, Min(0.001f)] private float minimumStartDiameter = 0.015f;
 
     private GameObject detailSphereObject;
     private Material detailMaterial;
+    private GameObject coronaSphereObject;
+    private Material coronaMaterial;
     private StellarFlyCameraController subscribedFlyCameraController;
     private StellarVaultRenderer.StarInfo selectedStar;
     private StarDetailAppearance selectedAppearance;
@@ -57,11 +73,58 @@ public sealed class StarDetailController : MonoBehaviour
     private string gazeCandidateName = string.Empty;
     private DetailState detailState;
     private bool hasSelectedStar;
+    private bool coronaShaderMissingLogged;
 
     public bool HasSelectedStar => hasSelectedStar;
     public bool IsApproaching => detailState == DetailState.Approaching;
+    public bool ZoomEnabled => zoomEnabled;
     public StellarVaultRenderer.StarInfo SelectedStar => selectedStar;
     public StarDetailAppearance SelectedAppearance => selectedAppearance;
+
+    /// <summary>
+    /// Uses the same screen-ray query as the zoom interaction without opening the detail view.
+    /// Tutorial activities use it so a click always resolves the exact star the player aimed at.
+    /// </summary>
+    public bool TryGetStarAtScreenPosition(Vector2 screenPosition, out StellarVaultRenderer.StarInfo starInfo)
+    {
+        return TryGetStarAtScreenPosition(screenPosition, clickSelectionAngleDegrees, out starInfo);
+    }
+
+    public bool TryGetStarAtScreenPosition(
+        Vector2 screenPosition,
+        float selectionAngleDegrees,
+        out StellarVaultRenderer.StarInfo starInfo)
+    {
+        EnsureReferences();
+        if (targetCamera == null)
+        {
+            starInfo = default;
+            return false;
+        }
+
+        Ray clickRay = targetCamera.ScreenPointToRay(screenPosition);
+        if (solarBodyRenderer != null && solarBodyRenderer.TryFindSunInView(
+                clickRay.origin,
+                clickRay.direction,
+                selectionAngleDegrees,
+                out starInfo))
+        {
+            return true;
+        }
+
+        if (vaultRenderer == null)
+        {
+            starInfo = default;
+            return false;
+        }
+
+        return vaultRenderer.TryFindStarInView(
+            clickRay.origin,
+            clickRay.direction,
+            selectionAngleDegrees,
+            out starInfo
+        );
+    }
 
     private enum DetailState
     {
@@ -92,6 +155,11 @@ public sealed class StarDetailController : MonoBehaviour
     {
         UnsubscribeFromClickEvents();
 
+        if (coronaSphereObject != null)
+        {
+            Destroy(coronaSphereObject);
+        }
+
         if (detailSphereObject != null)
         {
             Destroy(detailSphereObject);
@@ -101,6 +169,12 @@ public sealed class StarDetailController : MonoBehaviour
         {
             Destroy(detailMaterial);
         }
+
+        if (coronaMaterial != null)
+        {
+            Destroy(coronaMaterial);
+        }
+
     }
 
     private void OnValidate()
@@ -123,6 +197,11 @@ public sealed class StarDetailController : MonoBehaviour
 
         EnsureReferences();
         SubscribeToClickEvents();
+
+        if (WasZoomTogglePressed())
+        {
+            SetZoomEnabled(!zoomEnabled);
+        }
 
         if (WasDismissPressed())
         {
@@ -172,6 +251,11 @@ public sealed class StarDetailController : MonoBehaviour
     /// </summary>
     public bool SelectStar(StellarVaultRenderer.StarInfo starInfo)
     {
+        if (!zoomEnabled)
+        {
+            return false;
+        }
+
         if (!EnsureDetailSphere())
         {
             return false;
@@ -216,19 +300,27 @@ public sealed class StarDetailController : MonoBehaviour
         }
     }
 
-    private void HandleWorldClick(Vector2 screenPosition)
+    /// <summary>
+    /// Enables or disables the close inspection effect without changing the catalogue or its
+    /// click query. Disabling also removes an already displayed detail sphere immediately.
+    /// </summary>
+    public void SetZoomEnabled(bool value)
     {
-        if (vaultRenderer == null || targetCamera == null)
+        if (zoomEnabled == value)
         {
             return;
         }
 
-        Ray clickRay = targetCamera.ScreenPointToRay(screenPosition);
-        if (vaultRenderer.TryFindStarInView(
-                clickRay.origin,
-                clickRay.direction,
-                clickSelectionAngleDegrees,
-                out StellarVaultRenderer.StarInfo starInfo))
+        zoomEnabled = value;
+        if (!zoomEnabled)
+        {
+            DismissSelection();
+        }
+    }
+
+    private void HandleWorldClick(Vector2 screenPosition)
+    {
+        if (TryGetStarAtScreenPosition(screenPosition, out StellarVaultRenderer.StarInfo starInfo))
         {
             SelectStar(starInfo);
         }
@@ -236,7 +328,7 @@ public sealed class StarDetailController : MonoBehaviour
 
     private void UpdateGazeSelection()
     {
-        if (!enableGazeSelection || vaultRenderer == null || targetCamera == null)
+        if (!enableGazeSelection || targetCamera == null)
         {
             ResetGazeCandidate();
             return;
@@ -252,7 +344,10 @@ public sealed class StarDetailController : MonoBehaviour
         lastGazeScanTime = now;
         nextGazeScanTime = now + gazeScanIntervalSeconds;
 
-        if (!vaultRenderer.TryFindStarInView(targetCamera, gazeSelectionAngleDegrees, out StellarVaultRenderer.StarInfo starInfo))
+        if (!TryGetStarAtScreenPosition(
+                new Vector2(targetCamera.pixelWidth * 0.5f, targetCamera.pixelHeight * 0.5f),
+                gazeSelectionAngleDegrees,
+                out StellarVaultRenderer.StarInfo starInfo))
         {
             ResetGazeCandidate();
             return;
@@ -306,6 +401,11 @@ public sealed class StarDetailController : MonoBehaviour
         {
             flyCameraController = GetComponent<StellarFlyCameraController>();
         }
+
+        if (solarBodyRenderer == null)
+        {
+            solarBodyRenderer = FindFirstObjectByType<SolarBodyRenderer>();
+        }
     }
 
     private void SubscribeToClickEvents()
@@ -337,6 +437,7 @@ public sealed class StarDetailController : MonoBehaviour
     {
         if (detailSphereObject != null && detailMaterial != null)
         {
+            EnsureCoronaShell();
             return true;
         }
 
@@ -374,9 +475,64 @@ public sealed class StarDetailController : MonoBehaviour
         meshRenderer.receiveShadows = false;
         meshRenderer.lightProbeUsage = LightProbeUsage.Off;
         meshRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        meshRenderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
 
+        EnsureCoronaShell();
         detailSphereObject.SetActive(false);
         return true;
+    }
+
+    private void EnsureCoronaShell()
+    {
+        if (detailSphereObject == null || (coronaSphereObject != null && coronaMaterial != null))
+        {
+            return;
+        }
+
+        Shader shader = Resources.Load<Shader>(CoronaShaderResourcePath);
+        if (shader == null)
+        {
+            shader = Shader.Find("Observatorio/StarCoronaURP");
+        }
+
+        if (shader == null)
+        {
+            if (!coronaShaderMissingLogged)
+            {
+                Debug.LogWarning("No se encontró el shader Observatorio/StarCoronaURP para el halo estelar.", this);
+                coronaShaderMissingLogged = true;
+            }
+
+            return;
+        }
+
+        coronaMaterial = new Material(shader)
+        {
+            name = "Runtime Star Corona Material",
+            hideFlags = HideFlags.HideAndDontSave
+        };
+
+        coronaSphereObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        coronaSphereObject.name = "Selected Star Corona";
+        coronaSphereObject.hideFlags = HideFlags.HideAndDontSave;
+        coronaSphereObject.transform.SetParent(detailSphereObject.transform, false);
+        coronaSphereObject.transform.localPosition = Vector3.zero;
+        coronaSphereObject.transform.localRotation = Quaternion.identity;
+        coronaSphereObject.transform.localScale = Vector3.one * 1.28f;
+
+        Collider collider = coronaSphereObject.GetComponent<Collider>();
+        if (collider != null)
+        {
+            Destroy(collider);
+        }
+
+        MeshRenderer meshRenderer = coronaSphereObject.GetComponent<MeshRenderer>();
+        meshRenderer.sharedMaterial = coronaMaterial;
+        meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        meshRenderer.receiveShadows = false;
+        meshRenderer.lightProbeUsage = LightProbeUsage.Off;
+        meshRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        meshRenderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
     }
 
     private void ApplyAppearance(StarDetailAppearance appearance)
@@ -392,15 +548,39 @@ public sealed class StarDetailController : MonoBehaviour
         detailMaterial.SetFloat(EmissionStrengthId, appearance.EmissionStrength);
         detailMaterial.SetFloat(GranulationScaleId, appearance.GranulationScale);
         detailMaterial.SetFloat(GranulationSpeedId, appearance.GranulationSpeed);
+        detailMaterial.SetFloat(SolarStyleId, IsSolarBody(selectedStar) ? 1f : 0f);
         detailMaterial.SetFloat(ActivityId, appearance.Activity);
+        detailMaterial.SetFloat(ConvectionContrastId, appearance.ConvectionContrast);
+        detailMaterial.SetFloat(SpotStrengthId, appearance.SpotStrength);
+        detailMaterial.SetFloat(FaculaStrengthId, appearance.FaculaStrength);
+        detailMaterial.SetFloat(LimbDarkeningId, appearance.LimbDarkening);
+        detailMaterial.SetFloat(ChromosphereStrengthId, appearance.ChromosphereStrength);
         detailMaterial.SetFloat(TimeSeedId, appearance.TimeSeed);
+
+        if (coronaMaterial != null)
+        {
+            // The corona is near-white; the warm red rim belongs to the chromosphere.
+            coronaMaterial.SetColor(CoronaColorId, Color.Lerp(appearance.PhotosphereColor, Color.white, 0.78f));
+            coronaMaterial.SetFloat(CoronaIntensityId, appearance.CoronaIntensity);
+            coronaMaterial.SetFloat(CoronaActivityId, appearance.Activity);
+            coronaMaterial.SetFloat(CoronaTimeSeedId, appearance.TimeSeed);
+        }
+
     }
 
     private static bool IsSameStar(StellarVaultRenderer.StarInfo first, StellarVaultRenderer.StarInfo second)
     {
-        return first.HipId > 0 && first.HipId == second.HipId
+        return IsSolarBody(first) && IsSolarBody(second)
+            || first.HipId > 0 && first.HipId == second.HipId
             || (first.HipId <= 0 && second.HipId <= 0
                 && first.EquatorialJ2000Direction == second.EquatorialJ2000Direction);
+    }
+
+    private static bool IsSolarBody(StellarVaultRenderer.StarInfo starInfo)
+    {
+        return starInfo.HipId < 0
+            && starInfo.Magnitude < -10f
+            && starInfo.DistanceParsecs <= 0.0001f;
     }
 
     private static bool WasDismissPressed()
@@ -414,6 +594,22 @@ public sealed class StarDetailController : MonoBehaviour
 #endif
 #if ENABLE_LEGACY_INPUT_MANAGER
         return Input.GetKeyDown(KeyCode.Escape);
+#else
+        return false;
+#endif
+    }
+
+    private static bool WasZoomTogglePressed()
+    {
+#if ENABLE_INPUT_SYSTEM
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard != null)
+        {
+            return keyboard.jKey.wasPressedThisFrame;
+        }
+#endif
+#if ENABLE_LEGACY_INPUT_MANAGER
+        return Input.GetKeyDown(KeyCode.J);
 #else
         return false;
 #endif

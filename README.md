@@ -100,6 +100,21 @@ El script solo usa la biblioteca estándar de Python. Sin `pip install` de nada.
 
 Los datos provienen del [catálogo HYG](https://github.com/astronexus/HYG-Database) (CC BY-SA), que combina los catálogos Hipparcos, Yale Bright Star y Gliese.
 
+### Constelaciones (líneas e ilustraciones)
+
+```bash
+# Descarga la cultura celeste "modern" de Stellarium (commit fijado y verificado por SHA-256)
+python3 Tools/import_stellarium_modern_constellations.py
+
+# Sólo las líneas, sin descargar ilustraciones
+python3 Tools/import_stellarium_modern_constellations.py --skip-art
+```
+
+Genera en `Assets/Resources/Constellations/`:
+
+- **`ModernConstellationLines.json`** — topología de figuras como secuencias de HIP (CC BY-SA 4.0).
+- **`ModernConstellationArt.json`** + **`Art/*.png`** — las 85 ilustraciones de Johan Meuris sin modificar (Free Art License) y sus tres estrellas ancla. Ver `Docs/ThirdPartyNotices.md`.
+
 ---
 
 ## Estructura del proyecto
@@ -116,7 +131,8 @@ Observatorio-SAMAZ/
 ├── Packages/                    # Dependencias de Unity
 ├── ProjectSettings/             # Configuración del proyecto
 ├── Tools/
-│   └── hyg_to_bytes.py          # Script de conversión HYG → binario
+│   ├── hyg_to_bytes.py          # Script de conversión HYG → binario
+│   └── import_stellarium_modern_constellations.py  # Líneas e ilustraciones de Stellarium
 └── README.md
 ```
 

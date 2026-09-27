@@ -1,0 +1,2052 @@
+{
+  "schemaVersion": 1,
+  "skyCulture": "modern",
+  "sourceName": "Stellarium modern sky culture",
+  "sourceRepository": "https://github.com/Stellarium/stellarium",
+  "sourceCommit": "daace2add6a1bf886e8ee1934f51e9c69f818d18",
+  "sourceFileSha256": "1f2f5ffd6c9e25a7d0dcfdbf1f756e2db03dd3b8ed4ec016a2839b09f6b0fe1e",
+  "artAuthor": "Johan Meuris",
+  "artLicense": "Free Art License 1.3",
+  "figures": [
+    {
+      "code": "And",
+      "texture": "andromeda",
+      "fileSha256": "1e631fa6846b3805b9708b03089cf38df160b51a2ca50b7ec17dcd1e8e55eefb",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 198,
+          "y": 215,
+          "hip": 3881
+        },
+        {
+          "x": 337,
+          "y": 136,
+          "hip": 3092
+        },
+        {
+          "x": 224,
+          "y": 428,
+          "hip": 9640
+        }
+      ]
+    },
+    {
+      "code": "Ant",
+      "texture": "antlia",
+      "fileSha256": "54d70b95614ef0f3a937e6ae49eadb798eb58b0cddd2db6c346849a1e3eed41d",
+      "width": 128,
+      "height": 128,
+      "anchors": [
+        {
+          "x": 4,
+          "y": 84,
+          "hip": 51172
+        },
+        {
+          "x": 72,
+          "y": 69,
+          "hip": 47758
+        },
+        {
+          "x": 42,
+          "y": 120,
+          "hip": 48926
+        }
+      ]
+    },
+    {
+      "code": "Aps",
+      "texture": "apus",
+      "fileSha256": "521a9258b2e067b722ffbe19b6b4947bea03fa52175be9c127d96261cf0cc5e0",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 66,
+          "y": 60,
+          "hip": 81852
+        },
+        {
+          "x": 76,
+          "y": 87,
+          "hip": 81065
+        },
+        {
+          "x": 163,
+          "y": 110,
+          "hip": 72370
+        }
+      ]
+    },
+    {
+      "code": "Aql",
+      "texture": "aquila",
+      "fileSha256": "c627aca0719e0e771114661289ce8b651df891f8aa8c6ebe338d13b986eae7db",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 163,
+          "y": 232,
+          "hip": 97649
+        },
+        {
+          "x": 385,
+          "y": 131,
+          "hip": 93244
+        },
+        {
+          "x": 397,
+          "y": 397,
+          "hip": 93805
+        }
+      ]
+    },
+    {
+      "code": "Aqr",
+      "texture": "aquarius",
+      "fileSha256": "775c2a9b2758e6b2dd4b9aee9c67ea9666021107f55f19eb58d4a49f66f81e6d",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 144,
+          "y": 464,
+          "hip": 115438
+        },
+        {
+          "x": 179,
+          "y": 98,
+          "hip": 109074
+        },
+        {
+          "x": 465,
+          "y": 49,
+          "hip": 102618
+        }
+      ]
+    },
+    {
+      "code": "Ara",
+      "texture": "ara",
+      "fileSha256": "47abcf063c4e35e4c0938bb8c56ca42f9ffdb696e206913b46d74a4ee35ce766",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 98,
+          "y": 70,
+          "hip": 83081
+        },
+        {
+          "x": 191,
+          "y": 93,
+          "hip": 85727
+        },
+        {
+          "x": 107,
+          "y": 249,
+          "hip": 88714
+        }
+      ]
+    },
+    {
+      "code": "Ari",
+      "texture": "aries",
+      "fileSha256": "70158bca8ab737c5529707be030a77d99ec0f0a0cec00c640396a1ebbdf26d5e",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 12,
+          "y": 130,
+          "hip": 13209
+        },
+        {
+          "x": 58,
+          "y": 206,
+          "hip": 13914
+        },
+        {
+          "x": 210,
+          "y": 47,
+          "hip": 8832
+        }
+      ]
+    },
+    {
+      "code": "Aur",
+      "texture": "auriga",
+      "fileSha256": "059dfbbce1388bab8f9ad3ccf86bcd3b060f3eb9e0d09ca1b96d13b064ef2c8e",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 196,
+          "y": 189,
+          "hip": 28380
+        },
+        {
+          "x": 419,
+          "y": 208,
+          "hip": 24608
+        },
+        {
+          "x": 290,
+          "y": 423,
+          "hip": 23015
+        }
+      ]
+    },
+    {
+      "code": "Boo",
+      "texture": "bootes",
+      "fileSha256": "dc958bf2f6e4779302df7a890e24c028fb037d7bb6d5963f820abaae8fee0a78",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 225,
+          "y": 222,
+          "hip": 72105
+        },
+        {
+          "x": 365,
+          "y": 184,
+          "hip": 71075
+        },
+        {
+          "x": 207,
+          "y": 401,
+          "hip": 67927
+        }
+      ]
+    },
+    {
+      "code": "CMa",
+      "texture": "canis-major",
+      "fileSha256": "802bd40c4e93c540e2fa601f1363fff4d6145575b91e441846ae8959bc238298",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 21,
+          "y": 347,
+          "hip": 35904
+        },
+        {
+          "x": 321,
+          "y": 24,
+          "hip": 33160
+        },
+        {
+          "x": 318,
+          "y": 492,
+          "hip": 30122
+        }
+      ]
+    },
+    {
+      "code": "CMi",
+      "texture": "canis-minor",
+      "fileSha256": "198114abce3010a74f7804dcdfb0004b3ba1a2aa2e805463b23be373c8c3dd96",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 96,
+          "y": 43,
+          "hip": 37921
+        },
+        {
+          "x": 101,
+          "y": 171,
+          "hip": 37279
+        },
+        {
+          "x": 184,
+          "y": 124,
+          "hip": 36188
+        }
+      ]
+    },
+    {
+      "code": "CVn",
+      "texture": "canes-venatici",
+      "fileSha256": "4cefc086d9500502b2172e3aae15800233a62c86203f4ef17c57dea024289d1c",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 117,
+          "y": 113,
+          "hip": 63901
+        },
+        {
+          "x": 206,
+          "y": 40,
+          "hip": 61317
+        },
+        {
+          "x": 207,
+          "y": 152,
+          "hip": 61309
+        }
+      ]
+    },
+    {
+      "code": "Cae",
+      "texture": "caelum",
+      "fileSha256": "e5a7dc7a01770e98ee15b7b8065952b460eb53b68967e5b21414893db40fed60",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 16,
+          "y": 231,
+          "hip": 21060
+        },
+        {
+          "x": 76,
+          "y": 145,
+          "hip": 21770
+        },
+        {
+          "x": 199,
+          "y": 75,
+          "hip": 21861
+        }
+      ]
+    },
+    {
+      "code": "Cam",
+      "texture": "camelopardalis",
+      "fileSha256": "18490202bf130ba4bfbeda97e20c3ab841b153d12e7c59a08cc3131230a273a8",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 77,
+          "y": 46,
+          "hip": 25110
+        },
+        {
+          "x": 128,
+          "y": 135,
+          "hip": 22783
+        },
+        {
+          "x": 219,
+          "y": 136,
+          "hip": 16228
+        }
+      ]
+    },
+    {
+      "code": "Cap",
+      "texture": "capricornus",
+      "fileSha256": "7135358cd50bbc2717a8f7e3ce3fa47431261e7cee01d21d26688b2aca8424f7",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 15,
+          "y": 436,
+          "hip": 107556
+        },
+        {
+          "x": 403,
+          "y": 7,
+          "hip": 100064
+        },
+        {
+          "x": 460,
+          "y": 438,
+          "hip": 102978
+        }
+      ]
+    },
+    {
+      "code": "Car",
+      "texture": "argonavis",
+      "fileSha256": "6445e77a9e878e1fcedf738ac85d9b3162708defe37113dfd4f41879cb1d519f",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 202,
+          "y": 455,
+          "hip": 45238
+        },
+        {
+          "x": 62,
+          "y": 216,
+          "hip": 50191
+        },
+        {
+          "x": 298,
+          "y": 22,
+          "hip": 39757
+        }
+      ]
+    },
+    {
+      "code": "Cas",
+      "texture": "cassiopeia",
+      "fileSha256": "e0cf5e4d328b0105a44aea2001a9fc9a5e6cb99f041a29242d9d4e331410f004",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 390,
+          "y": 336,
+          "hip": 8886
+        },
+        {
+          "x": 163,
+          "y": 156,
+          "hip": 3179
+        },
+        {
+          "x": 73,
+          "y": 243,
+          "hip": 746
+        }
+      ]
+    },
+    {
+      "code": "Cen",
+      "texture": "centaurus",
+      "fileSha256": "76c4e6b98f224ad7e4853e46be5c7b897dfb344f7e495a321a9a711ddd5cc232",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 118,
+          "y": 157,
+          "hip": 68933
+        },
+        {
+          "x": 194,
+          "y": 444,
+          "hip": 71683
+        },
+        {
+          "x": 463,
+          "y": 412,
+          "hip": 56561
+        }
+      ]
+    },
+    {
+      "code": "Cep",
+      "texture": "cepheus",
+      "fileSha256": "3efd152711397e3424e220f6a2ead2e590ce9782a7de9eac8f009100457198b6",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 60,
+          "y": 335,
+          "hip": 116727
+        },
+        {
+          "x": 125,
+          "y": 170,
+          "hip": 106032
+        },
+        {
+          "x": 335,
+          "y": 147,
+          "hip": 109492
+        }
+      ]
+    },
+    {
+      "code": "Cet",
+      "texture": "cetus",
+      "fileSha256": "794eef84ea06637886179d5384b0b1446b91978f3215f28ddf272b5b91a8e3d2",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 87,
+          "y": 63,
+          "hip": 14143
+        },
+        {
+          "x": 28,
+          "y": 274,
+          "hip": 12770
+        },
+        {
+          "x": 412,
+          "y": 440,
+          "hip": 1562
+        }
+      ]
+    },
+    {
+      "code": "Cha",
+      "texture": "chamaeleon",
+      "fileSha256": "07d3f1dc0b38a295729f7116e1cbbf97b1d3c8b530b41f0fc162ca9c95f7153a",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 29,
+          "y": 214,
+          "hip": 60000
+        },
+        {
+          "x": 73,
+          "y": 123,
+          "hip": 51839
+        },
+        {
+          "x": 184,
+          "y": 33,
+          "hip": 40702
+        }
+      ]
+    },
+    {
+      "code": "Cir",
+      "texture": "circinus",
+      "fileSha256": "40aa1396ce2cbc2b6009fd088b04256ea807081d7d37ffda5f815c2fb8002709",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 5,
+          "y": 36,
+          "hip": 75323
+        },
+        {
+          "x": 39,
+          "y": 11,
+          "hip": 74824
+        },
+        {
+          "x": 235,
+          "y": 239,
+          "hip": 71908
+        }
+      ]
+    },
+    {
+      "code": "Cnc",
+      "texture": "cancer",
+      "fileSha256": "4d8b1123815f81fa99ceab520141e2225c466f5e48ca5e82ab9742ef8902d7ef",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 29,
+          "y": 166,
+          "hip": 44066
+        },
+        {
+          "x": 101,
+          "y": 255,
+          "hip": 40526
+        },
+        {
+          "x": 206,
+          "y": 91,
+          "hip": 40843
+        }
+      ]
+    },
+    {
+      "code": "Col",
+      "texture": "columba",
+      "fileSha256": "6cc00cc6477dc19843c7c994c0a587f024f17b9786f6ad3c5023f5539c4a9665",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 139,
+          "y": 29,
+          "hip": 30277
+        },
+        {
+          "x": 40,
+          "y": 190,
+          "hip": 28328
+        },
+        {
+          "x": 204,
+          "y": 211,
+          "hip": 25859
+        }
+      ]
+    },
+    {
+      "code": "Com",
+      "texture": "coma-berenices",
+      "fileSha256": "0a9c1b6e7b3e2041ec29aa1df42f92504f3f77efbd5cd3416612a6615eb85a57",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 27,
+          "y": 199,
+          "hip": 64241
+        },
+        {
+          "x": 38,
+          "y": 58,
+          "hip": 64394
+        },
+        {
+          "x": 172,
+          "y": 64,
+          "hip": 60742
+        }
+      ]
+    },
+    {
+      "code": "CrA",
+      "texture": "corona-australis",
+      "fileSha256": "2c91843c5326cf5a5952f942ea83327a233376afddc95cd6804f166f6142572e",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 14,
+          "y": 142,
+          "hip": 93825
+        },
+        {
+          "x": 218,
+          "y": 34,
+          "hip": 90887
+        },
+        {
+          "x": 195,
+          "y": 208,
+          "hip": 92953
+        }
+      ]
+    },
+    {
+      "code": "CrB",
+      "texture": "corona-borealis",
+      "fileSha256": "090649da2d64f53ed7f8f593c4642e242addffaded11a4887e7a590cbfa664e2",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 16,
+          "y": 186,
+          "hip": 78493
+        },
+        {
+          "x": 201,
+          "y": 203,
+          "hip": 76952
+        },
+        {
+          "x": 157,
+          "y": 20,
+          "hip": 76127
+        }
+      ]
+    },
+    {
+      "code": "Crt",
+      "texture": "crater",
+      "fileSha256": "78521af72845d29eb707e07435a927247411b8d89472d131b5fa9d2f297f80b7",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 45,
+          "y": 41,
+          "hip": 58188
+        },
+        {
+          "x": 160,
+          "y": 149,
+          "hip": 55282
+        },
+        {
+          "x": 55,
+          "y": 242,
+          "hip": 54682
+        }
+      ]
+    },
+    {
+      "code": "Cru",
+      "texture": "crux",
+      "fileSha256": "228b444d397b904c5f470e28014a53d63505d46fbaff36029ecd439a39c76225",
+      "width": 128,
+      "height": 128,
+      "anchors": [
+        {
+          "x": 112,
+          "y": 21,
+          "hip": 61084
+        },
+        {
+          "x": 42,
+          "y": 20,
+          "hip": 62434
+        },
+        {
+          "x": 21,
+          "y": 106,
+          "hip": 60718
+        }
+      ]
+    },
+    {
+      "code": "Crv",
+      "texture": "corvus",
+      "fileSha256": "c0e7f48acaa272c44a4f9e63dc508577851f1bb184e36a31b4b2ba6219e2e5d7",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 65,
+          "y": 59,
+          "hip": 60965
+        },
+        {
+          "x": 77,
+          "y": 235,
+          "hip": 61359
+        },
+        {
+          "x": 213,
+          "y": 187,
+          "hip": 59316
+        }
+      ]
+    },
+    {
+      "code": "Cyg",
+      "texture": "cygnus",
+      "fileSha256": "d9ad9d2ffea6fb50eedf1ace1353efcca35bedf7fe4c45c6b67b8b01ec5e87a0",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 7,
+          "y": 382,
+          "hip": 107310
+        },
+        {
+          "x": 474,
+          "y": 46,
+          "hip": 94779
+        },
+        {
+          "x": 467,
+          "y": 453,
+          "hip": 95947
+        }
+      ]
+    },
+    {
+      "code": "Del",
+      "texture": "delphinus",
+      "fileSha256": "109625afb21447ae6b8d03d06bab84695009141b682ac5978b19e0404fbb40f0",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 59,
+          "y": 31,
+          "hip": 102532
+        },
+        {
+          "x": 75,
+          "y": 148,
+          "hip": 102805
+        },
+        {
+          "x": 211,
+          "y": 143,
+          "hip": 101421
+        }
+      ]
+    },
+    {
+      "code": "Dor",
+      "texture": "dorado",
+      "fileSha256": "465d2e1d9b171aa22190ce1f4b854acebf11bd61aaa56819b6fd6f29a5b26dcc",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 56,
+          "y": 197,
+          "hip": 27890
+        },
+        {
+          "x": 75,
+          "y": 228,
+          "hip": 27100
+        },
+        {
+          "x": 219,
+          "y": 46,
+          "hip": 19893
+        }
+      ]
+    },
+    {
+      "code": "Dra",
+      "texture": "draco",
+      "fileSha256": "624e24404ad3139806c898f2495638ec0bceedcb15daf4bfc9850e6c34da3367",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 13,
+          "y": 411,
+          "hip": 56211
+        },
+        {
+          "x": 361,
+          "y": 154,
+          "hip": 85670
+        },
+        {
+          "x": 449,
+          "y": 429,
+          "hip": 97433
+        }
+      ]
+    },
+    {
+      "code": "Equ",
+      "texture": "equuleus",
+      "fileSha256": "0a44f2bb4e0b0bb2750c04f18f1f5a56bdd26406b7c9d56bf3f51ca45a67a09e",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 17,
+          "y": 180,
+          "hip": 104521
+        },
+        {
+          "x": 149,
+          "y": 86,
+          "hip": 104987
+        },
+        {
+          "x": 160,
+          "y": 160,
+          "hip": 105570
+        }
+      ]
+    },
+    {
+      "code": "Eri",
+      "texture": "eridanus",
+      "fileSha256": "21d5ecce9bd6b998fbf597fb575b849995fb64ac8566146a99b0d5746db63691",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 41,
+          "y": 95,
+          "hip": 22109
+        },
+        {
+          "x": 296,
+          "y": 44,
+          "hip": 13701
+        },
+        {
+          "x": 493,
+          "y": 490,
+          "hip": 7588
+        }
+      ]
+    },
+    {
+      "code": "For",
+      "texture": "fornax",
+      "fileSha256": "8911514ed7bb414e3d4299c70bb7dd48a7c874ae7dec533f39ee07bb518867b0",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 42,
+          "y": 125,
+          "hip": 14879
+        },
+        {
+          "x": 128,
+          "y": 37,
+          "hip": 13202
+        },
+        {
+          "x": 190,
+          "y": 129,
+          "hip": 13147
+        }
+      ]
+    },
+    {
+      "code": "Gem",
+      "texture": "gemini",
+      "fileSha256": "fb481f6bb73c44a7b0009a20fc7b17d574dac1d425a13b48b75a8bb6b2e5511a",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 14,
+          "y": 81,
+          "hip": 37740
+        },
+        {
+          "x": 117,
+          "y": 252,
+          "hip": 32362
+        },
+        {
+          "x": 249,
+          "y": 165,
+          "hip": 28734
+        }
+      ]
+    },
+    {
+      "code": "Gru",
+      "texture": "grus",
+      "fileSha256": "f2c137013291ddc88e30ae6a702b163895b3714cfaa3c5598eaa4215f995b36a",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 49,
+          "y": 109,
+          "hip": 114131
+        },
+        {
+          "x": 85,
+          "y": 206,
+          "hip": 112623
+        },
+        {
+          "x": 220,
+          "y": 45,
+          "hip": 108085
+        }
+      ]
+    },
+    {
+      "code": "Her",
+      "texture": "hercules",
+      "fileSha256": "b67337cc651db0bcfe1a332d2f735b81e468c2fd6db0df6b0a835323d225ba29",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 44,
+          "y": 115,
+          "hip": 80170
+        },
+        {
+          "x": 254,
+          "y": 477,
+          "hip": 79992
+        },
+        {
+          "x": 441,
+          "y": 102,
+          "hip": 88794
+        }
+      ]
+    },
+    {
+      "code": "Hor",
+      "texture": "horlogium",
+      "fileSha256": "be97b257a0af2995ee29f53edc39170a7040dfa9730f1b6903cd9e3ed7d4a29b",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 16,
+          "y": 235,
+          "hip": 19747
+        },
+        {
+          "x": 184,
+          "y": 67,
+          "hip": 12484
+        },
+        {
+          "x": 235,
+          "y": 119,
+          "hip": 14240
+        }
+      ]
+    },
+    {
+      "code": "Hya",
+      "texture": "hydra",
+      "fileSha256": "10b18b023fe61877c476054587534d98762c8dee26729a7ef3781a2d0a031aa8",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 26,
+          "y": 491,
+          "hip": 64962
+        },
+        {
+          "x": 111,
+          "y": 149,
+          "hip": 55434
+        },
+        {
+          "x": 401,
+          "y": 33,
+          "hip": 43813
+        }
+      ]
+    },
+    {
+      "code": "Hyi",
+      "texture": "hydrus",
+      "fileSha256": "168c2062f5f2d824d0470cc528c7b83dab72b42b8ea1dada601973686ada38b7",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 14,
+          "y": 204,
+          "hip": 9236
+        },
+        {
+          "x": 201,
+          "y": 43,
+          "hip": 2021
+        },
+        {
+          "x": 241,
+          "y": 215,
+          "hip": 17678
+        }
+      ]
+    },
+    {
+      "code": "Ind",
+      "texture": "indus",
+      "fileSha256": "1f9830b780d4619fd76eeee8fcbcd73db44f982e9f091bc3054fc46bbf08e6f9",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 64,
+          "y": 143,
+          "hip": 101772
+        },
+        {
+          "x": 154,
+          "y": 20,
+          "hip": 103227
+        },
+        {
+          "x": 175,
+          "y": 98,
+          "hip": 105319
+        }
+      ]
+    },
+    {
+      "code": "LMi",
+      "texture": "leo-minor",
+      "fileSha256": "c78cf7d582b7e54ada517b9db387af91ec85ae2624a26142c6bede3de9ebf7cc",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 8,
+          "y": 40,
+          "hip": 53229
+        },
+        {
+          "x": 214,
+          "y": 127,
+          "hip": 46952
+        },
+        {
+          "x": 61,
+          "y": 155,
+          "hip": 50303
+        }
+      ]
+    },
+    {
+      "code": "Lac",
+      "texture": "lacerta",
+      "fileSha256": "90b6b685d82a494fa5b798bbbf2a4742e0466924759af8da32ab5dbd6e256da8",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 249,
+          "y": 42,
+          "hip": 110538
+        },
+        {
+          "x": 108,
+          "y": 123,
+          "hip": 111104
+        },
+        {
+          "x": 67,
+          "y": 215,
+          "hip": 109937
+        }
+      ]
+    },
+    {
+      "code": "Leo",
+      "texture": "leo",
+      "fileSha256": "1e12035d808d63f4dbc9e4a195fce32ef69281d38efea2ea2242c38cf0fec2ba",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 69,
+          "y": 411,
+          "hip": 57632
+        },
+        {
+          "x": 383,
+          "y": 186,
+          "hip": 49669
+        },
+        {
+          "x": 321,
+          "y": 32,
+          "hip": 47908
+        }
+      ]
+    },
+    {
+      "code": "Lep",
+      "texture": "lepus",
+      "fileSha256": "4b8f15f5485c0114360fee3dd0f28ed4a92ec58bb997a8e089e185b9ab7794c0",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 21,
+          "y": 48,
+          "hip": 28910
+        },
+        {
+          "x": 246,
+          "y": 62,
+          "hip": 24244
+        },
+        {
+          "x": 213,
+          "y": 235,
+          "hip": 23685
+        }
+      ]
+    },
+    {
+      "code": "Lib",
+      "texture": "libra",
+      "fileSha256": "b62452cb1273f425cf54be07c95ff5efc759cea23761f31a63bb3c5ca6095681",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 41,
+          "y": 27,
+          "hip": 74785
+        },
+        {
+          "x": 58,
+          "y": 170,
+          "hip": 77853
+        },
+        {
+          "x": 224,
+          "y": 107,
+          "hip": 73714
+        }
+      ]
+    },
+    {
+      "code": "Lup",
+      "texture": "lupus",
+      "fileSha256": "849acf9d6fe5c61485fbeccbe92eda91ec3017808d8724034e2282110716d3fd",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 90,
+          "y": 257,
+          "hip": 74395
+        },
+        {
+          "x": 207,
+          "y": 435,
+          "hip": 70576
+        },
+        {
+          "x": 425,
+          "y": 239,
+          "hip": 75177
+        }
+      ]
+    },
+    {
+      "code": "Lyn",
+      "texture": "lynx",
+      "fileSha256": "1be70d1645d9d936c0b93f6dbfde116e69ed962a03c3929502a0d14aca01154e",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 100,
+          "y": 216,
+          "hip": 44248
+        },
+        {
+          "x": 337,
+          "y": 212,
+          "hip": 36145
+        },
+        {
+          "x": 472,
+          "y": 119,
+          "hip": 30060
+        }
+      ]
+    },
+    {
+      "code": "Lyr",
+      "texture": "lyra",
+      "fileSha256": "53604076248c70ef79ae7e98e6661613d65d22ebdf39a423398c06d71ccb13c1",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 100,
+          "y": 96,
+          "hip": 92791
+        },
+        {
+          "x": 157,
+          "y": 38,
+          "hip": 91262
+        },
+        {
+          "x": 139,
+          "y": 162,
+          "hip": 92420
+        }
+      ]
+    },
+    {
+      "code": "Men",
+      "texture": "mensa",
+      "fileSha256": "3ee8230728c0ce50e8f6467ab07fc913aa647e9a2b910f65f0d31464f0b95a1c",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 100,
+          "y": 67,
+          "hip": 21949
+        },
+        {
+          "x": 179,
+          "y": 136,
+          "hip": 25918
+        },
+        {
+          "x": 54,
+          "y": 183,
+          "hip": 29134
+        }
+      ]
+    },
+    {
+      "code": "Mic",
+      "texture": "microscopium",
+      "fileSha256": "29b51be3623aaf12d88562198c42d373cf18aa0b848872f65714aab9bfd24320",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 122,
+          "y": 226,
+          "hip": 105140
+        },
+        {
+          "x": 168,
+          "y": 148,
+          "hip": 103738
+        },
+        {
+          "x": 234,
+          "y": 115,
+          "hip": 102831
+        }
+      ]
+    },
+    {
+      "code": "Mon",
+      "texture": "monoceros",
+      "fileSha256": "b17d0febbba11ee0985d12241a46f7f1383c8a5380fa209b8c51b74e621a84bc",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 20,
+          "y": 306,
+          "hip": 39863
+        },
+        {
+          "x": 394,
+          "y": 80,
+          "hip": 31978
+        },
+        {
+          "x": 509,
+          "y": 359,
+          "hip": 29651
+        }
+      ]
+    },
+    {
+      "code": "Mus",
+      "texture": "musca",
+      "fileSha256": "88ac34def295358256ef5f7ced1291c7534d60e1aeb33c680c5dccbc316ede9e",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 57,
+          "y": 52,
+          "hip": 61199
+        },
+        {
+          "x": 177,
+          "y": 68,
+          "hip": 62322
+        },
+        {
+          "x": 129,
+          "y": 236,
+          "hip": 57363
+        }
+      ]
+    },
+    {
+      "code": "Nor",
+      "texture": "norma",
+      "fileSha256": "c3fbac8305a0d3f871661e46697961828e389f02662cb82c6f8215318d80c6e4",
+      "width": 128,
+      "height": 128,
+      "anchors": [
+        {
+          "x": 17,
+          "y": 45,
+          "hip": 78639
+        },
+        {
+          "x": 101,
+          "y": 38,
+          "hip": 79509
+        },
+        {
+          "x": 16,
+          "y": 112,
+          "hip": 80582
+        }
+      ]
+    },
+    {
+      "code": "Oct",
+      "texture": "octans",
+      "fileSha256": "a3bb68ac580dc35b23eaf950af007c0d9d076eec6e35c9b0ebba83525cc66d10",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 15,
+          "y": 16,
+          "hip": 70638
+        },
+        {
+          "x": 236,
+          "y": 239,
+          "hip": 107089
+        },
+        {
+          "x": 247,
+          "y": 140,
+          "hip": 112405
+        }
+      ]
+    },
+    {
+      "code": "Oph",
+      "texture": "ophiuchus",
+      "fileSha256": "09967fbed6f14e768da00d492b7ba2daa2165406690014d0f00b711d372a0079",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 5,
+          "y": 183,
+          "hip": 92946
+        },
+        {
+          "x": 452,
+          "y": 47,
+          "hip": 77233
+        },
+        {
+          "x": 238,
+          "y": 453,
+          "hip": 85755
+        }
+      ]
+    },
+    {
+      "code": "Ori",
+      "texture": "orion",
+      "fileSha256": "3edea0a3275ce25e084642f55111e07d8e7fc16cfeb8a04844719f45523744ae",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 59,
+          "y": 11,
+          "hip": 27913
+        },
+        {
+          "x": 329,
+          "y": 477,
+          "hip": 27366
+        },
+        {
+          "x": 421,
+          "y": 91,
+          "hip": 22449
+        }
+      ]
+    },
+    {
+      "code": "Pav",
+      "texture": "pavo",
+      "fileSha256": "b6dfec3495d646920f76b4bbd0233553a88cb5b0290ab8e4b24209fcc303fa02",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 55,
+          "y": 60,
+          "hip": 100751
+        },
+        {
+          "x": 110,
+          "y": 208,
+          "hip": 98495
+        },
+        {
+          "x": 235,
+          "y": 146,
+          "hip": 86929
+        }
+      ]
+    },
+    {
+      "code": "Peg",
+      "texture": "pegasus",
+      "fileSha256": "ad4a6926b939cd113aa78c06418513bc6b0e2342cca6df9d4fa0c9bd20743148",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 164,
+          "y": 41,
+          "hip": 107315
+        },
+        {
+          "x": 47,
+          "y": 283,
+          "hip": 109410
+        },
+        {
+          "x": 409,
+          "y": 349,
+          "hip": 1067
+        }
+      ]
+    },
+    {
+      "code": "Per",
+      "texture": "perseus",
+      "fileSha256": "fe9278ddf3dd52f1e1cfbc9f29b14739ebd146656b1d0b39e91309ba5983802e",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 164,
+          "y": 323,
+          "hip": 18532
+        },
+        {
+          "x": 299,
+          "y": 175,
+          "hip": 15863
+        },
+        {
+          "x": 385,
+          "y": 386,
+          "hip": 13254
+        }
+      ]
+    },
+    {
+      "code": "Phe",
+      "texture": "phoenix",
+      "fileSha256": "a2b7e18c1f854f33cbe1779010bb4fff59e84107c938facbf8b881e8d38ca10e",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 55,
+          "y": 243,
+          "hip": 8837
+        },
+        {
+          "x": 209,
+          "y": 15,
+          "hip": 765
+        },
+        {
+          "x": 229,
+          "y": 214,
+          "hip": 5348
+        }
+      ]
+    },
+    {
+      "code": "Pic",
+      "texture": "pictor",
+      "fileSha256": "355e4e3e3f2c0e657259e5fea4e1124a667babae0efc98bda62fc16fa08de92b",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 4,
+          "y": 252,
+          "hip": 32607
+        },
+        {
+          "x": 148,
+          "y": 138,
+          "hip": 27530
+        },
+        {
+          "x": 167,
+          "y": 38,
+          "hip": 27321
+        }
+      ]
+    },
+    {
+      "code": "PsA",
+      "texture": "piscis-austrinus",
+      "fileSha256": "32697eddefcdada4cd27e234178265f63db9d185a99bcd14e9beae6703161a07",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 190,
+          "y": 5,
+          "hip": 113246
+        },
+        {
+          "x": 82,
+          "y": 202,
+          "hip": 107608
+        },
+        {
+          "x": 236,
+          "y": 92,
+          "hip": 111954
+        }
+      ]
+    },
+    {
+      "code": "Psc",
+      "texture": "pisces",
+      "fileSha256": "82a011c9d022af1dd651ef35deef0075c21e0e6ad900f38ef48d8c367d26dab2",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 24,
+          "y": 104,
+          "hip": 4889
+        },
+        {
+          "x": 111,
+          "y": 489,
+          "hip": 9487
+        },
+        {
+          "x": 481,
+          "y": 155,
+          "hip": 114971
+        }
+      ]
+    },
+    {
+      "code": "Pyx",
+      "texture": "pyxis",
+      "fileSha256": "c73023861e4c310ff1f5e5c821f4561856dc3aa1c4eb89cf61d0f8f6d6c8f1e8",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 152,
+          "y": 220,
+          "hip": 41723
+        },
+        {
+          "x": 94,
+          "y": 159,
+          "hip": 42828
+        },
+        {
+          "x": 44,
+          "y": 202,
+          "hip": 42515
+        }
+      ]
+    },
+    {
+      "code": "Ret",
+      "texture": "reticulum",
+      "fileSha256": "1f5c49e4ecb09046d731bad34af80b5d575430525a427cc3cea40284f51606b9",
+      "width": 128,
+      "height": 128,
+      "anchors": [
+        {
+          "x": 47,
+          "y": 56,
+          "hip": 18597
+        },
+        {
+          "x": 78,
+          "y": 88,
+          "hip": 19780
+        },
+        {
+          "x": 16,
+          "y": 111,
+          "hip": 19921
+        }
+      ]
+    },
+    {
+      "code": "Scl",
+      "texture": "sculptor",
+      "fileSha256": "4ed0ffcb6e88868b8d91421fed1666d1500f82f07b322bcf7a87effbad58926f",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 231,
+          "y": 39,
+          "hip": 115102
+        },
+        {
+          "x": 240,
+          "y": 106,
+          "hip": 116231
+        },
+        {
+          "x": 32,
+          "y": 174,
+          "hip": 4577
+        }
+      ]
+    },
+    {
+      "code": "Sco",
+      "texture": "scorpius",
+      "fileSha256": "e681573f0d51cc934bf170fa4136396a78d234d5d0db3f778cc16ea0df6f2d64",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 447,
+          "y": 29,
+          "hip": 78820
+        },
+        {
+          "x": 62,
+          "y": 365,
+          "hip": 85927
+        },
+        {
+          "x": 217,
+          "y": 462,
+          "hip": 82729
+        }
+      ]
+    },
+    {
+      "code": "Sct",
+      "texture": "scutum",
+      "fileSha256": "252312723d04a799482e61eecd7e357a74bbba16d58259a2eef3cfd017b06b53",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 52,
+          "y": 17,
+          "hip": 92175
+        },
+        {
+          "x": 224,
+          "y": 124,
+          "hip": 90595
+        },
+        {
+          "x": 139,
+          "y": 206,
+          "hip": 92814
+        }
+      ]
+    },
+    {
+      "code": "Sex",
+      "texture": "sextans",
+      "fileSha256": "095c0747d7988485e544242bfbe6cdf8642e01e41ba88d2dd57a804b21ca450c",
+      "width": 128,
+      "height": 128,
+      "anchors": [
+        {
+          "x": 26,
+          "y": 54,
+          "hip": 51437
+        },
+        {
+          "x": 68,
+          "y": 36,
+          "hip": 49641
+        },
+        {
+          "x": 118,
+          "y": 84,
+          "hip": 48437
+        }
+      ]
+    },
+    {
+      "code": "Sge",
+      "texture": "sagitta",
+      "fileSha256": "5dd90e4c916e947f496560c7e8b87e2b61631c09db6412dc0c83823f0bf87227",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 6,
+          "y": 12,
+          "hip": 98920
+        },
+        {
+          "x": 249,
+          "y": 213,
+          "hip": 96757
+        },
+        {
+          "x": 218,
+          "y": 243,
+          "hip": 96837
+        }
+      ]
+    },
+    {
+      "code": "Sgr",
+      "texture": "sagittarius",
+      "fileSha256": "0ee208629e5edf87be38fb008b41b5dd0fc4fc67ba49cbe6c57356e5182e9317",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 96,
+          "y": 82,
+          "hip": 95168
+        },
+        {
+          "x": 307,
+          "y": 492,
+          "hip": 95294
+        },
+        {
+          "x": 506,
+          "y": 100,
+          "hip": 87072
+        }
+      ]
+    },
+    {
+      "code": "Tau",
+      "texture": "taurus",
+      "fileSha256": "019f267b9fee7fe3188944c2fe265c58c216119a919fd72475a8cd3c1676162a",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 13,
+          "y": 92,
+          "hip": 26451
+        },
+        {
+          "x": 399,
+          "y": 438,
+          "hip": 15900
+        },
+        {
+          "x": 382,
+          "y": 192,
+          "hip": 17999
+        }
+      ]
+    },
+    {
+      "code": "Tel",
+      "texture": "telescopium",
+      "fileSha256": "0a5410aebe16156f68ff6fe547abed74753301a0c3bbf9502078e93aa07e6ab7",
+      "width": 128,
+      "height": 128,
+      "anchors": [
+        {
+          "x": 30,
+          "y": 66,
+          "hip": 91589
+        },
+        {
+          "x": 101,
+          "y": 40,
+          "hip": 90422
+        },
+        {
+          "x": 106,
+          "y": 92,
+          "hip": 90568
+        }
+      ]
+    },
+    {
+      "code": "TrA",
+      "texture": "triangulum-australe",
+      "fileSha256": "c283ccbe27b730d65a0ba0092c45668fba9d17452eaf4ffa19d43366fb94d7fd",
+      "width": 128,
+      "height": 128,
+      "anchors": [
+        {
+          "x": 26,
+          "y": 12,
+          "hip": 77952
+        },
+        {
+          "x": 108,
+          "y": 15,
+          "hip": 74946
+        },
+        {
+          "x": 60,
+          "y": 106,
+          "hip": 82273
+        }
+      ]
+    },
+    {
+      "code": "Tri",
+      "texture": "triangulum",
+      "fileSha256": "ae9ccd84362146b52a6f90764165d22a32dacb8cadec026d230ae05c7dc77448",
+      "width": 128,
+      "height": 128,
+      "anchors": [
+        {
+          "x": 16,
+          "y": 42,
+          "hip": 10064
+        },
+        {
+          "x": 13,
+          "y": 70,
+          "hip": 10559
+        },
+        {
+          "x": 97,
+          "y": 78,
+          "hip": 8796
+        }
+      ]
+    },
+    {
+      "code": "Tuc",
+      "texture": "tucana",
+      "fileSha256": "a5beec5ec85b19a5aad8a1e89da51c23c18b6200c4fb101bc8d9e68b3f224d2e",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 53,
+          "y": 121,
+          "hip": 2484
+        },
+        {
+          "x": 154,
+          "y": 86,
+          "hip": 114996
+        },
+        {
+          "x": 224,
+          "y": 141,
+          "hip": 110130
+        }
+      ]
+    },
+    {
+      "code": "UMa",
+      "texture": "ursa-major",
+      "fileSha256": "da2a2a5c5024bd850ccd97924d18aab8b9ac45f32d168a8ee32c31dd2679ec4c",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 26,
+          "y": 75,
+          "hip": 67301
+        },
+        {
+          "x": 452,
+          "y": 272,
+          "hip": 41704
+        },
+        {
+          "x": 258,
+          "y": 394,
+          "hip": 50372
+        }
+      ]
+    },
+    {
+      "code": "UMi",
+      "texture": "ursa-minor",
+      "fileSha256": "e95cd699568b7b8877086d746d86b79f78863634904e8388291983e31265b1b5",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 15,
+          "y": 20,
+          "hip": 11767
+        },
+        {
+          "x": 193,
+          "y": 51,
+          "hip": 59504
+        },
+        {
+          "x": 93,
+          "y": 209,
+          "hip": 79822
+        }
+      ]
+    },
+    {
+      "code": "Vir",
+      "texture": "virgo",
+      "fileSha256": "7f59ab17b11794e708cd30e0e638ec65ceb926842d0d6461ebfd2bb5b25c8353",
+      "width": 512,
+      "height": 512,
+      "anchors": [
+        {
+          "x": 65,
+          "y": 389,
+          "hip": 72220
+        },
+        {
+          "x": 454,
+          "y": 57,
+          "hip": 57380
+        },
+        {
+          "x": 338,
+          "y": 382,
+          "hip": 65474
+        }
+      ]
+    },
+    {
+      "code": "Vol",
+      "texture": "volans",
+      "fileSha256": "86971bc380c10c441f11b4590239043bb54a229c7c3eef96a9f770948e70bcaf",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 55,
+          "y": 85,
+          "hip": 44382
+        },
+        {
+          "x": 210,
+          "y": 122,
+          "hip": 35228
+        },
+        {
+          "x": 207,
+          "y": 163,
+          "hip": 34481
+        }
+      ]
+    },
+    {
+      "code": "Vul",
+      "texture": "vulpecula",
+      "fileSha256": "16980e83243f003d5a4f665e902e0e62fa3eee50ab21b68a17c09e8eea9d6672",
+      "width": 256,
+      "height": 256,
+      "anchors": [
+        {
+          "x": 35,
+          "y": 133,
+          "hip": 98543
+        },
+        {
+          "x": 174,
+          "y": 111,
+          "hip": 95771
+        },
+        {
+          "x": 242,
+          "y": 135,
+          "hip": 94703
+        }
+      ]
+    }
+  ]
+}

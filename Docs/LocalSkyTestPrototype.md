@@ -50,7 +50,7 @@ La esfera de inspección es un único objeto procedural con `StarDetailURP.shade
 
 ## Beta de constelaciones
 
-`ConstellationOverlayRenderer` añade a TEST un trazado de figuras occidentales modernas. El botón **TRAZADO** del panel izquierdo —o la tecla `C`— alterna entre:
+`ConstellationOverlayRenderer` añade a TEST un trazado de figuras occidentales modernas. El botón **Líneas** del panel izquierdo (`UbicacionesTest`) —o la tecla `C`— alterna entre:
 
 1. `misión`: sólo la figura de la constelación vinculada a la misión actual; también funciona para una misión de estrella, resolviendo primero su código IAU en HYG.
 2. `todas`: las 88 figuras para inspección visual.
@@ -66,6 +66,43 @@ HYG + Astronomy Engine ──> StellarVaultRenderer ─┴──> una malla de a
 ```
 
 No se usa Skyhook ni un segundo motor de posiciones para esta beta: HYG ya contiene los extremos HIP y `StellarVaultRenderer` ya realiza el marco local de la ubicación/hora. Cada arco consulta la dirección que la propia bóveda está renderizando, por lo que se actualiza junto con ella al cambiar de ciudad, tiempo u horizonte. Las líneas se agrupan en una sola malla con un solo material, en vez de crear cientos de `LineRenderer`, para preservar el presupuesto de Quest.
+
+### Estilo de las líneas
+
+Cada segmento es una cinta tangente a la bóveda (no un tubo), de ancho angular constante, dibujada con `ConstellationFigureLineURP.shader`:
+
+- **Núcleo antialiasado** en el propio shader (`fwidth`). Si el núcleo mide menos de un píxel se mantiene a un píxel y se atenúa según su cobertura real, de modo que las líneas lejanas se desvanecen en vez de parpadear en el visor.
+- **Halo suave** alrededor del núcleo, que llega a cero en el borde de la geometría.
+- **Huecos junto a las estrellas**: la línea se detiene antes de cada estrella, con un hueco mayor cuanto más brillante es (`starGapMinDegrees`–`starGapMaxDegrees`), y se desvanece en los extremos.
+- **Realce en `todas`**: la figura de la misión conserva la intensidad completa y las demás bajan a `backgroundFigureOpacity`.
+- **Fundido** al mostrar u ocultar el trazado.
+
+`ConstellationLineURP.shader` sigue existiendo porque lo usan los `LineRenderer` del trazo del jugador en la actividad de dibujo.
+
+### Ilustraciones
+
+`ConstellationArtRenderer` dibuja las ilustraciones de figuras de la cultura `modern` de Stellarium (arte de Johan Meuris, Free Art License) sobre las mismas figuras que muestra el trazado: la de la misión en `misión`, todas en `todas` y ninguna en `oculto`. El botón **Dibujos** —o la tecla `B`— las activa o desactiva. En la actividad **Dibujar** la ilustración permanece oculta mientras se traza y aparece con un fundido al completar la figura.
+
+Stellarium trae ilustración propia para 85 de las 88 figuras: Puppis y Vela están dibujadas dentro de Argo Navis (Carina) y Serpens dentro de Ophiuchus. Cada ilustración fija tres píxeles de su imagen a tres estrellas HIP (255 HIP ancla distintos, todos presentes en el HYG incluido). La colocación replica la de Stellarium (`ConstellationMgr.cpp`): una transformación afín lleva el plano de la imagen al plano que pasa por las tres estrellas, se tesela en una rejilla y cada vértice se proyecta de nuevo sobre la esfera. Las direcciones de las anclas salen de `StellarVaultRenderer`, así que el dibujo sigue a las estrellas al cambiar de ciudad u hora y se recorta en el mismo horizonte.
+
+Los PNG se copian sin modificar a `Assets/Resources/Constellations/Art/`; `ConstellationArtTexturePostprocessor` los importa con un solo canal (EAC_R en Android, BC4 en PC), mipmaps y filtro trilineal para que los trazos finos no parpadeen en VR. Se mezclan de forma aditiva: el negro de la imagen deja el cielo intacto.
+
+`ConstellationArtURP.shader` les da un aspecto estelar sin tocar la obra:
+
+- **Halo nebular**: un mipmap grueso de la misma textura (`glowMipLevel`) sirve de desenfoque gratuito; su color deriva lentamente entre `glowTint` y `nebulaTint`.
+- **Polvo estelar**: chispas procedurales que titilan sólo junto a los trazos; las que medirían menos de dos píxeles se apagan para no generar ruido en el visor.
+- **Encendido**: al aparecer, el dibujo se enciende desde sus tres estrellas ancla hacia fuera, con un frente brillante (`revealSeconds`, `revealEdgeStrength`); al ocultarse se disuelve al doble de velocidad.
+- El trabajo procedural se salta en los píxeles negros, que son la mayor parte de cada imagen, para cuidar el presupuesto de Quest en el modo `todas`.
+
+Las ilustraciones son el arte de Stellarium, no material de la IAU.
+
+```text
+Stellarium Modern index.json ──importador──> ModernConstellationLines.json (topología HIP)
+        │                                └──> ModernConstellationArt.json + Art/*.png (anclas HIP)
+        │
+HYG + Astronomy Engine ──> StellarVaultRenderer ──┬──> ConstellationOverlayRenderer (una malla de cintas)
+                                                  └──> ConstellationArtRenderer (una malla curva por ilustración)
+```
 
 Las líneas de figuras **no** son una geometría oficial de la IAU; la IAU estandariza las 88 constelaciones y sus fronteras. Por ello la interfaz y el código las describen como el *trazado occidental moderno de Stellarium*, no como líneas IAU oficiales. La procedencia y condiciones de redistribución están documentadas en `Docs/ThirdPartyNotices.md`.
 

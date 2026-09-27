@@ -214,16 +214,40 @@ namespace Samaz.Observatory.Astronomy.Tests
             Type missionControllerType = Type.GetType("CelestialMissionController, Assembly-CSharp");
             Type hudType = Type.GetType("LocalSkyTestHud, Assembly-CSharp");
             Type detailControllerType = Type.GetType("StarDetailController, Assembly-CSharp");
+            Type drawingControllerType = Type.GetType("ConstellationDrawingController, Assembly-CSharp");
+            Type solarBodyRendererType = Type.GetType("SolarBodyRenderer, Assembly-CSharp");
 
             Assert.That(localSkyControllerType, Is.Not.Null);
             Assert.That(missionControllerType, Is.Not.Null);
             Assert.That(hudType, Is.Not.Null);
             Assert.That(detailControllerType, Is.Not.Null);
+            Assert.That(drawingControllerType, Is.Not.Null);
+            Assert.That(solarBodyRendererType, Is.Not.Null);
             Assert.That(vault.GetComponent(localSkyControllerType), Is.Not.Null);
             Assert.That(camera.GetComponent(missionControllerType), Is.Not.Null);
             Assert.That(camera.GetComponent(hudType), Is.Not.Null);
-            Assert.That(camera.GetComponent(detailControllerType), Is.Not.Null);
-            Assert.That(Resources.Load<Shader>("Shaders/StarDetailURP"), Is.Not.Null);
+            Component detailController = camera.GetComponent(detailControllerType);
+            Assert.That(detailController, Is.Not.Null);
+            Assert.That(camera.GetComponent(drawingControllerType), Is.Not.Null);
+            Assert.That(vault.GetComponent(solarBodyRendererType), Is.Not.Null);
+            PropertyInfo zoomEnabled = detailControllerType.GetProperty("ZoomEnabled");
+            Assert.That(zoomEnabled, Is.Not.Null);
+            Assert.That((bool)zoomEnabled.GetValue(detailController), Is.True);
+            Shader detailShader = Resources.Load<Shader>("Shaders/StarDetailURP");
+            Shader coronaShader = Resources.Load<Shader>("Shaders/StarCoronaURP");
+            Shader targetHintShader = Resources.Load<Shader>("Shaders/ConstellationTargetHintURP");
+            Shader figureLineShader = Resources.Load<Shader>("Shaders/ConstellationFigureLineURP");
+            Shader artShader = Resources.Load<Shader>("Shaders/ConstellationArtURP");
+            Assert.That(detailShader, Is.Not.Null);
+            Assert.That(coronaShader, Is.Not.Null);
+            Assert.That(targetHintShader, Is.Not.Null);
+            Assert.That(figureLineShader, Is.Not.Null);
+            Assert.That(artShader, Is.Not.Null);
+            Assert.That(detailShader.isSupported, Is.True);
+            Assert.That(coronaShader.isSupported, Is.True);
+            Assert.That(targetHintShader.isSupported, Is.True);
+            Assert.That(figureLineShader.isSupported, Is.True);
+            Assert.That(artShader.isSupported, Is.True);
         }
 
         [Test]
@@ -252,7 +276,7 @@ namespace Samaz.Observatory.Astronomy.Tests
                 Assert.That(generatedCanvas.GetComponent<Canvas>(), Is.Not.Null);
                 Assert.That(
                     generatedCanvas.GetComponentsInChildren(buttonType, true).Length,
-                    Is.EqualTo(BuiltInSkyLocations.All.Count + 3)
+                    Is.EqualTo(BuiltInSkyLocations.All.Count + 7)
                 );
 
                 PropertyInfo textProperty = textType.GetProperty("text");
@@ -269,9 +293,14 @@ namespace Samaz.Observatory.Astronomy.Tests
                     Assert.That(labels, Does.Contain(location.DisplayName));
                 }
 
+                Assert.That(labels, Does.Contain("UbicacionesTest"));
                 Assert.That(labels, Does.Contain("Anterior"));
-                Assert.That(labels, Does.Contain("Siguiente misión"));
-                Assert.That(labels, Does.Contain("Trazado de constelaciones"));
+                Assert.That(labels, Does.Contain("Siguiente"));
+                Assert.That(labels, Does.Contain("Líneas"));
+                Assert.That(labels, Does.Contain("Dibujos"));
+                Assert.That(labels, Does.Contain("Zoom estrella"));
+                Assert.That(labels, Does.Contain("Dibujar"));
+                Assert.That(labels, Does.Contain("Ayuda"));
             }
             finally
             {

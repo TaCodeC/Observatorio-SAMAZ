@@ -63,10 +63,22 @@ namespace Samaz.Observatory.Astronomy
         private float simulationEpochRealtime;
         private bool simulationClockInitialized;
         private Coroutine deviceLocationRoutine;
+        private SkyFrame currentSkyFrame;
+        private bool hasCurrentSkyFrame;
 
         public GeoCoordinate ActiveLocation => activeLocation;
         public bool HasActiveLocation => hasActiveLocation;
         public float NorthYawDegrees => northYawDegrees;
+
+        /// <summary>
+        /// Returns the exact frame currently applied to the catalogue. Solar-system bodies use
+        /// it so they share the observer, time, horizon, and north calibration of the star vault.
+        /// </summary>
+        public bool TryGetCurrentSkyFrame(out SkyFrame skyFrame)
+        {
+            skyFrame = currentSkyFrame;
+            return hasCurrentSkyFrame;
+        }
 
         private void Awake()
         {
@@ -106,6 +118,8 @@ namespace Samaz.Observatory.Astronomy
                 vaultRenderer.ResetCelestialFrame();
                 vaultRenderer.SetSkyCenterAnchor(null);
             }
+
+            hasCurrentSkyFrame = false;
         }
 
         private void Update()
@@ -266,6 +280,8 @@ namespace Samaz.Observatory.Astronomy
             {
                 ObservationContext context = new ObservationContext(activeLocation, GetCurrentUtcTime());
                 SkyFrame skyFrame = skyTransform.CreateFrame(context).WithNorthYaw(northYawDegrees);
+                currentSkyFrame = skyFrame;
+                hasCurrentSkyFrame = true;
                 vaultRenderer.SetCelestialFrame(
                     skyFrame.EquatorialJ2000ToWorld,
                     hideBelowHorizon,

@@ -608,7 +608,7 @@ public sealed class StellarFlyCameraController : MonoBehaviour
         if (keyboard != null)
         {
             Vector2 input = Vector2.zero;
-            if (keyboard.leftArrowKey.isPressed || keyboard.jKey.isPressed)
+            if (keyboard.leftArrowKey.isPressed)
             {
                 input.x -= 1f;
             }
@@ -633,7 +633,7 @@ public sealed class StellarFlyCameraController : MonoBehaviour
 #endif
 #if ENABLE_LEGACY_INPUT_MANAGER
         Vector2 legacyInput = Vector2.zero;
-        if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.J))
+        if (Input.GetKey(KeyCode.LeftArrow))
         {
             legacyInput.x -= 1f;
         }

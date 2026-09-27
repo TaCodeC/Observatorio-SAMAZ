@@ -18,6 +18,12 @@ public struct StarDetailAppearance
     public float GranulationScale;
     public float GranulationSpeed;
     public float Activity;
+    public float ConvectionContrast;
+    public float SpotStrength;
+    public float FaculaStrength;
+    public float LimbDarkening;
+    public float ChromosphereStrength;
+    public float CoronaIntensity;
     public float TimeSeed;
 }
 
@@ -32,6 +38,11 @@ public static class StarDetailAppearanceFactory
 
     public static StarDetailAppearance Create(StellarVaultRenderer.StarInfo starInfo)
     {
+        if (IsSolarBody(starInfo))
+        {
+            return CreateSolarAppearance(ResolveTimeSeed(starInfo));
+        }
+
         float temperature = EstimateTemperatureKelvin(starInfo.ColorIndex, starInfo.SpectralType);
         float radius = EstimateRadiusSolarRadii(starInfo.Luminosity, temperature);
         float radius01 = Mathf.InverseLerp(-1.3f, 2.5f, Mathf.Log10(Mathf.Max(0.05f, radius)));
@@ -48,13 +59,59 @@ public static class StarDetailAppearanceFactory
             EstimatedRadiusSolarRadii = radius,
             VisualDiameter = Mathf.Lerp(0.82f, 1.55f, radius01),
             PhotosphereColor = photosphereColor,
-            CellColor = Color.Lerp(photosphereColor, new Color(0.22f, 0.08f, 0.02f, 1f), surface.CellContrast),
-            RimColor = Color.Lerp(photosphereColor, Color.white, 0.28f + temperature01 * 0.25f),
+            CellColor = Color.Lerp(
+                photosphereColor * 0.70f,
+                new Color(0.95f, 0.28f, 0.06f, 1f),
+                surface.CellContrast * 0.18f
+            ),
+            // A thin H-alpha chromosphere is warm/red; the corona is assigned separately.
+            RimColor = Color.Lerp(
+                new Color(1f, 0.07f, 0.015f, 1f),
+                photosphereColor,
+                0.10f + temperature01 * 0.08f
+            ),
             EmissionStrength = Mathf.Lerp(1.5f, 7.5f, luminosity01) + temperature01 * 1.5f,
             GranulationScale = surface.GranulationScale,
             GranulationSpeed = surface.GranulationSpeed,
             Activity = surface.Activity,
+            ConvectionContrast = Mathf.Lerp(0.78f, 0.42f, temperature01),
+            SpotStrength = Mathf.Lerp(0.24f, 0.08f, temperature01) * Mathf.Lerp(0.55f, 0.90f, surface.Activity),
+            FaculaStrength = Mathf.Lerp(0.16f, 0.07f, temperature01) * Mathf.Lerp(0.50f, 0.90f, surface.Activity),
+            // Maps a solar-type star near the observed HMI limb-darkening coefficients.
+            LimbDarkening = Mathf.Lerp(1.0f, 0.58f, temperature01),
+            ChromosphereStrength = Mathf.Lerp(0.09f, 0.035f, temperature01) * surface.Activity,
+            CoronaIntensity = Mathf.Lerp(0.025f, 0.075f, surface.Activity) + temperature01 * 0.015f,
             TimeSeed = ResolveTimeSeed(starInfo)
+        };
+    }
+
+    /// <summary>
+    /// The dedicated solar renderer and the close-inspection view share this profile.  It is a
+    /// presentation preset for Sol, not a substitute for a scientific solar-imaging dataset.
+    /// Keeping it in one place prevents the distant solar sphere and the zoomed sphere from
+    /// looking like different stars.
+    /// </summary>
+    public static StarDetailAppearance CreateSolarAppearance(float timeSeed = 0.23f)
+    {
+        return new StarDetailAppearance
+        {
+            EstimatedTemperatureKelvin = SolarTemperatureKelvin,
+            EstimatedRadiusSolarRadii = 1f,
+            VisualDiameter = 1.08f,
+            PhotosphereColor = new Color(1f, 0.72f, 0.22f, 1f),
+            CellColor = new Color(0.52f, 0.055f, 0.006f, 1f),
+            RimColor = new Color(1f, 0.09f, 0.012f, 1f),
+            EmissionStrength = 3.1f,
+            GranulationScale = 3f,
+            GranulationSpeed = 0.11f,
+            Activity = 0.82f,
+            ConvectionContrast = 0.96f,
+            SpotStrength = 0.48f,
+            FaculaStrength = 0.44f,
+            LimbDarkening = 0.96f,
+            ChromosphereStrength = 0.15f,
+            CoronaIntensity = 0.18f,
+            TimeSeed = Mathf.Repeat(timeSeed, 1f)
         };
     }
 
@@ -147,6 +204,13 @@ public static class StarDetailAppearanceFactory
         return Mathf.Repeat(starInfo.HipId * 0.61803398875f, 1f);
     }
 
+    private static bool IsSolarBody(StellarVaultRenderer.StarInfo starInfo)
+    {
+        return starInfo.HipId < 0
+            && starInfo.Magnitude < -10f
+            && starInfo.DistanceParsecs <= 0.0001f;
+    }
+
     private static SpectralSurfaceProfile ResolveSurfaceProfile(string spectralType, float temperature)
     {
         switch (GetSpectralClass(spectralType))
@@ -154,18 +218,18 @@ public static class StarDetailAppearanceFactory
             case 'O':
             case 'B':
             case 'A':
-                return new SpectralSurfaceProfile(1.25f, 0.28f, 0.95f, 0.45f);
+                return new SpectralSurfaceProfile(1.25f, 0.07f, 0.95f, 0.45f);
             case 'F':
             case 'G':
-                return new SpectralSurfaceProfile(3.7f, 0.48f, 0.56f, 0.82f);
+                return new SpectralSurfaceProfile(3.7f, 0.075f, 0.56f, 0.82f);
             case 'K':
             case 'M':
-                return new SpectralSurfaceProfile(5.5f, 0.28f, 0.48f, 0.62f);
+                return new SpectralSurfaceProfile(5.5f, 0.065f, 0.48f, 0.62f);
             default:
                 float warm01 = Mathf.InverseLerp(3000f, 12000f, temperature);
                 return new SpectralSurfaceProfile(
                     Mathf.Lerp(5.2f, 2.1f, warm01),
-                    Mathf.Lerp(0.3f, 0.45f, warm01),
+                    Mathf.Lerp(0.055f, 0.08f, warm01),
                     Mathf.Lerp(0.5f, 0.7f, warm01),
                     Mathf.Lerp(0.6f, 0.75f, warm01)
                 );
