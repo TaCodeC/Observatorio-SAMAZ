@@ -295,7 +295,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         BuildMissionSection(
             missionPanel,
             width,
-            "C líneas, B dibujos, J zoom, H ayuda, V cielo, M menú\nEspacio/clic fija punto, Retroceso deshace\nPanel: T pestaña, G fijar, N escuchar");
+            "C líneas, B dibujos, J zoom, H ayuda, V cielo, M menú\nClic en una estrella: unir · Retroceso: deshacer\nPanel: T pestaña, G fijar, N escuchar");
     }
 
     // ───────────────────────────── Floating menu (headset) ─────────────────────────────

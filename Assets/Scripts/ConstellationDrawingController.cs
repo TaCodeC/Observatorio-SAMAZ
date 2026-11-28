@@ -66,8 +66,10 @@ public sealed class ConstellationDrawingController : MonoBehaviour
     [SerializeField, Min(0f)] private float emissionStrength = 2.2f;
 
     [Header("Puntero de trazado")]
-    [Tooltip("ScreenCenter para la beta de escritorio; ExternalRay para el mando de Meta Quest.")]
+    [Tooltip("ScreenCenter apunta con el centro de la pantalla; MousePointer, con el ratón; ExternalRay, con el mando de Meta Quest (lo pone VrRigController).")]
     [SerializeField] private ConstellationPointerMode pointerMode = ConstellationPointerMode.ScreenCenter;
+    [Tooltip("En el escritorio el trazo sigue al ratón: clic sobre una estrella para unirla. Desactivado, apunta el centro de la pantalla.")]
+    [SerializeField] private bool useMouseOnDesktop = true;
     [Tooltip("Tolerancia angular con la que el puntero se engancha a una estrella de la figura.")]
     [SerializeField, Range(0.2f, 6f)] private float pointerSnapAngleDegrees = 1.8f;
     [SerializeField] private bool showPointerCursor = true;
@@ -190,6 +192,12 @@ public sealed class ConstellationDrawingController : MonoBehaviour
     private void Awake()
     {
         EnsureReferences();
+        // Clicking a star with the mouse has to join that star, not the one in the middle of the
+        // screen. The headset switches to the controller's beam on its own.
+        if (useMouseOnDesktop && !VrRuntime.IsActive && pointerMode == ConstellationPointerMode.ScreenCenter)
+        {
+            pointerMode = ConstellationPointerMode.MousePointer;
+        }
     }
 
     private void OnEnable()

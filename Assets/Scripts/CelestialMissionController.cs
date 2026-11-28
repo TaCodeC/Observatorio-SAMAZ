@@ -649,7 +649,7 @@ public sealed class CelestialMissionController : MonoBehaviour
             focusSeconds = Mathf.Max(0f, focusSeconds - elapsedSeconds * 1.5f);
             statusMessage = VrRuntime.UsesHeadsetUi
                 ? "Apúntale con el rayo del mando o mírala de frente."
-                : "Llévala al centro de tu vista.";
+                : "Pon el ratón sobre ella o llévala al centro de tu vista.";
             return;
         }
 
@@ -691,7 +691,7 @@ public sealed class CelestialMissionController : MonoBehaviour
 
         string controls = VrRuntime.UsesHeadsetUi
             ? "Gatillo derecho: unir · B: deshacer"
-            : "Clic o Espacio: unir · Retroceso: deshacer";
+            : "Clic en la siguiente estrella: unir · Retroceso: deshacer";
         statusMessage = $"Trazos: {drawingController.TracedSegmentCount} de {drawingController.TotalSegmentCount}. {controls}";
     }
 
@@ -844,8 +844,14 @@ public sealed class CelestialMissionController : MonoBehaviour
         }
 
         // In the headset, pointing at the target with the controller's beam counts too: the
-        // texts ask children to "point at" a star, and that is what a hand does.
-        return VrRigController.TryGetSkyPointer(out Ray pointer) && IsInView(mission, pointer.origin, pointer.direction);
+        // texts ask children to "point at" a star, and that is what a hand does. On a desktop
+        // the mouse cursor is the hand.
+        if (VrRigController.TryGetSkyPointer(out Ray pointer) && IsInView(mission, pointer.origin, pointer.direction))
+        {
+            return true;
+        }
+
+        return DesktopPointer.TryGetSkyRay(targetCamera, out Ray mouse) && IsInView(mission, mouse.origin, mouse.direction);
     }
 
     private bool IsInView(CelestialMissionDefinition mission, Vector3 origin, Vector3 direction)
@@ -1142,7 +1148,12 @@ public sealed class CelestialMissionController : MonoBehaviour
             return true;
         }
 
-        return VrRigController.TryGetSkyPointer(out Ray pointer) && Vector3.Angle(target - pointer.origin, pointer.direction) <= tolerance;
+        if (VrRigController.TryGetSkyPointer(out Ray pointer) && Vector3.Angle(target - pointer.origin, pointer.direction) <= tolerance)
+        {
+            return true;
+        }
+
+        return DesktopPointer.TryGetSkyRay(targetCamera, out Ray mouse) && Vector3.Angle(target - mouse.origin, mouse.direction) <= tolerance;
     }
 
     private string GuidedInstruction(GuidedTraceStep step)
@@ -1152,7 +1163,7 @@ public sealed class CelestialMissionController : MonoBehaviour
         {
             return VrRuntime.UsesHeadsetUi
                 ? "Apunta al grupito de estrellas del círculo." + count
-                : "Lleva al centro el grupito de estrellas del círculo." + count;
+                : "Pon el ratón sobre el grupito de estrellas del círculo." + count;
         }
 
         string star = GuidedStarName(step.ToHipId);
@@ -1160,7 +1171,7 @@ public sealed class CelestialMissionController : MonoBehaviour
         {
             return VrRuntime.UsesHeadsetUi
                 ? $"Empieza en {star}: apúntale con el mando, dentro del anillo." + count
-                : $"Empieza en {star}: llévala al centro, dentro del anillo." + count;
+                : $"Empieza en {star}: pon el ratón sobre ella, dentro del anillo." + count;
         }
 
         return step.DrawsLine
