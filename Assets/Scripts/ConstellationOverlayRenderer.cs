@@ -201,6 +201,12 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
             return;
         }
 
+        // Entering the missions while every figure is shown narrows the lines to the mission's.
+        if (mode == ConstellationOverlayMode.All && !AllowsAllFigures)
+        {
+            SetVisibilityMode(ConstellationOverlayMode.Mission);
+        }
+
         int currentFrameRevision = vaultRenderer != null ? vaultRenderer.CelestialFrameRevision : int.MinValue;
         string currentTargetCode = ResolveRenderedConstellationCode();
         if (!rebuildRequested
@@ -236,12 +242,18 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
     }
 
     /// <summary>Cycles the TEST controls through mission highlight, all figures, and hidden.</summary>
+    /// <summary>
+    /// False while the child plays the missions: showing every figure would give the answer away,
+    /// so the lines then switch only between the mission's figure and none.
+    /// </summary>
+    public bool AllowsAllFigures => missionController == null || !missionController.MissionModeActive;
+
     public void CycleVisibilityMode()
     {
         switch (mode)
         {
             case ConstellationOverlayMode.Mission:
-                SetVisibilityMode(ConstellationOverlayMode.All);
+                SetVisibilityMode(AllowsAllFigures ? ConstellationOverlayMode.All : ConstellationOverlayMode.Hidden);
                 break;
             case ConstellationOverlayMode.All:
                 SetVisibilityMode(ConstellationOverlayMode.Hidden);
@@ -254,6 +266,11 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
 
     public void SetVisibilityMode(ConstellationOverlayMode newMode)
     {
+        if (newMode == ConstellationOverlayMode.All && !AllowsAllFigures)
+        {
+            newMode = ConstellationOverlayMode.Mission;
+        }
+
         if (mode == newMode)
         {
             return;
@@ -710,7 +727,14 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
 
     private string ResolveMissionConstellationCode()
     {
-        if (missionController == null || !missionController.HasMission)
+        if (missionController == null || !missionController.HasMission || !missionController.MissionModeActive)
+        {
+            return string.Empty;
+        }
+
+        // A figure the child is being guided to draw appears line by line (MissionGuide); the
+        // whole figure shows only once it is drawn.
+        if (missionController.IsGuidedTrace && !missionController.IsCompleted)
         {
             return string.Empty;
         }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
@@ -9,13 +10,23 @@ using UnityEngine.UI;
 /// centre of the view points the way to turn, with the target's name. It works the same on a
 /// desktop screen and in the headset, where the view is the head.
 ///
-/// Missions to trace a figure already draw its lines as a faint guide (ConstellationDrawingController);
-/// here they only get the arrow when the figure is behind the player.
+/// Missions to find a figure are a guided drawing: the ring sits on the star to reach next, the
+/// line from the previous star grows towards it like a pen showing the way, and every star reached
+/// leaves its line drawn, until the whole figure shines on the sky (CelestialMissionController
+/// decides when each star is reached). Missions to trace a figure already draw its lines as a
+/// faint guide (ConstellationDrawingController); here they only get the arrow when the figure is
+/// behind the player. In free exploration the guide shows nothing.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class MissionGuide : MonoBehaviour
 {
     private const string RingShaderResourcePath = "Shaders/ConstellationTargetHintURP";
+    private const string LineShaderResourcePath = "Shaders/ConstellationGuideURP";
+    private static readonly int EdgeSoftnessId = Shader.PropertyToID("_EdgeSoftness");
+    private static readonly int CoreBoostId = Shader.PropertyToID("_CoreBoost");
+    private static readonly int SkyCenterId = Shader.PropertyToID("_SkyCenter");
+    private static readonly int HorizonClipEnabledId = Shader.PropertyToID("_HorizonClipEnabled");
+    private static readonly int HorizonClipHeightId = Shader.PropertyToID("_HorizonClipHeight");
     private static readonly int TintId = Shader.PropertyToID("_Tint");
     private static readonly int OpacityId = Shader.PropertyToID("_Opacity");
     private static readonly int PulseId = Shader.PropertyToID("_Pulse");
@@ -28,6 +39,14 @@ public sealed class MissionGuide : MonoBehaviour
     [SerializeField] private Color ringColor = new Color(1f, 0.82f, 0.45f, 1f);
     [SerializeField, Range(0.5f, 6f)] private float starRingDegrees = 2.2f;
     [SerializeField, Range(0.05f, 1f)] private float ringOpacity = 0.55f;
+
+    [Header("Trazo guiado")]
+    [SerializeField] private Color lineColor = new Color(1f, 0.82f, 0.45f, 1f);
+    [SerializeField, Range(0.05f, 1f)] private float lineOpacity = 0.85f;
+    [Tooltip("Ancho de las líneas sobre la bóveda, en metros a 90 m.")]
+    [SerializeField, Range(0.05f, 1f)] private float lineWidth = 0.32f;
+    [Tooltip("Segundos que tarda el lápiz en recorrer la línea hacia la siguiente estrella.")]
+    [SerializeField, Range(0.3f, 4f)] private float penSeconds = 1.4f;
 
     [Header("Flecha")]
     [Tooltip("La flecha aparece cuando el objetivo se aleja más que esto del centro de la vista.")]
@@ -50,6 +69,15 @@ public sealed class MissionGuide : MonoBehaviour
     private Vector3 targetDirection;
     private float targetAngularSize;
     private bool ringOnStar;
+    private float ringProgress;
+    private GameObject lineObject;
+    private Material lineMaterial;
+    private Mesh lineMesh;
+    private MeshRenderer lineRenderer;
+    private readonly List<Vector3> lineVertices = new List<Vector3>();
+    private readonly List<Vector2> lineUvs = new List<Vector2>();
+    private readonly List<Color> lineColors = new List<Color>();
+    private readonly List<int> lineTriangles = new List<int>();
 
     private void Awake()
     {
@@ -68,6 +96,21 @@ public sealed class MissionGuide : MonoBehaviour
             Destroy(ringMaterial);
         }
 
+        if (lineObject != null)
+        {
+            Destroy(lineObject);
+        }
+
+        if (lineMaterial != null)
+        {
+            Destroy(lineMaterial);
+        }
+
+        if (lineMesh != null)
+        {
+            Destroy(lineMesh);
+        }
+
         if (arrowCanvas != null)
         {
             Destroy(arrowCanvas);
@@ -77,10 +120,22 @@ public sealed class MissionGuide : MonoBehaviour
     private void LateUpdate()
     {
         EnsureReferences();
-        if (missions == null || vaultRenderer == null || viewCamera == null || !vaultRenderer.IsCatalogReady || !missions.HasMission)
+        if (missions == null || vaultRenderer == null || viewCamera == null || !vaultRenderer.IsCatalogReady
+            || !missions.HasMission || !missions.MissionModeActive)
         {
             Hide();
+            HideLines();
             return;
+        }
+
+        // The drawing stays on the sky while the finished figure is celebrated.
+        if (missions.IsGuidedTrace)
+        {
+            UpdateGuidedLines();
+        }
+        else
+        {
+            HideLines();
         }
 
         ResolveTarget();
@@ -103,6 +158,13 @@ public sealed class MissionGuide : MonoBehaviour
         CelestialMissionDefinition mission = missions.ActiveMission;
         hasTarget = false;
         ringOnStar = false;
+        ringProgress = 0f;
+        if (missions.IsGuidedTrace)
+        {
+            ResolveGuidedTarget(mission);
+            return;
+        }
+
         switch (mission.targetKind)
         {
             case CelestialMissionTargetKind.Star:
@@ -131,6 +193,157 @@ public sealed class MissionGuide : MonoBehaviour
                 }
 
                 break;
+        }
+    }
+
+    /// <summary>The star (or cluster) the guided drawing asks for now.</summary>
+    private void ResolveGuidedTarget(CelestialMissionDefinition mission)
+    {
+        IReadOnlyList<GuidedTraceStep> steps = missions.GuidedSteps;
+        int index = missions.GuidedStepIndex;
+        if (index < 0 || index >= steps.Count)
+        {
+            return;
+        }
+
+        GuidedTraceStep step = steps[index];
+        ringProgress = missions.GuidedStepProgress01;
+        if (step.IsRing)
+        {
+            if (missions.TryGetGuidedRing(step.RingIndex, out Vector3 ringDirection, out float ringRadius))
+            {
+                targetDirection = ringDirection;
+                targetAngularSize = ringRadius * 2f + 1f;
+                targetName = FigureName(mission.constellationCode);
+                hasTarget = true;
+            }
+
+            return;
+        }
+
+        if (vaultRenderer.TryGetStarDirectionByHipId(step.ToHipId, out Vector3 starDirection, out _))
+        {
+            targetDirection = starDirection.normalized;
+            targetAngularSize = starRingDegrees;
+            targetName = vaultRenderer.TryGetStarByHipId(step.ToHipId, out StellarVaultRenderer.StarInfo star) && star.HasProperName
+                ? star.DisplayName
+                : FigureName(mission.constellationCode);
+            hasTarget = true;
+            ringOnStar = true;
+        }
+    }
+
+    /// <summary>
+    /// The lines drawn so far, solid, and the one to draw next: a faint preview with a bright
+    /// pen that keeps running from the last star towards the next one.
+    /// </summary>
+    private void UpdateGuidedLines()
+    {
+        if (!EnsureLineObjects())
+        {
+            return;
+        }
+
+        lineVertices.Clear();
+        lineUvs.Clear();
+        lineColors.Clear();
+        lineTriangles.Clear();
+        float radius = Mathf.Max(0.01f, vaultRenderer.VaultRadius - 0.3f);
+        IReadOnlyList<GuidedTraceStep> steps = missions.GuidedSteps;
+        int current = missions.IsCompleted ? steps.Count : missions.GuidedStepIndex;
+        Color drawn = Color.white;
+        for (int index = 0; index < steps.Count && index <= current; index++)
+        {
+            GuidedTraceStep step = steps[index];
+            bool done = index < current;
+            if (step.IsRing)
+            {
+                if (done && missions.TryGetGuidedRing(step.RingIndex, out Vector3 ringDirection, out float ringRadius))
+                {
+                    SkyRibbon.AppendCircle(lineVertices, lineUvs, lineColors, lineTriangles, ringDirection, ringRadius, radius, lineWidth, drawn);
+                }
+
+                continue;
+            }
+
+            if (!step.DrawsLine
+                || !vaultRenderer.TryGetStarDirectionByHipId(step.FromHipId, out Vector3 from, out _)
+                || !vaultRenderer.TryGetStarDirectionByHipId(step.ToHipId, out Vector3 to, out _))
+            {
+                continue;
+            }
+
+            from.Normalize();
+            to.Normalize();
+            if (done)
+            {
+                SkyRibbon.AppendArc(lineVertices, lineUvs, lineColors, lineTriangles, from, to, radius, lineWidth, drawn);
+                continue;
+            }
+
+            // Where the line goes, barely there, and the pen running along it.
+            SkyRibbon.AppendArc(lineVertices, lineUvs, lineColors, lineTriangles, from, to, radius, lineWidth * 0.8f, new Color(1f, 1f, 1f, 0.22f));
+            float run = Mathf.Repeat(Time.unscaledTime / penSeconds, 1.25f);
+            float pen = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(run));
+            SkyRibbon.AppendArc(lineVertices, lineUvs, lineColors, lineTriangles, from, to, radius, lineWidth * 1.15f, new Color(1f, 1f, 1f, 0.95f), pen);
+        }
+
+        lineMesh.Clear(false);
+        if (lineVertices.Count == 0)
+        {
+            lineRenderer.enabled = false;
+            return;
+        }
+
+        lineMesh.SetVertices(lineVertices);
+        lineMesh.SetUVs(0, lineUvs);
+        lineMesh.SetColors(lineColors);
+        lineMesh.SetTriangles(lineTriangles, 0, false);
+        lineMesh.bounds = new Bounds(Vector3.zero, Vector3.one * Mathf.Max(1f, vaultRenderer.VaultRadius * 2.1f));
+        lineMaterial.SetColor(TintId, lineColor);
+        lineMaterial.SetFloat(OpacityId, lineOpacity);
+        lineMaterial.SetFloat(EdgeSoftnessId, 0.6f);
+        lineMaterial.SetFloat(CoreBoostId, 0.8f);
+        lineMaterial.SetVector(SkyCenterId, vaultRenderer.SkyCenterWorldPosition);
+        lineMaterial.SetFloat(HorizonClipEnabledId, vaultRenderer.HorizonClippingEnabled ? 1f : 0f);
+        lineMaterial.SetFloat(HorizonClipHeightId, vaultRenderer.HorizonClipRelativeHeight);
+        // Built around the sky centre, like the stars: moved with it, never rotated.
+        lineObject.transform.SetPositionAndRotation(vaultRenderer.SkyCenterWorldPosition, Quaternion.identity);
+        lineRenderer.enabled = true;
+    }
+
+    private bool EnsureLineObjects()
+    {
+        if (lineObject != null)
+        {
+            return true;
+        }
+
+        Shader shader = Resources.Load<Shader>(LineShaderResourcePath);
+        if (shader == null)
+        {
+            return false;
+        }
+
+        lineMaterial = new Material(shader) { name = "Mission Guided Trace (Runtime)", hideFlags = HideFlags.HideAndDontSave };
+        lineMesh = new Mesh { name = "Mission Guided Trace", hideFlags = HideFlags.HideAndDontSave };
+        lineMesh.MarkDynamic();
+        lineObject = new GameObject("Mission Guided Trace", typeof(MeshFilter), typeof(MeshRenderer));
+        lineObject.GetComponent<MeshFilter>().sharedMesh = lineMesh;
+        lineRenderer = lineObject.GetComponent<MeshRenderer>();
+        lineRenderer.sharedMaterial = lineMaterial;
+        lineRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        lineRenderer.receiveShadows = false;
+        lineRenderer.lightProbeUsage = LightProbeUsage.Off;
+        lineRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+        return true;
+    }
+
+    private void HideLines()
+    {
+        if (lineRenderer != null)
+        {
+            lineRenderer.enabled = false;
         }
     }
 
@@ -213,7 +426,9 @@ public sealed class MissionGuide : MonoBehaviour
         ringObject.transform.SetPositionAndRotation(position, Quaternion.LookRotation(toCamera.normalized, viewCamera.transform.up));
         ringObject.transform.localScale = Vector3.one * size * (1f / 0.66f) * (1f + (pulse - 0.5f) * 0.08f);
         ringMaterial.SetColor(TintId, ringColor);
-        ringMaterial.SetFloat(OpacityId, ringOnStar ? ringOpacity : ringOpacity * 0.6f);
+        // In a guided drawing the ring brightens while the child holds the star.
+        float opacity = ringOnStar ? ringOpacity : ringOpacity * 0.6f;
+        ringMaterial.SetFloat(OpacityId, Mathf.Lerp(opacity, 1f, ringProgress));
         ringMaterial.SetFloat(PulseId, pulse);
         ringObject.SetActive(true);
     }

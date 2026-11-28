@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// The title screen. The player already stands under the real sky (the same catalogue, Milky Way
-/// and sea as the observatory) with a floating panel in front; "Comenzar" dissolves the panel,
+/// and sea as the observatory) with a floating panel in front; "Misiones" or "Explorar" dissolves the panel,
 /// fades the view to black with a short message, loads the observatory in the background (in the
 /// headset a frozen frame while loading is uncomfortable) and opens the view again once its sky
 /// is drawn. The panel is a <see cref="VrFloatingMenu"/>: the Touch controller's beam presses it in
@@ -19,7 +19,7 @@ public sealed class MainMenuController : MonoBehaviour
 
 
     [Header("Escena")]
-    [Tooltip("Escena del observatorio que se carga al pulsar Comenzar (debe estar en Build Settings).")]
+    [Tooltip("Escena del observatorio que se carga al pulsar Misiones o Explorar (debe estar en Build Settings).")]
     [SerializeField] private string observatoryScene = "test";
     [SerializeField] private Camera menuCamera;
 
@@ -42,6 +42,7 @@ public sealed class MainMenuController : MonoBehaviour
     private GameObject canvasObject;
     private CanvasGroup canvasGroup;
     private Button startButton;
+    private Button exploreButton;
     private GameObject mainView;
     private GameObject creditsView;
     private AudioSource voice;
@@ -75,8 +76,17 @@ public sealed class MainMenuController : MonoBehaviour
         }
     }
 
-    /// <summary>Starts the trip to the observatory (the Comenzar button).</summary>
+    /// <summary>Starts the trip to the observatory with the route of missions (the Misiones button).</summary>
     public void StartObservatory()
+    {
+        StartObservatory(true);
+    }
+
+    /// <summary>
+    /// Starts the trip to the observatory: with the missions, or to explore the sky freely, where
+    /// every constellation and drawing may be shown.
+    /// </summary>
+    public void StartObservatory(bool missionMode)
     {
         if (starting)
         {
@@ -84,9 +94,15 @@ public sealed class MainMenuController : MonoBehaviour
         }
 
         starting = true;
+        ObservatorySession.RequestMissionMode(missionMode);
         if (startButton != null)
         {
             startButton.interactable = false;
+        }
+
+        if (exploreButton != null)
+        {
+            exploreButton.interactable = false;
         }
 
         StartCoroutine(TravelToObservatory());
@@ -113,6 +129,11 @@ public sealed class MainMenuController : MonoBehaviour
             if (startButton != null)
             {
                 startButton.interactable = true;
+            }
+
+            if (exploreButton != null)
+            {
+                exploreButton.interactable = true;
             }
 
             yield break;
@@ -223,7 +244,7 @@ public sealed class MainMenuController : MonoBehaviour
     }
 
     /// <summary>
-    /// One card: the name, one line about the trip, a big "Comenzar" and, small at the bottom,
+    /// One card: the name, one line about the trip, two big buttons (Misiones, Explorar) and, small at the bottom,
     /// who made it and a "Créditos" button that turns the card to the full credits. Flat
     /// colours, large letters.
     /// </summary>
@@ -258,24 +279,20 @@ public sealed class MainMenuController : MonoBehaviour
         Place(subtitle.rectTransform, Padding, Padding + 112f, Width - Padding * 2f, 56f);
         subtitle.text = "Un viaje por el cielo de México";
 
-        const float ButtonWidth = 480f;
+        // Two ways in: the route of missions (the main action) or the sky to explore freely.
+        const float ButtonWidth = 400f;
         const float ButtonHeight = 128f;
         const float ButtonTop = 268f;
-        GameObject buttonObject = new GameObject("Start Button", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
-        buttonObject.transform.SetParent(view, false);
-        Place((RectTransform)buttonObject.transform, (Width - ButtonWidth) * 0.5f, ButtonTop, ButtonWidth, ButtonHeight);
-        startButton = buttonObject.GetComponent<Button>();
-        startButton.targetGraphic = buttonObject.GetComponent<Image>();
-        startButton.navigation = new Navigation { mode = Navigation.Mode.None };
-        UiTheme.StyleButton(startButton, ButtonHeight * 0.5f, true);
-        startButton.onClick.AddListener(StartObservatory);
-        Text buttonLabel = UiTheme.CreateText("Label", buttonObject.transform, 58, FontStyle.Bold, UiTheme.TextOnGold, TextAnchor.MiddleCenter);
-        Stretch(buttonLabel.rectTransform);
-        buttonLabel.text = "Comenzar";
+        const float ButtonGap = 40f;
+        float buttonsLeft = (Width - ButtonWidth * 2f - ButtonGap) * 0.5f;
+        startButton = CreateBigButton("Start Button", view, "Misiones", buttonsLeft, ButtonTop, ButtonWidth, ButtonHeight, true, () => StartObservatory(true));
+        exploreButton = CreateBigButton("Explore Button", view, "Explorar", buttonsLeft + ButtonWidth + ButtonGap, ButtonTop, ButtonWidth, ButtonHeight, false, () => StartObservatory(false));
 
         Text hint = UiTheme.CreateText("Hint", view, 32, FontStyle.Normal, UiTheme.MutedColor, TextAnchor.UpperCenter);
         Place(hint.rectTransform, Padding, ButtonTop + ButtonHeight + 24f, Width - Padding * 2f, 44f);
-        hint.text = VrRuntime.UsesHeadsetUi ? "Apunta con el mando y aprieta el gatillo" : "Haz clic en Comenzar";
+        hint.text = VrRuntime.UsesHeadsetUi
+            ? "Apunta con el mando y aprieta el gatillo"
+            : "Haz clic en Misiones o en Explorar";
 
         // The catalogue's licence (CC BY-SA) asks for this attribution on the title screen too.
         Text credits = UiTheme.CreateText("Credits", view, 25, FontStyle.Normal, UiTheme.MutedColor, TextAnchor.UpperCenter);
@@ -298,6 +315,22 @@ public sealed class MainMenuController : MonoBehaviour
         // headset's menu rule); on a desktop it simply stands in front of the camera.
         canvasObject.AddComponent<VrFloatingMenu>().Initialize(menuCamera, panelWidthMeters);
         VrDesktopPreview.Register(root, panel.rectTransform, VrPanelSlot.Title);
+    }
+
+    private static Button CreateBigButton(string name, Transform parent, string label, float left, float top, float width, float height, bool main, UnityEngine.Events.UnityAction action)
+    {
+        GameObject buttonObject = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        buttonObject.transform.SetParent(parent, false);
+        Place((RectTransform)buttonObject.transform, left, top, width, height);
+        Button button = buttonObject.GetComponent<Button>();
+        button.targetGraphic = buttonObject.GetComponent<Image>();
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        UiTheme.StyleButton(button, height * 0.5f, main);
+        button.onClick.AddListener(action);
+        Text text = UiTheme.CreateText("Label", buttonObject.transform, 54, FontStyle.Bold, main ? UiTheme.TextOnGold : UiTheme.TextColor, TextAnchor.MiddleCenter);
+        Stretch(text.rectTransform);
+        text.text = label;
+        return button;
     }
 
     private static GameObject CreateView(string name, Transform parent)

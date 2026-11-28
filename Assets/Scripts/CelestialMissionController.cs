@@ -79,6 +79,10 @@ public sealed class CelestialMissionController : MonoBehaviour
 
     [Header("Validación")]
     [SerializeField, Range(0.1f, 5f)] private float targetAngleDegrees = 1.25f;
+    [Tooltip("Una estrella cuenta como encontrada dentro de este ángulo del centro de la vista o del rayo. Es más que el radio del anillo de la guía, así que «dentro del anillo» siempre vale.")]
+    [SerializeField, Range(0.5f, 6f)] private float starTargetDegrees = 2.2f;
+    [Tooltip("Segundos apuntando a cada estrella del trazo guiado para pasar a la siguiente.")]
+    [SerializeField, Range(0.1f, 2f)] private float guidedStepSeconds = 0.35f;
     [SerializeField, Min(0.1f)] private float requiredFocusSeconds = 1.25f;
     [Tooltip("Segundos con la pestaña pedida a la vista para dar por leída una tarjeta.")]
     [SerializeField, Min(0.5f)] private float requiredReadingSeconds = 5f;
@@ -120,8 +124,9 @@ public sealed class CelestialMissionController : MonoBehaviour
     private readonly HashSet<string> completedIds = new HashSet<string>(StringComparer.Ordinal);
     private readonly HashSet<string> passedIds = new HashSet<string>(StringComparer.Ordinal);
     private readonly List<int> figureHipIds = new List<int>();
-    private readonly List<Vector3> ringCentres = new List<Vector3>();
+    private readonly List<int[]> ringHipIds = new List<int[]>();
     private readonly List<float> ringRadii = new List<float>();
+    private readonly List<GuidedTraceStep> guidedSteps = new List<GuidedTraceStep>();
 
     private string finalMessage = string.Empty;
     private int activeMissionIndex;
@@ -144,8 +149,32 @@ public sealed class CelestialMissionController : MonoBehaviour
     private string figureCodeLoaded = string.Empty;
     private AudioSource voice;
     private AudioClip chime;
+    private AudioClip tick;
+    private ConstellationArtRenderer artRenderer;
+    private bool missionMode = true;
+    private int guidedStepIndex;
+    private float guidedDwell;
+    private bool revealedByMission;
+    private string completionMessage = string.Empty;
 
     public bool HasMission => EnsureRoute() && route.Count > 0;
+
+    /// <summary>
+    /// True while the child plays the route. In free exploration (false) nothing is evaluated,
+    /// guided or spoken, and the sky switches may show every constellation.
+    /// </summary>
+    public bool MissionModeActive => missionMode;
+
+    /// <summary>True when the active mission is found by drawing its figure star after star.</summary>
+    public bool IsGuidedTrace => HasMission && missionMode && guidedSteps.Count > 0 && IsGuidedKind(route[activeMissionIndex].targetKind);
+
+    /// <summary>The steps of the guided trace, the one to reach now, and how far its aim has filled.</summary>
+    public IReadOnlyList<GuidedTraceStep> GuidedSteps => guidedSteps;
+    public int GuidedStepIndex => guidedStepIndex;
+    public float GuidedStepProgress01 => guidedStepSeconds <= 0f ? 0f : Mathf.Clamp01(guidedDwell / guidedStepSeconds);
+
+    /// <summary>Radius within which a star counts as found; the guide's ring is drawn inside it.</summary>
+    public float StarTargetDegrees => starTargetDegrees;
     public CelestialMissionDefinition ActiveMission => HasMission ? route[activeMissionIndex] : default;
     public int ActiveMissionIndex => activeMissionIndex;
     public int MissionCount => HasMission ? route.Count : 0;
@@ -193,6 +222,14 @@ public sealed class CelestialMissionController : MonoBehaviour
                 case CelestialMissionTargetKind.Zoom:
                 case CelestialMissionTargetKind.Culture:
                     return 0f;
+                case CelestialMissionTargetKind.Constellation:
+                case CelestialMissionTargetKind.Figure:
+                    if (guidedSteps.Count > 0)
+                    {
+                        return Mathf.Clamp01((guidedStepIndex + GuidedStepProgress01) / guidedSteps.Count);
+                    }
+
+                    goto default;
                 default:
                     return requiredFocusSeconds <= 0f ? 0f : Mathf.Clamp01(focusSeconds / requiredFocusSeconds);
             }
@@ -224,7 +261,13 @@ public sealed class CelestialMissionController : MonoBehaviour
             gameObject.AddComponent<MissionGuide>();
         }
 
-        if (HasMission)
+        // The title screen's choice: the route of missions or free exploration.
+        if (ObservatorySession.TryTakeMissionMode(out bool requestedMissionMode))
+        {
+            missionMode = requestedMissionMode;
+        }
+
+        if (HasMission && missionMode)
         {
             ActivateMission(activeMissionIndex, true);
         }
@@ -233,7 +276,7 @@ public sealed class CelestialMissionController : MonoBehaviour
     private void OnEnable()
     {
         EnsureReferences();
-        if (started && Application.isPlaying && HasMission)
+        if (started && Application.isPlaying && HasMission && missionMode)
         {
             ActivateMission(activeMissionIndex, false);
         }
@@ -254,7 +297,7 @@ public sealed class CelestialMissionController : MonoBehaviour
 
     private void Update()
     {
-        if (!Application.isPlaying || !HasMission)
+        if (!Application.isPlaying || !HasMission || !missionMode)
         {
             return;
         }
@@ -281,6 +324,45 @@ public sealed class CelestialMissionController : MonoBehaviour
         lastScanTime = currentTime;
         nextScanTime = currentTime + scanIntervalSeconds;
         EvaluateMission(elapsedSeconds);
+    }
+
+    /// <summary>
+    /// Switches between the route of missions and free exploration. Leaving the missions stops
+    /// their voice, guide and tracing; coming back starts the active mission again.
+    /// </summary>
+    public void SetMissionMode(bool active)
+    {
+        if (missionMode == active)
+        {
+            return;
+        }
+
+        missionMode = active;
+        if (!Application.isPlaying)
+        {
+            return;
+        }
+
+        if (active)
+        {
+            if (HasMission)
+            {
+                ActivateMission(activeMissionIndex, true);
+            }
+
+            return;
+        }
+
+        StopMissionDrawing();
+        ClearMissionReveal();
+        advanceAt = -1f;
+        guidedSteps.Clear();
+        if (voice != null)
+        {
+            voice.Stop();
+        }
+
+        statusMessage = "Explorando el cielo libremente.";
     }
 
     // ───────────────────────────── Navigation ─────────────────────────────
@@ -368,6 +450,7 @@ public sealed class CelestialMissionController : MonoBehaviour
         }
 
         StopMissionDrawing();
+        ClearMissionReveal();
         advanceAt = -1f;
         activeMissionIndex = Mathf.Clamp(index, 0, route.Count - 1);
         CelestialMissionDefinition mission = route[activeMissionIndex];
@@ -382,6 +465,9 @@ public sealed class CelestialMissionController : MonoBehaviour
         lastScanTime = Time.unscaledTime;
         statusMessage = "Busca el objetivo en el cielo.";
         figureCodeLoaded = string.Empty;
+        guidedSteps.Clear();
+        guidedStepIndex = 0;
+        guidedDwell = 0f;
         if (rememberProgress)
         {
             PlayerPrefs.SetString(CurrentKey, mission.id);
@@ -394,6 +480,7 @@ public sealed class CelestialMissionController : MonoBehaviour
 
         EnsureReferences();
         PrepareForMission(mission);
+        PrepareGuidedTrace(mission);
         if (speak)
         {
             Speak(MissionCatalogLoader.StartClipId(mission.id), false);
@@ -439,6 +526,14 @@ public sealed class CelestialMissionController : MonoBehaviour
             }
         }
 
+        if (mission.targetKind != CelestialMissionTargetKind.Zoom && starDetailController != null && starDetailController.ZoomEnabled)
+        {
+            // Only the missions about a star seen up close open stars. In the others the child
+            // rests the view on stars and figures, and an open star would hide the card, the
+            // drawing or the sky the mission asks for (on a desktop, resting the view opens one).
+            starDetailController.SetZoomEnabled(false);
+        }
+
         if (mission.targetKind == CelestialMissionTargetKind.Trace && drawingController != null)
         {
             // A tracing mission always shows its faint guide lines and the next-star markers.
@@ -481,7 +576,8 @@ public sealed class CelestialMissionController : MonoBehaviour
         CelestialMissionDefinition mission = route[activeMissionIndex];
         if (completed)
         {
-            statusMessage = string.IsNullOrWhiteSpace(mission.success) ? "¡Misión lograda!" : mission.success;
+            // What Complete said stays: the success line, or the end of the route.
+            statusMessage = completionMessage;
             return;
         }
 
@@ -515,6 +611,18 @@ public sealed class CelestialMissionController : MonoBehaviour
             case CelestialMissionTargetKind.Culture:
                 EvaluateCulture(mission);
                 break;
+            case CelestialMissionTargetKind.Constellation:
+            case CelestialMissionTargetKind.Figure:
+                if (guidedSteps.Count > 0)
+                {
+                    EvaluateGuidedTrace(mission, elapsedSeconds);
+                }
+                else
+                {
+                    EvaluateFind(mission, elapsedSeconds);
+                }
+
+                break;
             default:
                 EvaluateFind(mission, elapsedSeconds);
                 break;
@@ -523,10 +631,22 @@ public sealed class CelestialMissionController : MonoBehaviour
 
     private void EvaluateFind(CelestialMissionDefinition mission, float elapsedSeconds)
     {
+        // Opening the star itself (trigger or click) is the clearest way of saying "found it".
+        if (mission.targetKind == CelestialMissionTargetKind.Star
+            && starDetailController != null
+            && starDetailController.HasSelectedStar
+            && starDetailController.SelectedStar.HipId == mission.hipId)
+        {
+            Complete(mission);
+            return;
+        }
+
         targetInView = IsMissionInView(mission);
         if (!targetInView)
         {
-            focusSeconds = 0f;
+            // A trembling hand or head loses the star for an instant: the progress fades instead
+            // of starting over, so a child who keeps finding it always gets there.
+            focusSeconds = Mathf.Max(0f, focusSeconds - elapsedSeconds * 1.5f);
             statusMessage = VrRuntime.UsesHeadsetUi
                 ? "Apúntale con el rayo del mando o mírala de frente."
                 : "Llévala al centro de tu vista.";
@@ -733,7 +853,10 @@ public sealed class CelestialMissionController : MonoBehaviour
         switch (mission.targetKind)
         {
             case CelestialMissionTargetKind.Star:
-                return vaultRenderer.TryFindStarWithHipIdAlongRay(origin, direction, mission.hipId, targetAngleDegrees, out _);
+                // Anywhere inside the guide's ring counts, and once found the star may wander a
+                // little further before it counts as lost.
+                float starAngle = starTargetDegrees * (targetInView ? 1.4f : 1f);
+                return vaultRenderer.TryFindStarWithHipIdAlongRay(origin, direction, mission.hipId, starAngle, out _);
             case CelestialMissionTargetKind.Constellation:
                 return vaultRenderer.TryFindStarInConstellationAlongRay(origin, direction, mission.constellationCode, targetAngleDegrees, out _);
             case CelestialMissionTargetKind.Figure:
@@ -759,12 +882,15 @@ public sealed class CelestialMissionController : MonoBehaviour
         }
 
         // Looking anywhere inside a ring (the Pleiades) counts as looking at it.
-        for (int index = 0; index < ringCentres.Count; index++)
+        for (int index = 0; index < ringHipIds.Count; index++)
         {
-            Vector3 centre = vaultRenderer.SkyCenterWorldPosition + ringCentres[index] * vaultRenderer.VaultRadius;
-            if (Vector3.Angle(centre - origin, direction) <= ringRadii[index])
+            if (TryGetGuidedRing(index, out Vector3 ringDirection, out float ringRadius))
             {
-                return true;
+                Vector3 centre = vaultRenderer.SkyCenterWorldPosition + ringDirection * vaultRenderer.VaultRadius;
+                if (Vector3.Angle(centre - origin, direction) <= ringRadius)
+                {
+                    return true;
+                }
             }
         }
 
@@ -815,7 +941,7 @@ public sealed class CelestialMissionController : MonoBehaviour
 
         figureCodeLoaded = code;
         figureHipIds.Clear();
-        ringCentres.Clear();
+        ringHipIds.Clear();
         ringRadii.Clear();
         if (string.IsNullOrWhiteSpace(code)
             || !ConstellationLineCatalogLoader.TryLoad(SkyCultureController.LineCatalogPathFor(code), out ConstellationLineCatalog catalog, out _)
@@ -835,28 +961,228 @@ public sealed class CelestialMissionController : MonoBehaviour
             }
         }
 
+        // Ring centres are worked out when asked: the sky turns with the clock.
         foreach (ConstellationLineRing ring in figure.Rings)
         {
-            Vector3 sum = Vector3.zero;
-            foreach (int hipId in ring.HipIds)
+            int[] hipIds = new int[ring.HipIds.Count];
+            for (int index = 0; index < hipIds.Length; index++)
             {
-                if (!figureHipIds.Contains(hipId))
+                hipIds[index] = ring.HipIds[index];
+                if (!figureHipIds.Contains(hipIds[index]))
                 {
-                    figureHipIds.Add(hipId);
-                }
-
-                if (vaultRenderer.TryGetStarDirectionByHipId(hipId, out Vector3 starDirection, out _))
-                {
-                    sum += starDirection;
+                    figureHipIds.Add(hipIds[index]);
                 }
             }
 
-            if (sum.sqrMagnitude > 1e-8f)
+            ringHipIds.Add(hipIds);
+            ringRadii.Add(ring.radiusDegrees);
+        }
+    }
+
+    /// <summary>Where ring <paramref name="ring"/> of the loaded figure is now, seen from the sky centre.</summary>
+    public bool TryGetGuidedRing(int ring, out Vector3 direction, out float radiusDegrees)
+    {
+        direction = Vector3.zero;
+        radiusDegrees = 0f;
+        if (vaultRenderer == null || ring < 0 || ring >= ringHipIds.Count)
+        {
+            return false;
+        }
+
+        Vector3 sum = Vector3.zero;
+        foreach (int hipId in ringHipIds[ring])
+        {
+            if (vaultRenderer.TryGetStarDirectionByHipId(hipId, out Vector3 starDirection, out _))
             {
-                ringCentres.Add(sum.normalized);
-                ringRadii.Add(ring.radiusDegrees);
+                sum += starDirection;
             }
         }
+
+        if (sum.sqrMagnitude < 1e-8f)
+        {
+            return false;
+        }
+
+        direction = sum.normalized;
+        radiusDegrees = ringRadii[ring];
+        return true;
+    }
+
+    // ───────────────────────────── Guided trace ─────────────────────────────
+
+    private static bool IsGuidedKind(CelestialMissionTargetKind kind)
+    {
+        return kind == CelestialMissionTargetKind.Constellation || kind == CelestialMissionTargetKind.Figure;
+    }
+
+    /// <summary>
+    /// Missions to find a figure are drawn, not searched: the guide shows the first star, and
+    /// each star the child points at draws the line to the next one, until the whole figure is
+    /// on the sky (GuidedTracePath).
+    /// </summary>
+    private void PrepareGuidedTrace(CelestialMissionDefinition mission)
+    {
+        guidedSteps.Clear();
+        guidedStepIndex = 0;
+        guidedDwell = 0f;
+        string code = mission.constellationCode?.Trim() ?? string.Empty;
+        if (!IsGuidedKind(mission.targetKind) || code.Length == 0 || vaultRenderer == null
+            || !ConstellationLineCatalogLoader.TryLoad(SkyCultureController.LineCatalogPathFor(code), out ConstellationLineCatalog catalog, out _)
+            || !catalog.TryGetFigure(code, out ConstellationLineFigure figure))
+        {
+            return;
+        }
+
+        LoadFigure(code);
+        List<int[]> lines = new List<int[]>();
+        foreach (ConstellationLinePath path in figure.Polylines)
+        {
+            int[] hipIds = new int[path.HipIds.Count];
+            for (int index = 0; index < hipIds.Length; index++)
+            {
+                hipIds[index] = path.HipIds[index];
+            }
+
+            lines.Add(hipIds);
+        }
+
+        guidedSteps.AddRange(GuidedTracePath.Build(
+            lines,
+            figure.Rings.Count,
+            hipId => vaultRenderer.TryGetStarByHipId(hipId, out StellarVaultRenderer.StarInfo star) ? star.Magnitude : float.NaN));
+    }
+
+    private void EvaluateGuidedTrace(CelestialMissionDefinition mission, float elapsedSeconds)
+    {
+        // A star that has set cannot be pointed at: the guide draws that line for the child.
+        while (guidedStepIndex < guidedSteps.Count && !IsGuidedStepObservable(guidedSteps[guidedStepIndex]))
+        {
+            guidedStepIndex++;
+            guidedDwell = 0f;
+        }
+
+        if (guidedStepIndex >= guidedSteps.Count)
+        {
+            Complete(mission);
+            return;
+        }
+
+        GuidedTraceStep step = guidedSteps[guidedStepIndex];
+        targetInView = IsGuidedStepInView(step, guidedDwell > 0f);
+        if (targetInView)
+        {
+            guidedDwell += elapsedSeconds;
+            if (guidedDwell >= guidedStepSeconds)
+            {
+                guidedStepIndex++;
+                guidedDwell = 0f;
+                targetInView = false;
+                if (guidedStepIndex >= guidedSteps.Count)
+                {
+                    Complete(mission);
+                    return;
+                }
+
+                PlayTick();
+                step = guidedSteps[guidedStepIndex];
+            }
+        }
+        else
+        {
+            guidedDwell = Mathf.Max(0f, guidedDwell - elapsedSeconds);
+        }
+
+        statusMessage = GuidedInstruction(step);
+    }
+
+    private bool IsGuidedStepObservable(GuidedTraceStep step)
+    {
+        if (!vaultRenderer.HorizonClippingEnabled)
+        {
+            return true;
+        }
+
+        if (step.IsRing)
+        {
+            return step.RingIndex < ringHipIds.Count && Array.Exists(ringHipIds[step.RingIndex],
+                hipId => vaultRenderer.TryGetStarByHipId(hipId, out StellarVaultRenderer.StarInfo ringStar) && ringStar.IsAboveHorizon);
+        }
+
+        return vaultRenderer.TryGetStarByHipId(step.ToHipId, out StellarVaultRenderer.StarInfo star) && star.IsAboveHorizon;
+    }
+
+    private bool IsGuidedStepInView(GuidedTraceStep step, bool wasInView)
+    {
+        float tolerance = starTargetDegrees * (wasInView ? 1.4f : 1f);
+        Vector3 target;
+        if (step.IsRing)
+        {
+            if (!TryGetGuidedRing(step.RingIndex, out Vector3 ringDirection, out float ringRadius))
+            {
+                return false;
+            }
+
+            target = vaultRenderer.SkyCenterWorldPosition + ringDirection * vaultRenderer.VaultRadius;
+            tolerance = Mathf.Max(tolerance, ringRadius + 0.5f);
+        }
+        else
+        {
+            // TryGetStarByHipId gives positions relative to the sky centre.
+            if (!vaultRenderer.TryGetStarByHipId(step.ToHipId, out StellarVaultRenderer.StarInfo star))
+            {
+                return false;
+            }
+
+            target = vaultRenderer.SkyCenterWorldPosition + star.WorldPosition;
+        }
+
+        Transform view = targetCamera.transform;
+        if (Vector3.Angle(target - view.position, view.forward) <= tolerance)
+        {
+            return true;
+        }
+
+        return VrRigController.TryGetSkyPointer(out Ray pointer) && Vector3.Angle(target - pointer.origin, pointer.direction) <= tolerance;
+    }
+
+    private string GuidedInstruction(GuidedTraceStep step)
+    {
+        string count = $" ({guidedStepIndex + 1} de {guidedSteps.Count})";
+        if (step.IsRing)
+        {
+            return VrRuntime.UsesHeadsetUi
+                ? "Apunta al grupito de estrellas del círculo." + count
+                : "Lleva al centro el grupito de estrellas del círculo." + count;
+        }
+
+        string star = GuidedStarName(step.ToHipId);
+        if (guidedStepIndex == 0)
+        {
+            return VrRuntime.UsesHeadsetUi
+                ? $"Empieza en {star}: apúntale con el mando, dentro del anillo." + count
+                : $"Empieza en {star}: llévala al centro, dentro del anillo." + count;
+        }
+
+        return step.DrawsLine
+            ? $"Sigue la línea hasta {star}." + count
+            : $"Ahora salta a {star}, en el anillo." + count;
+    }
+
+    private string GuidedStarName(int hipId)
+    {
+        return vaultRenderer != null && vaultRenderer.TryGetStarByHipId(hipId, out StellarVaultRenderer.StarInfo star) && star.HasProperName
+            ? star.DisplayName
+            : "la estrella del anillo";
+    }
+
+    private void ClearMissionReveal()
+    {
+        if (revealedByMission && artRenderer != null)
+        {
+            artRenderer.SetRevealedConstellationCode(string.Empty);
+        }
+
+        revealedByMission = false;
     }
 
     // ───────────────────────────── Success ─────────────────────────────
@@ -871,6 +1197,16 @@ public sealed class CelestialMissionController : MonoBehaviour
         completed = true;
         targetInView = true;
         focusSeconds = requiredFocusSeconds;
+        if (IsGuidedKind(mission.targetKind) && guidedSteps.Count > 0)
+        {
+            guidedStepIndex = guidedSteps.Count;
+            // The reward for a figure drawn to the end: its illustration, whatever «Dibujos» says.
+            if (artRenderer != null && !string.IsNullOrWhiteSpace(mission.constellationCode))
+            {
+                artRenderer.SetRevealedConstellationCode(mission.constellationCode.Trim());
+                revealedByMission = true;
+            }
+        }
         bool firstTime = completedIds.Add(mission.id);
         passedIds.Remove(mission.id);
         SaveProgress();
@@ -900,6 +1236,8 @@ public sealed class CelestialMissionController : MonoBehaviour
         {
             advanceAt = Time.unscaledTime + advanceDelaySeconds;
         }
+
+        completionMessage = statusMessage;
     }
 
     private void AdvanceAfterSuccess()
@@ -966,6 +1304,34 @@ public sealed class CelestialMissionController : MonoBehaviour
         }
 
         voice.PlayOneShot(chime, chimeVolume);
+    }
+
+    /// <summary>One soft high note for each star of a guided trace.</summary>
+    private void PlayTick()
+    {
+        if (!Application.isPlaying || chimeVolume <= 0f)
+        {
+            return;
+        }
+
+        EnsureVoice();
+        if (tick == null)
+        {
+            const int SampleRate = 22050;
+            const float Seconds = 0.25f;
+            int length = Mathf.CeilToInt(Seconds * SampleRate);
+            float[] samples = new float[length];
+            for (int index = 0; index < length; index++)
+            {
+                float t = index / (float)SampleRate;
+                samples[index] = Mathf.Exp(-t * 14f) * Mathf.Clamp01(t * 400f) * 0.25f * Mathf.Sin(2f * Mathf.PI * 1760f * t);
+            }
+
+            tick = AudioClip.Create("Guided Trace Tick", length, 1, SampleRate, false);
+            tick.SetData(samples, 0);
+        }
+
+        voice.PlayOneShot(tick, chimeVolume * 0.7f);
     }
 
     /// <summary>Three rising bell notes (C, E, G), synthesised so no sound file is needed.</summary>
@@ -1188,6 +1554,11 @@ public sealed class CelestialMissionController : MonoBehaviour
         if (cultureController == null)
         {
             cultureController = FindAnyObjectByType<SkyCultureController>();
+        }
+
+        if (artRenderer == null)
+        {
+            artRenderer = FindAnyObjectByType<ConstellationArtRenderer>();
         }
     }
 }

@@ -72,7 +72,7 @@ public sealed class VrHandStatusLabel : MonoBehaviour
         {
             text = drawing.StatusMessage;
         }
-        else if (missions != null && missions.HasMission)
+        else if (missions != null && missions.HasMission && missions.MissionModeActive)
         {
             int missionIndex = missions.ActiveMissionIndex;
             if (missionIndex != shownMissionIndex)

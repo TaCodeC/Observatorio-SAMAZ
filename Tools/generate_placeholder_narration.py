@@ -52,7 +52,7 @@ def narration_items(document, include_meanings):
 EXTRA_ITEMS = {
     # MainMenuController.WelcomeClipId
     "menu_bienvenida": "¡Bienvenida y bienvenido al Observatorio Estelar! Estás bajo el cielo de México. "
-                       "Cuando quieras empezar, aprieta el botón Comenzar y viajaremos juntos a las estrellas.",
+                       "Aprieta Misiones para seguir la ruta de misiones, o Explorar para mirar el cielo a tu gusto.",
 }
 
 

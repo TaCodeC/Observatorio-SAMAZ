@@ -1474,7 +1474,8 @@ public sealed class StellarVaultRenderer : MonoBehaviour
                 continue;
             }
 
-            parsedNames[hipId] = DecodeJsonString(match.Groups["name"].Value);
+            // In Spanish, as the cards and the missions say them (Sirio, not Sirius).
+            parsedNames[hipId] = SpanishStarNames.Translate(DecodeJsonString(match.Groups["name"].Value));
         }
 
         return parsedNames;

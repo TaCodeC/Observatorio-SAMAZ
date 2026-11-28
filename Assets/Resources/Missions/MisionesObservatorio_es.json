@@ -13,7 +13,7 @@
           "kind": "star",
           "hip": 11767,
           "title": "La estrella del norte",
-          "instruction": "Busca la Estrella Polar. Está hacia el norte y casi no se mueve en toda la noche.",
+          "instruction": "Busca la Estrella Polar, que se llama Polaris. Está hacia el norte y casi no se mueve en toda la noche.",
           "success": "¡La encontraste! Los viajeros la usaban para saber dónde está el norte."
         },
         {

@@ -53,8 +53,14 @@ mexica = load("Constellations/Cultures/MexicaConstellationLines.json")
 maya = load("Constellations/Cultures/MayaConstellationLines.json")
 art = load("Constellations/ModernConstellationArt.json")
 missions = load("Missions/MisionesObservatorio_es.json")
+# The same Spanish names the app shows (Assets/Scripts/SpanishStarNames.cs).
+SPANISH_STAR_NAMES = {
+    "Sirius": "Sirio", "Canopus": "Canopo", "Arcturus": "Arturo", "Procyon": "Proción", "Aldebaran": "Aldebarán",
+    "Pollux": "Pólux", "Castor": "Cástor", "Spica": "Espiga", "Regulus": "Régulo", "Alcyone": "Alcíone",
+    "Taygeta": "Taígeta", "Merope": "Mérope", "Phecda": "Fecda", "Alphard": "Alfard",
+}
 with open(os.path.join(ROOT, "Assets/StreamingAssets/Data/star_names.json"), encoding="utf-8") as handle:
-    star_names = {int(hip): name for hip, name in json.load(handle).items()}
+    star_names = {int(hip): SPANISH_STAR_NAMES.get(name, name) for hip, name in json.load(handle).items()}
 
 with open(os.path.join(ROOT, "Assets/StreamingAssets/Data/hyg_stars.bytes"), "rb") as handle:
     raw = handle.read()

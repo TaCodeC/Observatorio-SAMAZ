@@ -132,6 +132,7 @@ namespace Samaz.Observatory.Astronomy.Tests
             Assert.That(figureLineShader.isSupported, Is.True);
 
             GameObject gameObject = new GameObject("Constellation Combined Mesh Test");
+            object exploringMissions = null;
             try
             {
                 Component renderer = gameObject.AddComponent(rendererType);
@@ -150,6 +151,16 @@ namespace Samaz.Observatory.Astronomy.Tests
                 );
                 Assert.That(ensureReferences, Is.Not.Null);
                 ensureReferences.Invoke(overlay, null);
+
+                // Every figure at once only exists in free exploration: missions hide the others.
+                FieldInfo missionField = overlayType.GetField("missionController", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(missionField, Is.Not.Null);
+                object missions = missionField.GetValue(overlay);
+                if (missions != null)
+                {
+                    missions.GetType().GetMethod("SetMissionMode").Invoke(missions, new object[] { false });
+                    exploringMissions = missions;
+                }
 
                 MethodInfo setMode = overlayType.GetMethod("SetVisibilityMode");
                 Assert.That(setMode, Is.Not.Null);
@@ -202,6 +213,7 @@ namespace Samaz.Observatory.Astronomy.Tests
             }
             finally
             {
+                exploringMissions?.GetType().GetMethod("SetMissionMode").Invoke(exploringMissions, new object[] { true });
                 UnityEngine.Object.DestroyImmediate(gameObject);
             }
         }

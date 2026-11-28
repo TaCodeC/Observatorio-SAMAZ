@@ -402,10 +402,16 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         const float Inset = 34f;
         float inner = width - Inset * 2f;
 
+        const float ModeWidth = 330f;
         missionChapterText = CreateText("Mission Chapter", missionPanel, style.SmallSize, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
-        SetTopRect(missionChapterText.rectTransform, Inset, 24f, inner, 38f);
+        SetTopRect(missionChapterText.rectTransform, Inset, 24f, inner - ModeWidth - 20f, 38f);
         missionTitleText = CreateText("Mission Title", missionPanel, style.TitleSize - 4, FontStyle.Bold, TextAnchor.UpperLeft, UiTheme.Accent);
-        SetTopRect(missionTitleText.rectTransform, Inset, 62f, inner, 56f);
+        SetTopRect(missionTitleText.rectTransform, Inset, 62f, inner - ModeWidth - 20f, 56f);
+        // Missions or free exploration: in the missions every figure stays hidden until it is found.
+        Button modeButton = CreateButton(ExploreLabel, missionPanel, Inset + inner - ModeWidth, 20f, ModeWidth, 64f, TextAnchor.MiddleCenter);
+        modeButton.gameObject.name = "Mode Button";
+        modeButton.onClick.AddListener(ToggleMissionMode);
+        missionModeControl = new ControlButton(modeButton, modeButton.GetComponentInChildren<Text>(true));
         missionInstructionText = CreateText("Mission Instruction", missionPanel, style.TextSize, FontStyle.Normal, TextAnchor.UpperLeft, TextColor);
         SetTopRect(missionInstructionText.rectTransform, Inset, 124f, inner, 128f);
 
@@ -436,6 +442,8 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         Button nextButton = CreateButton("Siguiente", missionPanel, Inset + thirdWidth + ButtonGap, buttonsTop, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
         nextButton.onClick.AddListener(SelectNextMission);
         missionNextLabel = nextButton.GetComponentInChildren<Text>(true);
+        missionStepButtons.Add(previousButton);
+        missionStepButtons.Add(nextButton);
         Button restartButton = CreateButton(RestartLabel, missionPanel, Inset + (thirdWidth + ButtonGap) * 2f, buttonsTop, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
         restartButton.gameObject.name = "Restart Button";
         restartButton.onClick.AddListener(RequestRestartMissions);
@@ -463,6 +471,21 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
 
         restartConfirmUntil = -1f;
         missionController?.ResetProgress();
+        RefreshHud();
+    }
+
+    private const string ExploreLabel = "Explorar libre";
+    private const string BackToMissionsLabel = "Volver a misiones";
+    private readonly List<Button> missionStepButtons = new List<Button>();
+    private ControlButton missionModeControl;
+
+    private void ToggleMissionMode()
+    {
+        if (missionController != null)
+        {
+            missionController.SetMissionMode(!missionController.MissionModeActive);
+        }
+
         RefreshHud();
     }
 
@@ -683,12 +706,18 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         UiTheme.MakeRounded(missionProgressFill, barHeight * 0.5f);
         top += barHeight + (screen ? 6f : 16f);
 
-        float halfWidth = (innerWidth - 8f) * 0.5f;
-        Button previousButton = CreateButton("Anterior", missionPanel, inset, top, halfWidth, style.RowHeight, TextAnchor.MiddleLeft);
+        float thirdWidth = (innerWidth - 16f) / 3f;
+        Button previousButton = CreateButton("Anterior", missionPanel, inset, top, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
         previousButton.onClick.AddListener(SelectPreviousMission);
-        Button nextButton = CreateButton("Siguiente", missionPanel, inset + halfWidth + 8f, top, halfWidth, style.RowHeight, TextAnchor.MiddleLeft);
+        Button nextButton = CreateButton("Siguiente", missionPanel, inset + thirdWidth + 8f, top, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
         nextButton.onClick.AddListener(SelectNextMission);
         missionNextLabel = nextButton.GetComponentInChildren<Text>(true);
+        missionStepButtons.Add(previousButton);
+        missionStepButtons.Add(nextButton);
+        Button modeButton = CreateButton("Explorar", missionPanel, inset + (thirdWidth + 8f) * 2f, top, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
+        modeButton.gameObject.name = "Mode Button";
+        modeButton.onClick.AddListener(ToggleMissionMode);
+        missionModeControl = new ControlButton(modeButton, modeButton.GetComponentInChildren<Text>(true));
         top += style.RowHeight + (screen ? 6f : 22f);
 
         if (screen)
@@ -854,6 +883,38 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
             missionInstructionText.text = string.Empty;
             missionStatusText.text = string.Empty;
             SetProgress(0f, ProgressColor);
+            return;
+        }
+
+        bool exploring = !missionController.MissionModeActive;
+        bool screen = missionChapterText == null;
+        SetControl(missionModeControl, exploring ? (screen ? "Misiones" : BackToMissionsLabel) : (screen ? "Explorar" : ExploreLabel), exploring);
+        foreach (Button stepButton in missionStepButtons)
+        {
+            stepButton.interactable = !exploring;
+        }
+
+        if (exploring)
+        {
+            missionTitleText.text = "Explorar libre";
+            const string ExploreText = "Mira el cielo a tu gusto. En «Cielo» puedes ver todas las constelaciones y sus dibujos. Tus misiones te esperan donde las dejaste.";
+            if (missionChapterText != null)
+            {
+                missionChapterText.text = "Sin misiones activas";
+                missionInstructionText.text = ExploreText;
+            }
+            else
+            {
+                missionInstructionText.text = ExploreText;
+            }
+
+            missionStatusText.text = string.Empty;
+            SetProgress(0f, ProgressColor);
+            if (missionNextLabel != null)
+            {
+                missionNextLabel.text = "Siguiente";
+            }
+
             return;
         }
 

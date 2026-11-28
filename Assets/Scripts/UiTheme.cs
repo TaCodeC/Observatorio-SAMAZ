@@ -13,12 +13,14 @@ public enum UiPaletteName
 }
 
 /// <summary>
-/// The look shared by every panel of the observatory: flat, friendly cards with generous round
-/// corners, large letters and one bright accent for what matters (the main action, what is
-/// switched on). No glass, halos or hairlines: children read flat colour best, and it stays crisp
-/// in the headset. The shapes are small textures generated once at runtime and drawn as 9-sliced
-/// sprites with the default UI shader (both eyes, no image assets). The palette can be swapped
-/// with <see cref="Use"/> before the panels are built (MainMenuController offers it).
+/// The look shared by every panel of the observatory: friendly cards with generous round corners,
+/// large letters and one bright accent for what matters (the main action, what is switched on).
+/// Cards are a translucent patch of night sky (<see cref="GalaxyMaterial"/>: the palette's deep
+/// purple, see-through, with tiny twinkling stars); buttons and text stay flat, which
+/// children read best and which stays crisp in the headset. The shapes are small textures
+/// generated once at runtime and drawn as 9-sliced sprites (both eyes, no image assets). The
+/// palette can be swapped with <see cref="Use"/> before the panels are built (MainMenuController
+/// offers it).
 /// </summary>
 public static class UiTheme
 {
@@ -116,10 +118,44 @@ public static class UiTheme
     private const int Size = 128;
     private const float CornerPixels = 48f;
 
+    private const string GalaxyShaderPath = "Shaders/UiGalaxyPanel";
+
     private static Sprite rounded;
     private static Sprite divider;
     private static Sprite arrow;
     private static Font font;
+    private static Material galaxy;
+    private static UiPaletteName galaxyPalette;
+
+    /// <summary>
+    /// The cards' translucent galaxy material for the current palette, or null when the shader is
+    /// missing (the cards then fall back to flat colour).
+    /// </summary>
+    public static Material GalaxyMaterial
+    {
+        get
+        {
+            if (galaxy != null && galaxyPalette == Selected)
+            {
+                return galaxy;
+            }
+
+            Shader shader = Resources.Load<Shader>(GalaxyShaderPath);
+            if (shader == null || !shader.isSupported)
+            {
+                return null;
+            }
+
+            if (galaxy == null)
+            {
+                galaxy = new Material(shader) { name = "UI Galaxy Panel", hideFlags = HideFlags.HideAndDontSave };
+            }
+
+            galaxyPalette = Selected;
+            galaxy.SetColor("_StarColor", Color.Lerp(Current.Text, Color.white, 0.5f));
+            return galaxy;
+        }
+    }
 
     public static Sprite RoundedSprite => rounded != null ? rounded : rounded = BuildRounded();
     public static Sprite DividerSprite => divider != null ? divider : divider = BuildDivider();
@@ -151,18 +187,21 @@ public static class UiTheme
         image.pixelsPerUnitMultiplier = CornerPixels / Mathf.Max(1f, radius);
     }
 
-    /// <summary>A card: one flat colour with round corners of <paramref name="radius"/> canvas units.</summary>
+    /// <summary>A card: translucent purple with twinkling specks of starlight, round corners of <paramref name="radius"/> canvas units.</summary>
     public static void StylePanel(Image body, float radius)
     {
         MakeRounded(body, radius);
         body.color = PanelFill;
+        body.material = GalaxyMaterial;
     }
 
-    /// <summary>A darker well inside a card (a section, a progress track).</summary>
+    /// <summary>A darker, see-through well inside a card (a section, a progress track).</summary>
     public static void StyleInset(Image image, float radius)
     {
         MakeRounded(image, radius);
-        image.color = InsetFill;
+        Color well = InsetFill;
+        well.a = 0.55f;
+        image.color = well;
     }
 
     /// <summary>
