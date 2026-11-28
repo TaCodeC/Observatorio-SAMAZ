@@ -114,11 +114,14 @@ namespace Samaz.Observatory.Astronomy.Tests
                 Assert.That(canvasObject, Is.Not.Null);
                 Assert.That(canvasObject.GetComponent<Canvas>().renderMode, Is.EqualTo(RenderMode.WorldSpace));
                 Assert.That(canvasObject.GetComponent(MenuType), Is.Not.Null);
-                // Locations, eight sky switches, two mission buttons, the close button and the
-                // four page tabs.
+                // Locations, eight sky switches, three mission buttons (back, next, start over),
+                // the close button, five page tabs and the clock's nine buttons.
                 Assert.That(
                     canvasObject.GetComponentsInChildren(buttonType, true).Length,
-                    Is.EqualTo(BuiltInSkyLocations.All.Count + 15));
+                    Is.EqualTo(BuiltInSkyLocations.All.Count + 26));
+                Transform timePage = canvasObject.transform.Find("Floating Menu Panel/Page Hora");
+                Assert.That(timePage, Is.Not.Null);
+                Assert.That(timePage.GetComponentInChildren(Type.GetType("SkyClockDial, Assembly-CSharp"), true), Is.Not.Null);
 
                 // One page at a time: the mission first, another tab swaps it.
                 Transform missionPage = canvasObject.transform.Find("Floating Menu Panel/Page Misión");

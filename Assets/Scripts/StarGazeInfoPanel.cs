@@ -164,7 +164,7 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
             return;
         }
 
-        headset = VrRuntime.IsActive;
+        headset = VrRuntime.UsesHeadsetUi;
         canvasObject = new GameObject("Star Gaze HUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         Canvas canvas = canvasObject.GetComponent<Canvas>();
         canvas.sortingOrder = 100;
@@ -205,14 +205,19 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
             detailsSize = 33;
             titleHeight = 66f;
 #if ENABLE_INPUT_SYSTEM
-            // The card stops the beam, so a trigger press on it never zooms a star behind it.
-            canvasObject.AddComponent<TrackedDeviceRaycaster>();
-            panelImage.raycastTarget = true;
+            if (VrRuntime.IsActive)
+            {
+                // The card stops the beam, so a trigger press on it never zooms a star behind it.
+                canvasObject.AddComponent<TrackedDeviceRaycaster>();
+                panelImage.raycastTarget = true;
+            }
 #endif
             if (targetCamera != null)
             {
                 canvasObject.AddComponent<VrLazyFollow>().Initialize(targetCamera.transform, headsetOffsetMeters, headsetDistanceMeters);
             }
+
+            VrDesktopPreview.Register(root, panelRect, VrPanelSlot.StarCard);
         }
         else
         {

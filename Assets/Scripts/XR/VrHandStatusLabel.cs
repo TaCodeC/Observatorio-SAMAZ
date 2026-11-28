@@ -30,7 +30,10 @@ public sealed class VrHandStatusLabel : MonoBehaviour
     private string toast = string.Empty;
     private float toastUntil;
     private bool hasPose;
+    private bool pinned;
     private Vector3 smoothedPosition;
+    private int shownMissionIndex = -1;
+    private bool missionWasCompleted;
 
     /// <summary>Visible text right now (the toast wins over the status while it lasts).</summary>
     public string ShownText => Time.unscaledTime < toastUntil && toast.Length > 0 ? toast : status;
@@ -57,10 +60,62 @@ public sealed class VrHandStatusLabel : MonoBehaviour
         toastUntil = Time.unscaledTime + Mathf.Max(0.1f, seconds);
     }
 
+    /// <summary>
+    /// Says what the game needs said right now: the tracing game's hint while tracing, otherwise
+    /// a mission's progress while its target is held in view, and a cheer when it is done. A newly
+    /// chosen mission is announced, since the menu may be closed or behind the player.
+    /// </summary>
+    public void UpdateFromGame(ConstellationDrawingController drawing, CelestialMissionController missions)
+    {
+        string text = string.Empty;
+        if (drawing != null && drawing.IsDrawingEnabled)
+        {
+            text = drawing.StatusMessage;
+        }
+        else if (missions != null && missions.HasMission)
+        {
+            int missionIndex = missions.ActiveMissionIndex;
+            if (missionIndex != shownMissionIndex)
+            {
+                if (shownMissionIndex >= 0)
+                {
+                    ShowToast($"Misión: {missions.ActiveMission.title}", 3.5f);
+                }
+
+                shownMissionIndex = missionIndex;
+                missionWasCompleted = missions.IsCompleted;
+            }
+
+            if (missions.IsCompleted && !missionWasCompleted)
+            {
+                ShowToast($"¡Misión completada! {missions.ActiveMission.title}", 4f);
+            }
+
+            missionWasCompleted = missions.IsCompleted;
+            float progress = missions.Progress01;
+            if (!missions.IsCompleted && progress > 0f)
+            {
+                text = $"{missions.ActiveMission.title}\n{missions.StatusMessage} {Mathf.RoundToInt(progress * 100f)} %";
+            }
+        }
+
+        SetStatus(text);
+    }
+
+    /// <summary>
+    /// For the 2D preview, which has no hand: the card shows its text wherever it is placed
+    /// (<see cref="VrDesktopPreview"/> puts it in a corner) and <see cref="Follow"/> no longer moves it.
+    /// </summary>
+    public void Pin()
+    {
+        pinned = true;
+        hasPose = true;
+    }
+
     /// <summary>Moves the card above the hand whose aim pose is <paramref name="aimRay"/>.</summary>
     public void Follow(Ray aimRay, bool tracked)
     {
-        if (head == null)
+        if (head == null || pinned)
         {
             return;
         }
@@ -89,6 +144,9 @@ public sealed class VrHandStatusLabel : MonoBehaviour
 
         transform.SetPositionAndRotation(smoothedPosition, VrPanelPose.FacingRotation(smoothedPosition, head));
     }
+
+    /// <summary>The card itself, which grows with its text inside the canvas.</summary>
+    public RectTransform Card => card;
 
     private void Build(Transform viewHead)
     {

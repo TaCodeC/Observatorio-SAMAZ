@@ -21,7 +21,8 @@ using UnityEngine.XR.OpenXR.Features;
 ///   Unity -batchmode -projectPath . -buildTarget Android -executeMethod BuildScript.Build -development -quit
 ///
 /// The APK is written to Builds/Quest/. Configuration is idempotent, so every build re-applies
-/// it and a fresh clone needs no manual Project Settings work.
+/// it and a fresh clone needs no manual Project Settings work. The final (non-development) APK
+/// leaves out the placeholder voices and Meta's DevAgent address and token (see ReleaseBuildGuards).
 /// </summary>
 public static class BuildScript
 {
@@ -136,7 +137,30 @@ public static class BuildScript
             options = development ? BuildOptions.Development | BuildOptions.CompressWithLz4 : BuildOptions.CompressWithLz4HC
         };
 
-        BuildReport report = BuildPipeline.BuildPlayer(options);
+        // A final APK never carries the synthetic placeholder voices (ReleaseBuildGuards).
+        bool parkedPlaceholders = false;
+        if (!development)
+        {
+            parkedPlaceholders = ReleaseBuildGuards.ParkPlaceholders(out int silentClips, out int totalClips);
+            if (parkedPlaceholders && silentClips > 0)
+            {
+                Debug.LogWarning($"APK final sin voces de prueba: {silentClips} de {totalClips} narraciones no tienen grabación real en {ReleaseBuildGuards.NarrationFolder} y quedarán mudas.");
+            }
+        }
+
+        BuildReport report;
+        try
+        {
+            report = BuildPipeline.BuildPlayer(options);
+        }
+        finally
+        {
+            if (parkedPlaceholders)
+            {
+                ReleaseBuildGuards.RestorePlaceholders();
+            }
+        }
+
         BuildSummary summary = report.summary;
         if (summary.result != BuildResult.Succeeded)
         {

@@ -33,6 +33,49 @@ public static class VrRuntime
         }
     }
 
+    /// <summary>EditorPrefs key of the 2D preview of the headset's panels (SAMAZ ▸ Vista VR en 2D).</summary>
+    public const string DesktopPreviewPrefKey = "SAMAZ.VistaVr2D";
+
+    private static bool desktopPreviewRequested;
+
+    /// <summary>
+    /// The Editor's 2D preview of the headset: with no headset, the panels still take their
+    /// headset form (floating menu with tabs, cards, the card above the hand) and
+    /// <see cref="VrDesktopPreview"/> lays them out flat on the Game view, where the mouse presses
+    /// them. Read when the panels are built; F2 or the SAMAZ menu switches it and reloads the scene.
+    /// Never on in a player build.
+    /// </summary>
+    public static bool DesktopPreview => desktopPreviewRequested && Application.isEditor && !IsActive;
+
+    /// <summary>The 2D preview was asked for (it still stays off while a headset runs).</summary>
+    public static bool DesktopPreviewRequested => desktopPreviewRequested;
+
+    /// <summary>
+    /// True when the panels take their headset form: in the headset, or in the Editor's 2D
+    /// preview. Layout and wording follow this; behaviour that needs a real headset (tracked
+    /// raycasters, the beam, head-locked zoom) keeps asking <see cref="IsActive"/>.
+    /// </summary>
+    public static bool UsesHeadsetUi => IsActive || DesktopPreview;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ReadDesktopPreviewPreference()
+    {
+#if UNITY_EDITOR
+        desktopPreviewRequested = UnityEditor.EditorPrefs.GetBool(DesktopPreviewPrefKey, false);
+#else
+        desktopPreviewRequested = false;
+#endif
+    }
+
+    /// <summary>Remembers the 2D preview choice; panels built after this call follow it.</summary>
+    public static void SetDesktopPreviewRequested(bool value)
+    {
+        desktopPreviewRequested = value;
+#if UNITY_EDITOR
+        UnityEditor.EditorPrefs.SetBool(DesktopPreviewPrefKey, value);
+#endif
+    }
+
     /// <summary>
     /// Screen-space overlays are not composited into the headset. In VR the same 1920×1080
     /// layout is shown on a floating panel that follows the head lazily; on desktop this does

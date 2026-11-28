@@ -10,7 +10,7 @@ using UnityEngine.UI;
 /// <summary>How <see cref="LocalSkyTestHud"/> shows its controls.</summary>
 public enum TestHudPresentation
 {
-    /// <summary>Floating menu in the headset, corner panels on a desktop screen.</summary>
+    /// <summary>Floating menu in the headset (and in the Editor's 2D preview), corner panels on a desktop screen.</summary>
     Automatica,
     /// <summary>Corner panels of a screen overlay.</summary>
     Pantalla,
@@ -26,7 +26,7 @@ public enum TestHudPresentation
 /// a close button; the left controller's menu button, or M on a keyboard, opens them again.
 /// </summary>
 [DisallowMultipleComponent]
-public sealed class LocalSkyTestHud : MonoBehaviour
+public sealed partial class LocalSkyTestHud : MonoBehaviour
 {
     [Header("Referencias")]
     [SerializeField] private LocalSkyController localSkyController;
@@ -180,7 +180,7 @@ public sealed class LocalSkyTestHud : MonoBehaviour
     private bool UsesFloatingMenu()
     {
         return presentation == TestHudPresentation.MenuFlotante
-               || presentation == TestHudPresentation.Automatica && VrRuntime.IsActive;
+               || presentation == TestHudPresentation.Automatica && VrRuntime.UsesHeadsetUi;
     }
 
     private void BuildHud()
@@ -259,7 +259,8 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         IReadOnlyList<BuiltInSkyLocationDefinition> locations = BuiltInSkyLocations.All;
         float locationsTop = 40f;
         float controlsTop = locationsTop + locations.Count * style.RowStep + 8f;
-        float statusTop = controlsTop + SkyControlCount(true) * style.RowStep;
+        float clockTop = controlsTop + SkyControlCount(true) * style.RowStep + 4f;
+        float statusTop = clockTop + 22f + style.RowStep;
         float missionTop = statusTop + 38f;
 
         RectTransform panel = CreatePanel(
@@ -283,6 +284,7 @@ public sealed class LocalSkyTestHud : MonoBehaviour
 
         BuildLocationButtons(panel, padding, locationsTop, width);
         BuildSkyControls(panel, padding, controlsTop, width, true);
+        BuildScreenClock(panel, padding, clockTop, width);
 
         RectTransform dynamicLayer = CreateDynamicLayer(panel);
         constellationDrawingStatusText = CreateText("Constellation Drawing Status", dynamicLayer, style.SmallSize, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
@@ -298,14 +300,14 @@ public sealed class LocalSkyTestHud : MonoBehaviour
 
     // ───────────────────────────── Floating menu (headset) ─────────────────────────────
 
-    private static readonly string[] PageNames = { "Misión", "Cielo", "Lugar", "Controles" };
+    private static readonly string[] PageNames = { "Misión", "Cielo", "Lugar", "Hora", "Controles" };
     private readonly List<GameObject> pages = new List<GameObject>();
     private readonly List<Button> pageTabs = new List<Button>();
     private Text missionChapterText;
 
     /// <summary>
-    /// One card, one thing at a time: a title with a big close button, four tabs (the mission,
-    /// the sky switches, the place, the controls) and the page of the chosen tab, with letters
+    /// One card, one thing at a time: a title with a big close button, five tabs (the mission,
+    /// the sky switches, the place, the hour, the controls) and the page of the chosen tab, with letters
     /// large enough to read at arm's length in the headset.
     /// </summary>
     private void BuildFloatingMenu()
@@ -361,11 +363,13 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         BuildFloatingMissionPage(CreatePage("Page Misión", panel, padding, pageTop, pageWidth, PageHeight), pageWidth, PageHeight);
         BuildFloatingSkyPage(CreatePage("Page Cielo", panel, padding, pageTop, pageWidth, PageHeight), pageWidth, PageHeight);
         BuildFloatingPlacePage(CreatePage("Page Lugar", panel, padding, pageTop, pageWidth, PageHeight), pageWidth);
+        BuildFloatingTimePage(CreatePage("Page Hora", panel, padding, pageTop, pageWidth, PageHeight), pageWidth, PageHeight);
         BuildFloatingControlsPage(CreatePage("Page Controles", panel, padding, pageTop, pageWidth, PageHeight), pageWidth);
         ShowPage(0);
 
         VrFloatingMenu menu = canvasObject.AddComponent<VrFloatingMenu>();
         menu.Initialize(targetCamera, menuWidthMeters);
+        VrDesktopPreview.Register(root, panel, VrPanelSlot.Menu);
     }
 
     private RectTransform CreatePage(string name, RectTransform parent, float left, float top, float width, float height)
@@ -424,13 +428,48 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         ).GetComponent<Image>();
         UiTheme.MakeRounded(missionProgressFill, 7f);
 
-        float halfWidth = (inner - 20f) * 0.5f;
+        const float ButtonGap = 20f;
+        float thirdWidth = (inner - ButtonGap * 2f) / 3f;
         float buttonsTop = height - Inset - style.RowHeight;
-        Button previousButton = CreateButton("Anterior", missionPanel, Inset, buttonsTop, halfWidth, style.RowHeight, TextAnchor.MiddleCenter);
+        Button previousButton = CreateButton("Anterior", missionPanel, Inset, buttonsTop, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
         previousButton.onClick.AddListener(SelectPreviousMission);
-        Button nextButton = CreateButton("Siguiente", missionPanel, Inset + halfWidth + 20f, buttonsTop, halfWidth, style.RowHeight, TextAnchor.MiddleCenter);
+        Button nextButton = CreateButton("Siguiente", missionPanel, Inset + thirdWidth + ButtonGap, buttonsTop, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
         nextButton.onClick.AddListener(SelectNextMission);
         missionNextLabel = nextButton.GetComponentInChildren<Text>(true);
+        Button restartButton = CreateButton(RestartLabel, missionPanel, Inset + (thirdWidth + ButtonGap) * 2f, buttonsTop, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
+        restartButton.gameObject.name = "Restart Button";
+        restartButton.onClick.AddListener(RequestRestartMissions);
+        missionRestartControl = new ControlButton(restartButton, restartButton.GetComponentInChildren<Text>(true));
+    }
+
+    private const string RestartLabel = "Empezar de nuevo";
+    private const string RestartConfirmLabel = "Sí, borrar todo";
+    private const float RestartConfirmSeconds = 4f;
+    private ControlButton missionRestartControl;
+    private float restartConfirmUntil = -1f;
+
+    /// <summary>
+    /// Erases the mission progress for the next child. The first press only asks (the button
+    /// turns to the accent and says "Sí, borrar todo" for a few seconds); the second one erases.
+    /// </summary>
+    private void RequestRestartMissions()
+    {
+        if (Time.unscaledTime > restartConfirmUntil)
+        {
+            restartConfirmUntil = Time.unscaledTime + RestartConfirmSeconds;
+            RefreshRestartButton();
+            return;
+        }
+
+        restartConfirmUntil = -1f;
+        missionController?.ResetProgress();
+        RefreshHud();
+    }
+
+    private void RefreshRestartButton()
+    {
+        bool asking = Time.unscaledTime <= restartConfirmUntil;
+        SetControl(missionRestartControl, asking ? RestartConfirmLabel : RestartLabel, asking);
     }
 
     /// <summary>The sky switches, two per row; the tracing game reports under them.</summary>
@@ -685,6 +724,8 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         RefreshAtmosphere();
         RefreshGround();
         RefreshMission();
+        RefreshRestartButton();
+        RefreshClock();
     }
 
     private void RefreshGround()
@@ -972,7 +1013,7 @@ public sealed class LocalSkyTestHud : MonoBehaviour
             return;
         }
 
-        localSkyController.SetBuiltInLocation(location);
+        ChangeLocationKeepingClock(location);
         missionController?.ResetActiveMission();
         RefreshHud();
     }

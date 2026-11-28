@@ -50,7 +50,8 @@ public sealed class VrFloatingMenu : MonoBehaviour
     /// </summary>
     public static bool IsAnyLookedAt(Transform head, float marginDegrees = 6f)
     {
-        if (head == null)
+        // The 2D preview gives every panel its own corner of the screen, so none hides another.
+        if (head == null || VrRuntime.DesktopPreview)
         {
             return false;
         }

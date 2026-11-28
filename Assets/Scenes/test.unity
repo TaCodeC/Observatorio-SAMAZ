@@ -1855,7 +1855,7 @@ MonoBehaviour:
   manualElevationMeters: 10
   initialLocationPreset: {fileID: 0}
   timeMode: 1
-  fixedUtcIso8601: 2026-08-17T19:00:00Z
+  fixedUtcIso8601: 2026-02-16T04:00:00Z
   simulationSpeed: 60
   refreshIntervalSeconds: 0.5
   hideBelowHorizon: 1

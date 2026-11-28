@@ -99,8 +99,6 @@ public sealed class VrRigController : MonoBehaviour
     private VrPerformanceHud performanceHud;
     private CelestialMissionController missions;
     private VrHandStatusLabel handStatus;
-    private bool missionWasCompleted;
-    private int shownMissionIndex = -1;
 
     private LineRenderer pointerLine;
     private Material pointerMaterial;
@@ -360,10 +358,7 @@ public sealed class VrRigController : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// What the card above the right hand says: the tracing game's hint while tracing, otherwise
-    /// a mission's progress while its target is held in view, and a cheer when it is done.
-    /// </summary>
+    /// <summary>The card above the right hand follows it and says what the game needs said.</summary>
     private void UpdateHandStatus()
     {
         if (handStatus == null)
@@ -372,41 +367,7 @@ public sealed class VrRigController : MonoBehaviour
         }
 
         handStatus.Follow(aimRay, hasAimRay);
-        string status = string.Empty;
-        if (drawing != null && drawing.IsDrawingEnabled)
-        {
-            status = drawing.StatusMessage;
-        }
-        else if (missions != null && missions.HasMission)
-        {
-            int missionIndex = missions.ActiveMissionIndex;
-            if (missionIndex != shownMissionIndex)
-            {
-                // A newly chosen mission (or another place) starts without the old cheer, and
-                // is announced by the hand: the menu may be closed or behind the player.
-                if (shownMissionIndex >= 0)
-                {
-                    handStatus.ShowToast($"Misión: {missions.ActiveMission.title}", 3.5f);
-                }
-
-                shownMissionIndex = missionIndex;
-                missionWasCompleted = missions.IsCompleted;
-            }
-
-            if (missions.IsCompleted && !missionWasCompleted)
-            {
-                handStatus.ShowToast($"¡Misión completada! {missions.ActiveMission.title}", 4f);
-            }
-
-            missionWasCompleted = missions.IsCompleted;
-            float progress = missions.Progress01;
-            if (!missions.IsCompleted && progress > 0f)
-            {
-                status = $"{missions.ActiveMission.title}\n{missions.StatusMessage} {Mathf.RoundToInt(progress * 100f)} %";
-            }
-        }
-
-        handStatus.SetStatus(status);
+        handStatus.UpdateFromGame(drawing, missions);
     }
 
     private void BuildOrigin()

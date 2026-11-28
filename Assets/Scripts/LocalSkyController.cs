@@ -37,7 +37,7 @@ namespace Samaz.Observatory.Astronomy
         [Header("Tiempo")]
         [SerializeField] private SkyTimeMode timeMode = SkyTimeMode.SystemUtc;
         [Tooltip("Usado por los modos FixedUtc y AcceleratedUtc. Debe estar en UTC, por ejemplo 2026-01-01T00:00:00Z.")]
-        [SerializeField] private string fixedUtcIso8601 = "2026-01-01T00:00:00Z";
+        [SerializeField] private string fixedUtcIso8601 = "2026-02-16T04:00:00Z";
         [Tooltip("Segundos simulados por segundo real. Valores negativos permiten retroceder el tiempo.")]
         [SerializeField] private double simulationSpeed = 60d;
         [SerializeField, Min(0.05f)] private float refreshIntervalSeconds = 0.5f;
@@ -69,6 +69,17 @@ namespace Samaz.Observatory.Astronomy
         public GeoCoordinate ActiveLocation => activeLocation;
         public bool HasActiveLocation => hasActiveLocation;
         public float NorthYawDegrees => northYawDegrees;
+        public SkyTimeMode TimeMode => timeMode;
+        /// <summary>Simulated seconds per real second while the clock runs (<see cref="SkyTimeMode.AcceleratedUtc"/>).</summary>
+        public double SimulationSpeed => simulationSpeed;
+        /// <summary>The instant the sky shows now, in UTC.</summary>
+        public DateTime CurrentUtcTime => GetCurrentUtcTime();
+
+        // A fast clock refreshes the sky more often, so the stars glide instead of jumping, but
+        // never more than 20 times a second: each refresh moves 15,599 stars and rebuilds the
+        // figures' meshes.
+        private const float MinimumRefreshSeconds = 0.05f;
+        private const double MaximumSimulatedSecondsPerRefresh = 30d;
 
         /// <summary>
         /// Returns the exact frame currently applied to the catalogue. Solar-system bodies use
@@ -289,7 +300,7 @@ namespace Samaz.Observatory.Astronomy
                 );
 
                 refreshRequested = false;
-                nextRefreshTime = Time.unscaledTime + refreshIntervalSeconds;
+                nextRefreshTime = Time.unscaledTime + CurrentRefreshInterval();
             }
             catch (Exception exception)
             {
@@ -297,6 +308,17 @@ namespace Samaz.Observatory.Astronomy
                 nextRefreshTime = Time.unscaledTime + refreshIntervalSeconds;
                 Debug.LogError($"No se pudo actualizar el cielo local: {exception.Message}", this);
             }
+        }
+
+        private float CurrentRefreshInterval()
+        {
+            if (timeMode != SkyTimeMode.AcceleratedUtc)
+            {
+                return refreshIntervalSeconds;
+            }
+
+            double seconds = MaximumSimulatedSecondsPerRefresh / Math.Max(1d, Math.Abs(simulationSpeed));
+            return Mathf.Clamp((float)seconds, MinimumRefreshSeconds, refreshIntervalSeconds);
         }
 
         private DateTime GetCurrentUtcTime()

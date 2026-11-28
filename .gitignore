@@ -126,3 +126,7 @@ Assets/Resources/DevAgentSettings.asset.meta
 /[Aa]ssets/Resources/PerformanceTestRunInfo.json*
 /[Aa]ssets/Resources/PerformanceTestRunSettings.json*
 /[Aa]ssets/StreamingAssets/RuntimeActionBindings.json*
+
+# Placeholder voices parked outside Resources while a final APK builds (ReleaseBuildGuards).
+/[Aa]ssets/NarrationFueraDelApk/
+/[Aa]ssets/NarrationFueraDelApk.meta

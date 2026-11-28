@@ -716,7 +716,7 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
             return;
         }
 
-        headset = VrRuntime.IsActive;
+        headset = VrRuntime.UsesHeadsetUi;
         canvasObject = new GameObject("Constellation Info Panel", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(CanvasGroup));
         Canvas canvas = canvasObject.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.WorldSpace;
@@ -726,7 +726,7 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
         canvasGroup = canvasObject.GetComponent<CanvasGroup>();
         canvasGroup.alpha = 0f;
 #if ENABLE_INPUT_SYSTEM
-        if (headset)
+        if (VrRuntime.IsActive)
         {
             // Lets the Touch controller's beam press the tabs. There is no mouse in the headset,
             // and the screen raycaster would test the corner pixel of an unused screen position.
@@ -751,6 +751,10 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
         // In the headset the whole card stops the beam: a trigger press between two tabs must
         // not zoom the star hidden behind the panel.
         background.raycastTarget = headset;
+        if (headset)
+        {
+            VrDesktopPreview.Register(root, panelRect, VrPanelSlot.ConstellationCard);
+        }
 
         titleText = CreateText("Title", panelRect, TitleFontSize, FontStyle.Bold, UiTheme.TitleColor);
         titleText.alignment = TextAnchor.MiddleLeft;

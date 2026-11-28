@@ -495,7 +495,7 @@ public sealed class CelestialMissionController : MonoBehaviour
                 ? "Una parte de la figura está bajo el horizonte"
                 : "Desde aquí, a esta hora, está bajo el horizonte";
             statusMessage = CanPassActive
-                ? $"{where}. Pulsa «Saltar» o prueba otro lugar."
+                ? $"{where}. Cambia la hora en «Hora», prueba otro lugar o pulsa «Saltar»."
                 : "Buscando el objetivo…";
             return;
         }
@@ -527,7 +527,7 @@ public sealed class CelestialMissionController : MonoBehaviour
         if (!targetInView)
         {
             focusSeconds = 0f;
-            statusMessage = VrRuntime.IsActive
+            statusMessage = VrRuntime.UsesHeadsetUi
                 ? "Apúntale con el rayo del mando o mírala de frente."
                 : "Llévala al centro de tu vista.";
             return;
@@ -569,7 +569,7 @@ public sealed class CelestialMissionController : MonoBehaviour
             return;
         }
 
-        string controls = VrRuntime.IsActive
+        string controls = VrRuntime.UsesHeadsetUi
             ? "Gatillo derecho: unir · B: deshacer"
             : "Clic o Espacio: unir · Retroceso: deshacer";
         statusMessage = $"Trazos: {drawingController.TracedSegmentCount} de {drawingController.TotalSegmentCount}. {controls}";
@@ -589,7 +589,7 @@ public sealed class CelestialMissionController : MonoBehaviour
             return;
         }
 
-        string how = VrRuntime.IsActive
+        string how = VrRuntime.UsesHeadsetUi
             ? "apúntale con el mando y aprieta el gatillo derecho"
             : "haz clic en ella";
         if (!starDetailController.HasSelectedStar)
@@ -601,7 +601,7 @@ public sealed class CelestialMissionController : MonoBehaviour
 
         if (mission.hipId > 0 && starDetailController.SelectedStar.HipId != mission.hipId)
         {
-            string back = VrRuntime.IsActive ? "B" : "Esc";
+            string back = VrRuntime.UsesHeadsetUi ? "B" : "Esc";
             statusMessage = $"Esa es otra estrella. Pulsa {back} y busca {StarName(mission.hipId)}.";
             return;
         }
@@ -633,18 +633,18 @@ public sealed class CelestialMissionController : MonoBehaviour
         bool listening = showing && rightTab && narrator != null && narrator.IsPlaying
                          && narrator.CurrentClipId == ConstellationInfoCatalogLoader.NarrationId(infoPanel.FocusedEntryId, infoPanel.ActiveTab);
 
-        string listen = VrRuntime.IsActive ? "el gatillo izquierdo" : "la tecla N";
+        string listen = VrRuntime.UsesHeadsetUi ? "el gatillo izquierdo" : "la tecla N";
         string target = anyEntry ? "una constelación" : FigureName(mission.constellationCode);
         if (!showing)
         {
             readingSeconds = 0f;
             if (starDetailController != null && starDetailController.HasSelectedStar)
             {
-                statusMessage = VrRuntime.IsActive ? "Pulsa B para volver al cielo." : "Pulsa Esc para volver al cielo.";
+                statusMessage = VrRuntime.UsesHeadsetUi ? "Pulsa B para volver al cielo." : "Pulsa Esc para volver al cielo.";
                 return;
             }
 
-            statusMessage = VrRuntime.IsActive
+            statusMessage = VrRuntime.UsesHeadsetUi
                 ? $"Apunta con el mando a {target} hasta que aparezca su tarjeta."
                 : $"Mira hacia {target} hasta que aparezca su tarjeta.";
             return;
@@ -681,7 +681,7 @@ public sealed class CelestialMissionController : MonoBehaviour
             return;
         }
 
-        string how = VrRuntime.IsActive ? "Aprieta Y en el mando izquierdo" : "Pulsa V o el botón «Cielo» del menú";
+        string how = VrRuntime.UsesHeadsetUi ? "Aprieta Y en el mando izquierdo" : "Pulsa V o el botón «Cielo» del menú";
         statusMessage = $"{how} hasta ver el cielo {SkyCultureController.CultureDisplayNameOf(mission.culture)}.";
     }
 
@@ -892,8 +892,8 @@ public sealed class CelestialMissionController : MonoBehaviour
             {
                 int missing = route.Count - completedIds.Count;
                 statusMessage += missing == 1
-                    ? " Te falta una misión que estaba bajo el horizonte: vuelve a ella con «Anterior» otra noche o desde otro lugar."
-                    : $" Te faltan {missing} misiones que estaban bajo el horizonte: vuelve a ellas con «Anterior» otra noche o desde otro lugar.";
+                    ? " Te falta una misión que estaba bajo el horizonte: vuelve a ella con «Anterior» y cambia la hora o el lugar."
+                    : $" Te faltan {missing} misiones que estaban bajo el horizonte: vuelve a ellas con «Anterior» y cambia la hora o el lugar.";
             }
         }
         else if (firstTime)

@@ -274,10 +274,11 @@ namespace Samaz.Observatory.Astronomy.Tests
 
                 Assert.That(generatedCanvas, Is.Not.Null);
                 Assert.That(generatedCanvas.GetComponent<Canvas>(), Is.Not.Null);
-                // Locations, eight sky controls, two mission buttons and the close button.
+                // Locations, eight sky controls, four clock buttons, two mission buttons and the
+                // close button.
                 Assert.That(
                     generatedCanvas.GetComponentsInChildren(buttonType, true).Length,
-                    Is.EqualTo(BuiltInSkyLocations.All.Count + 11)
+                    Is.EqualTo(BuiltInSkyLocations.All.Count + 15)
                 );
                 Assert.That(generatedCanvas.transform.Find("Local Sky Test Controls/Close Button"), Is.Not.Null);
 

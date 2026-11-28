@@ -42,6 +42,8 @@ public sealed class MainMenuController : MonoBehaviour
     private GameObject canvasObject;
     private CanvasGroup canvasGroup;
     private Button startButton;
+    private GameObject mainView;
+    private GameObject creditsView;
     private AudioSource voice;
     private bool starting;
 
@@ -192,13 +194,43 @@ public sealed class MainMenuController : MonoBehaviour
     // ───────────────────────────── Panel ─────────────────────────────
 
     /// <summary>
+    /// Everyone whose work the app shows, with the licence that asks for the credit. The
+    /// licences of HYG and Stellarium (CC BY-SA), the constellation drawings (Free Art License),
+    /// Astronomy Engine (MIT) and the solar shader's reference (CC BY 3.0) all require it.
+    /// </summary>
+    public const string CreditsText =
+        "Hecho por la Sociedad Astronómica Mazatleca (SAMAZ) y la Universidad de Guanajuato.\n"
+        + "Estrellas: catálogo HYG de David Nash, licencia CC BY-SA.\n"
+        + "Figuras de las constelaciones: Stellarium, licencia CC BY-SA 4.0.\n"
+        + "Dibujos de las constelaciones: Johan Meuris, Free Art License 1.3.\n"
+        + "Vía Láctea: NASA/Goddard Space Flight Center Scientific Visualization Studio; datos Gaia: ESA/Gaia/DPAC.\n"
+        + "Posición del Sol y del cielo: Astronomy Engine de Don Cross, licencia MIT.\n"
+        + "Estrella de cerca: inspirada en «Sun» de Johannes Jendersie, CC BY 3.0.\n"
+        + "Visor: Meta XR Core SDK, Oculus SDK License.";
+
+    /// <summary>Shows the credits card (true) or the title card (false).</summary>
+    public void ShowCredits(bool show)
+    {
+        if (mainView != null)
+        {
+            mainView.SetActive(!show);
+        }
+
+        if (creditsView != null)
+        {
+            creditsView.SetActive(show);
+        }
+    }
+
+    /// <summary>
     /// One card: the name, one line about the trip, a big "Comenzar" and, small at the bottom,
-    /// who made it. Flat colours, large letters.
+    /// who made it and a "Créditos" button that turns the card to the full credits. Flat
+    /// colours, large letters.
     /// </summary>
     private void BuildPanel()
     {
         const float Width = 1000f;
-        const float Height = 600f;
+        const float Height = 690f;
         const float Padding = 60f;
 
         canvasObject = new GameObject("Main Menu Panel", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(CanvasGroup));
@@ -216,11 +248,13 @@ public sealed class MainMenuController : MonoBehaviour
         // The whole card stops the beam.
         panel.raycastTarget = true;
 
-        Text title = UiTheme.CreateText("Title", panel.transform, 84, FontStyle.Bold, UiTheme.TitleColor, TextAnchor.UpperCenter);
+        mainView = CreateView("Title View", panel.transform);
+        Transform view = mainView.transform;
+        Text title = UiTheme.CreateText("Title", view, 84, FontStyle.Bold, UiTheme.TitleColor, TextAnchor.UpperCenter);
         Place(title.rectTransform, Padding, Padding, Width - Padding * 2f, 104f);
         title.text = "Observatorio Estelar";
 
-        Text subtitle = UiTheme.CreateText("Subtitle", panel.transform, 40, FontStyle.Normal, UiTheme.Accent, TextAnchor.UpperCenter);
+        Text subtitle = UiTheme.CreateText("Subtitle", view, 40, FontStyle.Normal, UiTheme.Accent, TextAnchor.UpperCenter);
         Place(subtitle.rectTransform, Padding, Padding + 112f, Width - Padding * 2f, 56f);
         subtitle.text = "Un viaje por el cielo de México";
 
@@ -228,7 +262,7 @@ public sealed class MainMenuController : MonoBehaviour
         const float ButtonHeight = 128f;
         const float ButtonTop = 268f;
         GameObject buttonObject = new GameObject("Start Button", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
-        buttonObject.transform.SetParent(panel.transform, false);
+        buttonObject.transform.SetParent(view, false);
         Place((RectTransform)buttonObject.transform, (Width - ButtonWidth) * 0.5f, ButtonTop, ButtonWidth, ButtonHeight);
         startButton = buttonObject.GetComponent<Button>();
         startButton.targetGraphic = buttonObject.GetComponent<Image>();
@@ -239,18 +273,54 @@ public sealed class MainMenuController : MonoBehaviour
         Stretch(buttonLabel.rectTransform);
         buttonLabel.text = "Comenzar";
 
-        Text hint = UiTheme.CreateText("Hint", panel.transform, 32, FontStyle.Normal, UiTheme.MutedColor, TextAnchor.UpperCenter);
+        Text hint = UiTheme.CreateText("Hint", view, 32, FontStyle.Normal, UiTheme.MutedColor, TextAnchor.UpperCenter);
         Place(hint.rectTransform, Padding, ButtonTop + ButtonHeight + 24f, Width - Padding * 2f, 44f);
-        hint.text = VrRuntime.IsActive ? "Apunta con el mando y aprieta el gatillo" : "Haz clic en Comenzar";
+        hint.text = VrRuntime.UsesHeadsetUi ? "Apunta con el mando y aprieta el gatillo" : "Haz clic en Comenzar";
 
-        // The catalogue's licence (CC BY-SA) asks for this attribution.
-        Text credits = UiTheme.CreateText("Credits", panel.transform, 25, FontStyle.Normal, UiTheme.MutedColor, TextAnchor.LowerCenter);
-        Place(credits.rectTransform, Padding, Height - Padding - 70f, Width - Padding * 2f, 76f);
+        // The catalogue's licence (CC BY-SA) asks for this attribution on the title screen too.
+        Text credits = UiTheme.CreateText("Credits", view, 25, FontStyle.Normal, UiTheme.MutedColor, TextAnchor.UpperCenter);
+        Place(credits.rectTransform, Padding, 478f, Width - Padding * 2f, 70f);
         credits.text = "SAMAZ  ·  Universidad de Guanajuato\nEstrellas: catálogo HYG  ·  Vía Láctea: NASA SVS (Gaia)";
+        CreateSmallButton("Credits Button", view, "Créditos", (Width - 260f) * 0.5f, 562f, 260f, 64f, () => ShowCredits(true));
+
+        creditsView = CreateView("Credits View", panel.transform);
+        Text creditsTitle = UiTheme.CreateText("Credits Title", creditsView.transform, 56, FontStyle.Bold, UiTheme.TitleColor, TextAnchor.UpperCenter);
+        Place(creditsTitle.rectTransform, Padding, 44f, Width - Padding * 2f, 70f);
+        creditsTitle.text = "Créditos";
+        Text creditsBody = UiTheme.CreateText("Credits Body", creditsView.transform, 26, FontStyle.Normal, UiTheme.TextColor, TextAnchor.UpperLeft);
+        creditsBody.lineSpacing = 1.15f;
+        Place(creditsBody.rectTransform, Padding, 128f, Width - Padding * 2f, 440f);
+        creditsBody.text = CreditsText;
+        CreateSmallButton("Back Button", creditsView.transform, "Volver", (Width - 260f) * 0.5f, 582f, 260f, 72f, () => ShowCredits(false));
+        ShowCredits(false);
 
         // In front of the player, still while they look around, back in front past 120° (the
         // headset's menu rule); on a desktop it simply stands in front of the camera.
         canvasObject.AddComponent<VrFloatingMenu>().Initialize(menuCamera, panelWidthMeters);
+        VrDesktopPreview.Register(root, panel.rectTransform, VrPanelSlot.Title);
+    }
+
+    private static GameObject CreateView(string name, Transform parent)
+    {
+        GameObject viewObject = new GameObject(name, typeof(RectTransform));
+        viewObject.transform.SetParent(parent, false);
+        Stretch((RectTransform)viewObject.transform);
+        return viewObject;
+    }
+
+    private static void CreateSmallButton(string name, Transform parent, string label, float left, float top, float width, float height, UnityEngine.Events.UnityAction action)
+    {
+        GameObject buttonObject = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        buttonObject.transform.SetParent(parent, false);
+        Place((RectTransform)buttonObject.transform, left, top, width, height);
+        Button button = buttonObject.GetComponent<Button>();
+        button.targetGraphic = buttonObject.GetComponent<Image>();
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        UiTheme.StyleButton(button, height * 0.5f);
+        button.onClick.AddListener(action);
+        Text text = UiTheme.CreateText("Label", buttonObject.transform, 32, FontStyle.Bold, UiTheme.TextColor, TextAnchor.MiddleCenter);
+        Stretch(text.rectTransform);
+        text.text = label;
     }
 
     private static Image CreateImage(string name, Transform parent, Color color)
