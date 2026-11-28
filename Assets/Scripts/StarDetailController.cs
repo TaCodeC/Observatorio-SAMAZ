@@ -18,23 +18,22 @@ public sealed class StarDetailController : MonoBehaviour
     private const string CoronaShaderResourcePath = "Shaders/StarCoronaURP";
 
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-    private static readonly int CellColorId = Shader.PropertyToID("_CellColor");
-    private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
     private static readonly int EmissionStrengthId = Shader.PropertyToID("_EmissionStrength");
     private static readonly int GranulationScaleId = Shader.PropertyToID("_GranulationScale");
     private static readonly int GranulationSpeedId = Shader.PropertyToID("_GranulationSpeed");
-    private static readonly int SolarStyleId = Shader.PropertyToID("_SolarStyle");
-    private static readonly int ActivityId = Shader.PropertyToID("_Activity");
     private static readonly int ConvectionContrastId = Shader.PropertyToID("_ConvectionContrast");
     private static readonly int SpotStrengthId = Shader.PropertyToID("_SpotStrength");
     private static readonly int FaculaStrengthId = Shader.PropertyToID("_FaculaStrength");
     private static readonly int LimbDarkeningId = Shader.PropertyToID("_LimbDarkening");
-    private static readonly int ChromosphereStrengthId = Shader.PropertyToID("_ChromosphereStrength");
     private static readonly int TimeSeedId = Shader.PropertyToID("_TimeSeed");
+    private static readonly int HaloColorId = Shader.PropertyToID("_HaloColor");
+    private static readonly int HaloStrengthId = Shader.PropertyToID("_HaloStrength");
     private static readonly int CoronaColorId = Shader.PropertyToID("_CoronaColor");
     private static readonly int CoronaIntensityId = Shader.PropertyToID("_CoronaIntensity");
-    private static readonly int CoronaActivityId = Shader.PropertyToID("_Activity");
-    private static readonly int CoronaTimeSeedId = Shader.PropertyToID("_TimeSeed");
+    private static readonly int ChromosphereColorId = Shader.PropertyToID("_ChromosphereColor");
+    private static readonly int ChromosphereStrengthId = Shader.PropertyToID("_ChromosphereStrength");
+    private static readonly int EnvelopeStrengthId = Shader.PropertyToID("_EnvelopeStrength");
+    private static readonly int ShellRadiusId = Shader.PropertyToID("_ShellRadius");
 
     [Header("Referencias")]
     [SerializeField] private StellarVaultRenderer vaultRenderer;
@@ -48,6 +47,8 @@ public sealed class StarDetailController : MonoBehaviour
     [SerializeField, Range(0.1f, 5f)] private float gazeSelectionAngleDegrees = 0.5f;
     [SerializeField, Min(0.25f)] private float gazeFocusSeconds = 2.25f;
     [SerializeField, Min(0.02f)] private float gazeScanIntervalSeconds = 0.08f;
+    [Tooltip("En el visor la estrella se elige con el gatillo; mirar fijamente sin querer abriría el acercamiento mientras se lee su tarjeta.")]
+    [SerializeField] private bool gazeSelectionInHeadset;
 
     [Header("Vista de detalle")]
     [Tooltip("Permite abrir la estrella seleccionada en primer plano. Se alterna con J en la escena TEST.")]
@@ -55,6 +56,13 @@ public sealed class StarDetailController : MonoBehaviour
     [SerializeField, Min(0.5f)] private float detailDistance = 2.75f;
     [SerializeField, Min(0.05f)] private float approachDurationSeconds = 1.25f;
     [SerializeField, Min(0.001f)] private float minimumStartDiameter = 0.015f;
+    [Tooltip("En el visor la estrella queda quieta en el espacio, para verla con la cabeza sin que se pegue a la vista. Vuelve al frente si la mirada se aleja más que esto.")]
+    [SerializeField, Range(20f, 120f)] private float headsetRecenterDegrees = 55f;
+    [SerializeField, Range(0.05f, 2f)] private float headsetRecenterSmoothSeconds = 0.35f;
+
+    [Header("Actividad estelar")]
+    [Tooltip("Protuberancias, erupciones, fulguraciones y corona de la estrella ampliada. Los cambios se ven en vivo en modo Play; el Sol del cielo usa la misma configuración.")]
+    [SerializeField] private StarActivitySettings activitySettings = new StarActivitySettings();
 
     private GameObject detailSphereObject;
     private Material detailMaterial;
@@ -74,12 +82,17 @@ public sealed class StarDetailController : MonoBehaviour
     private DetailState detailState;
     private bool hasSelectedStar;
     private bool coronaShaderMissingLogged;
+    private Vector3 headsetAnchor;
+    private bool headsetRecentering;
+    // Loops, surges and ejections worked out once per frame for both shaders (see StarActivityState).
+    private readonly StarActivityState activityState = new StarActivityState();
 
     public bool HasSelectedStar => hasSelectedStar;
     public bool IsApproaching => detailState == DetailState.Approaching;
     public bool ZoomEnabled => zoomEnabled;
     public StellarVaultRenderer.StarInfo SelectedStar => selectedStar;
     public StarDetailAppearance SelectedAppearance => selectedAppearance;
+    public StarActivitySettings ActivitySettings => activitySettings;
 
     /// <summary>
     /// Uses the same screen-ray query as the zoom interaction without opening the detail view.
@@ -102,7 +115,20 @@ public sealed class StarDetailController : MonoBehaviour
             return false;
         }
 
-        Ray clickRay = targetCamera.ScreenPointToRay(screenPosition);
+        return TryGetStarAlongRay(targetCamera.ScreenPointToRay(screenPosition), selectionAngleDegrees, out starInfo);
+    }
+
+    /// <summary>
+    /// Same query for a world-space ray: a Touch controller's beam or the head's forward axis.
+    /// In the headset the screen centre is not the gaze direction (each eye's projection is
+    /// off-axis), so VR callers must use this instead of a screen position.
+    /// </summary>
+    public bool TryGetStarAlongRay(
+        Ray clickRay,
+        float selectionAngleDegrees,
+        out StellarVaultRenderer.StarInfo starInfo)
+    {
+        EnsureReferences();
         if (solarBodyRenderer != null && solarBodyRenderer.TryFindSunInView(
                 clickRay.origin,
                 clickRay.direction,
@@ -124,6 +150,31 @@ public sealed class StarDetailController : MonoBehaviour
             selectionAngleDegrees,
             out starInfo
         );
+    }
+
+    /// <summary>
+    /// The star the player is looking straight at: the screen centre on desktop, the head's
+    /// forward axis in the headset.
+    /// </summary>
+    public bool TryGetStarAtViewCenter(float selectionAngleDegrees, out StellarVaultRenderer.StarInfo starInfo)
+    {
+        EnsureReferences();
+        if (targetCamera == null)
+        {
+            starInfo = default;
+            return false;
+        }
+
+        if (VrRuntime.IsActive)
+        {
+            Transform head = targetCamera.transform;
+            return TryGetStarAlongRay(new Ray(head.position, head.forward), selectionAngleDegrees, out starInfo);
+        }
+
+        return TryGetStarAtScreenPosition(
+            new Vector2(targetCamera.pixelWidth * 0.5f, targetCamera.pixelHeight * 0.5f),
+            selectionAngleDegrees,
+            out starInfo);
     }
 
     private enum DetailState
@@ -186,6 +237,12 @@ public sealed class StarDetailController : MonoBehaviour
         detailDistance = Mathf.Max(0.5f, detailDistance);
         approachDurationSeconds = Mathf.Max(0.05f, approachDurationSeconds);
         minimumStartDiameter = Mathf.Max(0.001f, minimumStartDiameter);
+
+        // Tuning the activity in the inspector shows up at once on the star being inspected.
+        if (Application.isPlaying && hasSelectedStar)
+        {
+            ApplyAppearance(selectedAppearance);
+        }
     }
 
     private void Update()
@@ -222,7 +279,9 @@ public sealed class StarDetailController : MonoBehaviour
             return;
         }
 
-        Vector3 targetPosition = targetCamera.transform.position + targetCamera.transform.forward * detailDistance;
+        Vector3 targetPosition = VrRuntime.IsActive
+            ? UpdateHeadsetAnchor()
+            : targetCamera.transform.position + targetCamera.transform.forward * detailDistance;
         if (detailState == DetailState.Approaching)
         {
             float elapsed = Time.unscaledTime - approachStartedAt;
@@ -243,6 +302,51 @@ public sealed class StarDetailController : MonoBehaviour
             detailSphereObject.transform.position = targetPosition;
             detailSphereObject.transform.localScale = Vector3.one * selectedAppearance.VisualDiameter;
         }
+
+        RefreshActivityState();
+    }
+
+    /// <summary>
+    /// Hands this frame's activity to the disk and corona materials. Called every frame the star
+    /// is shown, after everything that could change its look.
+    /// </summary>
+    private void RefreshActivityState()
+    {
+        if (detailMaterial == null)
+        {
+            return;
+        }
+
+        activityState.Evaluate(detailMaterial, StarActivityState.ShaderTime);
+        activityState.ApplyTo(detailMaterial);
+        activityState.ApplyTo(coronaMaterial);
+    }
+
+    /// <summary>
+    /// Where the zoomed star rests in the headset. Content locked to the head is uncomfortable
+    /// at this size (a 1-1.5 m sphere fills 20-30° of the view), so the star stays put in the
+    /// room: the player can lean and look around it. If the head turns more than
+    /// <see cref="headsetRecenterDegrees"/> away, it glides back in front at the same distance.
+    /// </summary>
+    private Vector3 UpdateHeadsetAnchor()
+    {
+        Transform head = targetCamera.transform;
+        Vector3 inFront = head.position + head.forward * detailDistance;
+        Vector3 toAnchor = headsetAnchor - head.position;
+        float angle = Vector3.Angle(toAnchor, head.forward);
+        if (angle > headsetRecenterDegrees)
+        {
+            headsetRecentering = true;
+        }
+
+        if (headsetRecentering)
+        {
+            float blend = 1f - Mathf.Exp(-Time.unscaledDeltaTime / headsetRecenterSmoothSeconds);
+            headsetAnchor = Vector3.Slerp(toAnchor, inFront - head.position, blend) + head.position;
+            headsetRecentering = angle > 2f;
+        }
+
+        return headsetAnchor;
     }
 
     /// <summary>
@@ -279,6 +383,14 @@ public sealed class StarDetailController : MonoBehaviour
             : minimumStartDiameter;
 
         ApplyAppearance(selectedAppearance);
+        if (targetCamera != null)
+        {
+            // In the headset the star comes to rest where the player was looking when choosing it.
+            Transform head = targetCamera.transform;
+            headsetAnchor = head.position + head.forward * detailDistance;
+            headsetRecentering = false;
+        }
+
         detailSphereObject.transform.position = approachStartPosition;
         detailSphereObject.transform.localScale = Vector3.one * Mathf.Max(minimumStartDiameter, approachStartDiameter);
         detailSphereObject.SetActive(true);
@@ -328,7 +440,7 @@ public sealed class StarDetailController : MonoBehaviour
 
     private void UpdateGazeSelection()
     {
-        if (!enableGazeSelection || targetCamera == null)
+        if (!enableGazeSelection || targetCamera == null || VrRuntime.IsActive && !gazeSelectionInHeadset)
         {
             ResetGazeCandidate();
             return;
@@ -344,10 +456,7 @@ public sealed class StarDetailController : MonoBehaviour
         lastGazeScanTime = now;
         nextGazeScanTime = now + gazeScanIntervalSeconds;
 
-        if (!TryGetStarAtScreenPosition(
-                new Vector2(targetCamera.pixelWidth * 0.5f, targetCamera.pixelHeight * 0.5f),
-                gazeSelectionAngleDegrees,
-                out StellarVaultRenderer.StarInfo starInfo))
+        if (!TryGetStarAtViewCenter(gazeSelectionAngleDegrees, out StellarVaultRenderer.StarInfo starInfo))
         {
             ResetGazeCandidate();
             return;
@@ -518,7 +627,7 @@ public sealed class StarDetailController : MonoBehaviour
         coronaSphereObject.transform.SetParent(detailSphereObject.transform, false);
         coronaSphereObject.transform.localPosition = Vector3.zero;
         coronaSphereObject.transform.localRotation = Quaternion.identity;
-        coronaSphereObject.transform.localScale = Vector3.one * 1.28f;
+        coronaSphereObject.transform.localScale = Vector3.one * StarDetailAppearanceFactory.CoronaShellRadius;
 
         Collider collider = coronaSphereObject.GetComponent<Collider>();
         if (collider != null)
@@ -543,29 +652,43 @@ public sealed class StarDetailController : MonoBehaviour
         }
 
         detailMaterial.SetColor(BaseColorId, appearance.PhotosphereColor);
-        detailMaterial.SetColor(CellColorId, appearance.CellColor);
-        detailMaterial.SetColor(RimColorId, appearance.RimColor);
         detailMaterial.SetFloat(EmissionStrengthId, appearance.EmissionStrength);
         detailMaterial.SetFloat(GranulationScaleId, appearance.GranulationScale);
         detailMaterial.SetFloat(GranulationSpeedId, appearance.GranulationSpeed);
-        detailMaterial.SetFloat(SolarStyleId, IsSolarBody(selectedStar) ? 1f : 0f);
-        detailMaterial.SetFloat(ActivityId, appearance.Activity);
         detailMaterial.SetFloat(ConvectionContrastId, appearance.ConvectionContrast);
         detailMaterial.SetFloat(SpotStrengthId, appearance.SpotStrength);
         detailMaterial.SetFloat(FaculaStrengthId, appearance.FaculaStrength);
+        // Prominences in front of the disk are drawn here, the rest by the corona.
+        detailMaterial.SetColor(ChromosphereColorId, appearance.ChromosphereColor);
         detailMaterial.SetFloat(LimbDarkeningId, appearance.LimbDarkening);
-        detailMaterial.SetFloat(ChromosphereStrengthId, appearance.ChromosphereStrength);
         detailMaterial.SetFloat(TimeSeedId, appearance.TimeSeed);
+        activitySettings.ApplyTo(detailMaterial, appearance);
 
         if (coronaMaterial != null)
         {
-            // The corona is near-white; the warm red rim belongs to the chromosphere.
-            coronaMaterial.SetColor(CoronaColorId, Color.Lerp(appearance.PhotosphereColor, Color.white, 0.78f));
-            coronaMaterial.SetFloat(CoronaIntensityId, appearance.CoronaIntensity);
-            coronaMaterial.SetFloat(CoronaActivityId, appearance.Activity);
-            coronaMaterial.SetFloat(CoronaTimeSeedId, appearance.TimeSeed);
+            ApplyCoronaAppearance(coronaMaterial, appearance, activitySettings);
         }
 
+        RefreshActivityState();
+    }
+
+    /// <summary>
+    /// The halo and corona around a star, shared with <see cref="SolarBodyRenderer"/> so the Sun
+    /// in the sky and the zoomed Sun wear the same atmosphere.
+    /// </summary>
+    public static void ApplyCoronaAppearance(Material material, StarDetailAppearance appearance, StarActivitySettings settings)
+    {
+        // Scattered light keeps the photosphere's colour; the corona itself is nearly white.
+        material.SetColor(HaloColorId, appearance.PhotosphereColor);
+        material.SetFloat(HaloStrengthId, appearance.HaloStrength);
+        material.SetColor(CoronaColorId, Color.Lerp(appearance.PhotosphereColor, Color.white, 0.78f));
+        material.SetFloat(CoronaIntensityId, appearance.CoronaIntensity);
+        material.SetColor(ChromosphereColorId, appearance.ChromosphereColor);
+        material.SetFloat(ChromosphereStrengthId, appearance.ChromosphereStrength);
+        material.SetFloat(EnvelopeStrengthId, appearance.EnvelopeStrength);
+        material.SetFloat(TimeSeedId, appearance.TimeSeed);
+        material.SetFloat(ShellRadiusId, StarDetailAppearanceFactory.CoronaShellRadius);
+        settings.ApplyTo(material, appearance);
     }
 
     private static bool IsSameStar(StellarVaultRenderer.StarInfo first, StellarVaultRenderer.StarInfo second)

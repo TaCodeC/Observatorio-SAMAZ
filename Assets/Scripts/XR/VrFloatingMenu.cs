@@ -1,0 +1,253 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem.UI;
+#endif
+
+/// <summary>
+/// Floating menu for the headset. The canvas opens in front of the player, a little below the
+/// eyes, and then stays where it is in the room: the player can look at the sky, turn around
+/// or snap-turn without dragging it along. Only when the head faces more than
+/// <see cref="RecenterAngleDegrees"/> away from the menu, measured around the vertical axis,
+/// does it glide back in front. Looking straight up at the zenith therefore never moves it.
+/// Every time the menu is shown again it reappears in front of the player.
+/// </summary>
+[DisallowMultipleComponent]
+[RequireComponent(typeof(Canvas))]
+public sealed class VrFloatingMenu : MonoBehaviour
+{
+    [Tooltip("Distancia de los ojos al centro del menú. El proyecto pide texto legible a 60-80 cm.")]
+    [SerializeField, Range(0.4f, 2f)] private float distanceMeters = 0.8f;
+    [Tooltip("Grados por debajo de la línea de los ojos; deja libre el cielo cuando el jugador mira al frente.")]
+    [SerializeField, Range(-40f, 10f)] private float elevationDegrees = -12f;
+    [Tooltip("El menú se queda quieto hasta que la cabeza gira más que esto respecto a él.")]
+    [SerializeField, Range(30f, 180f)] private float recenterAngleDegrees = 120f;
+    [SerializeField, Range(0.05f, 2f)] private float recenterSmoothSeconds = 0.25f;
+    [Tooltip("Si el jugador camina más que esto, el menú se acerca de nuevo a la cabeza.")]
+    [SerializeField, Range(0.05f, 2f)] private float walkToleranceMeters = 0.35f;
+
+    // Tracking can start a few frames after the scene, so the first placement keeps snapping.
+    private const float StartupSnapSeconds = 0.75f;
+    private const float SettledDegrees = 1f;
+    private const float SettledMeters = 0.01f;
+
+    private Camera viewCamera;
+    private float yawDegrees;
+    private Vector3 anchor;
+    private bool turning;
+    private bool walking;
+    private float startupSnapSeconds;
+
+    private static readonly List<VrFloatingMenu> Open = new List<VrFloatingMenu>();
+
+    public float RecenterAngleDegrees => recenterAngleDegrees;
+
+    /// <summary>
+    /// True while <paramref name="head"/> looks at an open floating menu. The cards and the
+    /// mission arrow step aside then: the player is using the menu, and panels behind it would
+    /// show through its glass.
+    /// </summary>
+    public static bool IsAnyLookedAt(Transform head, float marginDegrees = 6f)
+    {
+        if (head == null)
+        {
+            return false;
+        }
+
+        for (int index = 0; index < Open.Count; index++)
+        {
+            VrFloatingMenu menu = Open[index];
+            RectTransform rect = (RectTransform)menu.transform;
+            Vector3 toMenu = rect.position - head.position;
+            float distance = toMenu.magnitude;
+            if (distance < 1e-3f)
+            {
+                continue;
+            }
+
+            float halfWidth = rect.sizeDelta.x * rect.lossyScale.x * 0.5f;
+            float halfAngle = Mathf.Atan2(halfWidth, distance) * Mathf.Rad2Deg;
+            if (Vector3.Angle(head.forward, toMenu) < halfAngle + marginDegrees)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+    public float DistanceMeters => distanceMeters;
+
+    /// <summary>
+    /// Makes the canvas a world-space panel <paramref name="widthMeters"/> wide. In the headset
+    /// it also takes the Touch controller's beam through the Input System UI module.
+    /// </summary>
+    public void Initialize(Camera camera, float widthMeters)
+    {
+        viewCamera = camera != null ? camera : Camera.main;
+
+        Canvas canvas = GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        canvas.worldCamera = viewCamera;
+
+        RectTransform rect = (RectTransform)transform;
+        rect.localScale = Vector3.one * (widthMeters / Mathf.Max(1f, rect.sizeDelta.x));
+
+        CanvasScaler scaler = GetComponent<CanvasScaler>();
+        if (scaler != null)
+        {
+            // About one canvas unit per headset pixel at the default size and distance; twice
+            // that keeps the glyphs sharp without a font atlas full of oversized letters.
+            scaler.dynamicPixelsPerUnit = 2f;
+        }
+
+#if ENABLE_INPUT_SYSTEM
+        if (VrRuntime.IsActive)
+        {
+            GraphicRaycaster screenRaycaster = GetComponent<GraphicRaycaster>();
+            if (screenRaycaster != null)
+            {
+                // There is no mouse in the headset; the tracked raycaster below serves the beam.
+                screenRaycaster.enabled = false;
+            }
+
+            if (GetComponent<TrackedDeviceRaycaster>() == null)
+            {
+                gameObject.AddComponent<TrackedDeviceRaycaster>();
+            }
+        }
+#endif
+
+        startupSnapSeconds = StartupSnapSeconds;
+        PlaceInFront();
+    }
+
+    /// <summary>Puts the menu straight in front of the player at once.</summary>
+    public void PlaceInFront()
+    {
+        if (viewCamera == null)
+        {
+            return;
+        }
+
+        Transform head = viewCamera.transform;
+        TryGetHeadYaw(head.rotation, out yawDegrees);
+        anchor = head.position;
+        turning = false;
+        walking = false;
+        ApplyPose();
+    }
+
+    private void OnEnable()
+    {
+        Open.Add(this);
+        // Reopening the menu always brings it back in front of the player.
+        PlaceInFront();
+    }
+
+    private void OnDisable()
+    {
+        Open.Remove(this);
+    }
+
+    private void LateUpdate()
+    {
+        Step(Time.unscaledDeltaTime);
+    }
+
+    /// <summary>Advances the follow behaviour by one frame of <paramref name="deltaSeconds"/>.</summary>
+    public void Step(float deltaSeconds)
+    {
+        if (viewCamera == null)
+        {
+            return;
+        }
+
+        if (startupSnapSeconds > 0f)
+        {
+            startupSnapSeconds -= deltaSeconds;
+            PlaceInFront();
+            return;
+        }
+
+        Transform head = viewCamera.transform;
+        float blend = 1f - Mathf.Exp(-Mathf.Max(0f, deltaSeconds) / recenterSmoothSeconds);
+
+        if (TryGetHeadYaw(head.rotation, out float headYaw))
+        {
+            if (!turning && ShouldRecenter(yawDegrees, headYaw, recenterAngleDegrees))
+            {
+                turning = true;
+            }
+
+            if (turning)
+            {
+                // Around the vertical only, along the shorter way, so it never swings overhead.
+                yawDegrees = Mathf.LerpAngle(yawDegrees, headYaw, blend);
+                turning = Mathf.Abs(Mathf.DeltaAngle(yawDegrees, headYaw)) > SettledDegrees;
+            }
+        }
+
+        Vector3 headPosition = head.position;
+        if (!walking && (headPosition - anchor).sqrMagnitude > walkToleranceMeters * walkToleranceMeters)
+        {
+            walking = true;
+        }
+
+        if (walking)
+        {
+            anchor = Vector3.Lerp(anchor, headPosition, blend);
+            walking = (headPosition - anchor).sqrMagnitude > SettledMeters * SettledMeters;
+        }
+
+        ApplyPose();
+    }
+
+    private void ApplyPose()
+    {
+        Vector3 direction = Quaternion.Euler(-elevationDegrees, yawDegrees, 0f) * Vector3.forward;
+        Vector3 position = anchor + direction * distanceMeters;
+        // Turned towards the eyes, so the panel tilts back slightly and reads without skew.
+        Vector3 facing = position - viewCamera.transform.position;
+        if (facing.sqrMagnitude < 1e-6f)
+        {
+            facing = direction;
+        }
+
+        transform.SetPositionAndRotation(position, Quaternion.LookRotation(facing, Vector3.up));
+    }
+
+    /// <summary>
+    /// True when the head faces more than <paramref name="limitDegrees"/> away from the menu
+    /// around the vertical axis.
+    /// </summary>
+    public static bool ShouldRecenter(float menuYawDegrees, float headYawDegrees, float limitDegrees)
+    {
+        return Mathf.Abs(Mathf.DeltaAngle(menuYawDegrees, headYawDegrees)) > limitDegrees;
+    }
+
+    /// <summary>
+    /// Compass direction the body faces, in degrees around the vertical. It is taken from the
+    /// head's right vector, which stays level when the player looks up or down; the forward
+    /// vector's horizontal part shrinks to nothing at the zenith and would spin wildly there.
+    /// </summary>
+    public static bool TryGetHeadYaw(Quaternion headRotation, out float yawDegrees)
+    {
+        Vector3 facing = Vector3.Cross(headRotation * Vector3.right, Vector3.up);
+        if (facing.sqrMagnitude < 0.04f)
+        {
+            // Head rolled onto one side: the view direction is the better guess.
+            facing = headRotation * Vector3.forward;
+            facing.y = 0f;
+        }
+
+        if (facing.sqrMagnitude < 1e-6f)
+        {
+            yawDegrees = 0f;
+            return false;
+        }
+
+        yawDegrees = Mathf.Atan2(facing.x, facing.z) * Mathf.Rad2Deg;
+        return true;
+    }
+}

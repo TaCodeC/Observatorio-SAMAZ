@@ -32,30 +32,30 @@ public sealed class ConstellationArtRenderer : MonoBehaviour
     private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
     private static readonly int NoiseTexId = Shader.PropertyToID("_NoiseTex");
     private static readonly int ClearanceTexId = Shader.PropertyToID("_ClearanceTex");
-    private static readonly int TintId = Shader.PropertyToID("_Tint");
-    private static readonly int DreamColorAId = Shader.PropertyToID("_DreamColorA");
-    private static readonly int DreamColorBId = Shader.PropertyToID("_DreamColorB");
-    private static readonly int DreamColorCId = Shader.PropertyToID("_DreamColorC");
+    private static readonly int LineTintId = Shader.PropertyToID("_LineTint");
+    private static readonly int NebulaColorAId = Shader.PropertyToID("_NebulaColorA");
+    private static readonly int NebulaColorBId = Shader.PropertyToID("_NebulaColorB");
+    private static readonly int NebulaColorCId = Shader.PropertyToID("_NebulaColorC");
     private static readonly int OpacityId = Shader.PropertyToID("_Opacity");
     private static readonly int RevealId = Shader.PropertyToID("_Reveal");
     private static readonly int SeedId = Shader.PropertyToID("_Seed");
     private static readonly int LineGainId = Shader.PropertyToID("_LineGain");
-    private static readonly int VeilStrengthId = Shader.PropertyToID("_VeilStrength");
-    private static readonly int LineBloomStrengthId = Shader.PropertyToID("_LineBloomStrength");
-    private static readonly int InnerGlowStrengthId = Shader.PropertyToID("_InnerGlowStrength");
-    private static readonly int InnerGlowLodId = Shader.PropertyToID("_InnerGlowLod");
+    private static readonly int LineStrengthId = Shader.PropertyToID("_LineStrength");
+    private static readonly int LineGlowStrengthId = Shader.PropertyToID("_LineGlowStrength");
+    private static readonly int NebulaStrengthId = Shader.PropertyToID("_NebulaStrength");
+    private static readonly int RimStrengthId = Shader.PropertyToID("_RimStrength");
+    private static readonly int GlowLodId = Shader.PropertyToID("_GlowLod");
     private static readonly int MistStrengthId = Shader.PropertyToID("_MistStrength");
     private static readonly int MistLodId = Shader.PropertyToID("_MistLod");
     private static readonly int MistWarpId = Shader.PropertyToID("_MistWarp");
     private static readonly int MistFloorId = Shader.PropertyToID("_MistFloor");
-    private static readonly int BreathSecondsId = Shader.PropertyToID("_BreathSeconds");
-    private static readonly int IridescenceSpeedId = Shader.PropertyToID("_IridescenceSpeed");
-    private static readonly int MoteDensityId = Shader.PropertyToID("_MoteDensity");
-    private static readonly int MoteAmountId = Shader.PropertyToID("_MoteAmount");
-    private static readonly int MoteStrengthId = Shader.PropertyToID("_MoteStrength");
-    private static readonly int MoteDriftSpeedId = Shader.PropertyToID("_MoteDriftSpeed");
+    private static readonly int NebulaScaleDegreesId = Shader.PropertyToID("_NebulaScaleDegrees");
+    private static readonly int TurbulenceId = Shader.PropertyToID("_Turbulence");
+    private static readonly int NebulaDriftSpeedId = Shader.PropertyToID("_NebulaDriftSpeed");
+    private static readonly int DustStrengthId = Shader.PropertyToID("_DustStrength");
     private static readonly int StarClearanceId = Shader.PropertyToID("_StarClearance");
     private static readonly int RevealFrontStrengthId = Shader.PropertyToID("_RevealFrontStrength");
+    private static readonly int SkySpanDegreesId = Shader.PropertyToID("_SkySpanDegrees");
     private static readonly int AnchorUv01Id = Shader.PropertyToID("_AnchorUv01");
     private static readonly int AnchorUv2Id = Shader.PropertyToID("_AnchorUv2");
     private static readonly int SkyCenterId = Shader.PropertyToID("_SkyCenter");
@@ -67,8 +67,8 @@ public sealed class ConstellationArtRenderer : MonoBehaviour
     [SerializeField] private ConstellationOverlayRenderer overlayRenderer;
 
     [Header("Ilustraciones")]
-    [Tooltip("Muestra las ilustraciones de Stellarium sobre las figuras que el trazado tiene visibles.")]
-    [SerializeField] private bool artEnabled = true;
+    [Tooltip("Ilustraciones encendidas al empezar. Apagadas: solo aparecen como premio al terminar de trazar una figura, o si se encienden con «Dibujos» en el menú.")]
+    [SerializeField] private bool artOnAtStart;
     [SerializeField] private bool enableRuntimeToggleKey = true;
     [Tooltip("Las ilustraciones quedan entre las estrellas y las líneas del trazado.")]
     [SerializeField, Range(0.001f, 5f)] private float artRadiusInset = 0.1f;
@@ -83,42 +83,42 @@ public sealed class ConstellationArtRenderer : MonoBehaviour
     [Tooltip("Duración de la aparición: la bruma se reúne desde las estrellas ancla y los trazos se condensan en ella.")]
     [SerializeField, Range(0f, 5f)] private float revealSeconds = 1.4f;
 
-    [Header("Aspecto onírico")]
-    [Tooltip("Color de los trazos nítidos del dibujo: luz de luna.")]
-    [SerializeField] private Color strokeTint = new Color(1f, 0.96f, 0.9f, 1f);
-    [Tooltip("Primer color de la paleta de ensueño (violeta).")]
-    [SerializeField] private Color dreamColorA = new Color(0.56f, 0.32f, 1f, 1f);
-    [Tooltip("Segundo color de la paleta de ensueño (azul cielo).")]
-    [SerializeField] private Color dreamColorB = new Color(0.26f, 0.55f, 1f, 1f);
-    [Tooltip("Tercer color de la paleta de ensueño (turquesa).")]
-    [SerializeField] private Color dreamColorC = new Color(0.2f, 0.85f, 0.9f, 1f);
-    [Tooltip("Intensidad de las líneas de luz: la tinta y el contorno del dibujo convertidos en luz.")]
+    [Header("Aspecto nebular")]
+    [Tooltip("Color de las líneas del dibujo: luz de estrellas.")]
+    [SerializeField] private Color lineTint = new Color(0.88f, 0.94f, 1f, 1f);
+    [Tooltip("Color dominante del gas (azul de nebulosa de reflexión).")]
+    [SerializeField] private Color nebulaColorA = new Color(0.4f, 0.58f, 1f, 1f);
+    [Tooltip("Regiones de hidrógeno ionizado (violeta rosado).")]
+    [SerializeField] private Color nebulaColorB = new Color(0.78f, 0.46f, 0.92f, 1f);
+    [Tooltip("Gas más denso y zonas iluminadas de la pintura (turquesa de oxígeno ionizado).")]
+    [SerializeField] private Color nebulaColorC = new Color(0.38f, 0.88f, 0.92f, 1f);
+    [Tooltip("Nitidez con que la tinta y el contorno del dibujo se convierten en líneas de luz.")]
     [SerializeField, Range(0f, 12f)] private float lineGain = 5f;
-    [Tooltip("Velo translúcido que deja entrever el cuerpo pintado de la figura.")]
-    [SerializeField, Range(0f, 2f)] private float veilStrength = 0.25f;
-    [Tooltip("Resplandor que se derrama alrededor de las líneas de luz.")]
-    [SerializeField, Range(0f, 4f)] private float lineBloomStrength = 1.4f;
-    [Tooltip("Halo que se derrama hacia fuera de la silueta.")]
-    [SerializeField, Range(0f, 4f)] private float innerGlowStrength = 1.6f;
-    [Tooltip("Mipmap del halo: más alto, halo más ancho.")]
-    [SerializeField, Range(0f, 6f)] private float innerGlowMipLevel = 3f;
-    [Tooltip("Bruma exterior que ondula lentamente alrededor de la figura.")]
+    [Tooltip("Brillo de las líneas de luz.")]
+    [SerializeField, Range(0f, 3f)] private float lineStrength = 1.1f;
+    [Tooltip("Resplandor estrecho alrededor de las líneas; alto, las líneas parecen neón cercano.")]
+    [SerializeField, Range(0f, 4f)] private float lineGlowStrength = 0.55f;
+    [Tooltip("Gas que llena la silueta, más brillante junto a las líneas.")]
+    [SerializeField, Range(0f, 2f)] private float nebulaStrength = 0.5f;
+    [Tooltip("Gas que desborda el contorno de la silueta.")]
+    [SerializeField, Range(0f, 2f)] private float rimStrength = 0.2f;
+    [Tooltip("Mipmap del resplandor de las líneas y del borde: más alto, más ancho.")]
+    [SerializeField, Range(0f, 6f)] private float glowMipLevel = 2.6f;
+    [Tooltip("Bruma exterior en jirones alrededor de la figura.")]
     [SerializeField, Range(0f, 4f)] private float mistStrength = 1f;
     [SerializeField, Range(0f, 7f)] private float mistMipLevel = 4.6f;
     [Tooltip("Cuánto se desplaza la bruma; los trazos nunca se mueven.")]
     [SerializeField, Range(0f, 0.2f)] private float mistWarp = 0.05f;
     [Tooltip("La bruma por debajo de este valor se corta: el cielo abierto entre trazos queda negro.")]
     [SerializeField, Range(0f, 0.2f)] private float mistFloor = 0.035f;
-    [Tooltip("Periodo de la respiración lenta del halo, en segundos.")]
-    [SerializeField, Range(2f, 30f)] private float breathSeconds = 9f;
-    [Tooltip("Velocidad con que la paleta recorre sus colores (vueltas por segundo).")]
-    [SerializeField, Range(0f, 0.2f)] private float iridescenceSpeed = 0.012f;
-    [Tooltip("Celdas de luces desenfocadas por cada 512 píxeles de textura.")]
-    [SerializeField, Range(2f, 64f)] private float moteDensity = 14f;
-    [Tooltip("Fracción de celdas con una luz desenfocada.")]
-    [SerializeField, Range(0f, 1f)] private float moteAmount = 0.4f;
-    [SerializeField, Range(0f, 2f)] private float moteStrength = 0.6f;
-    [SerializeField, Range(0f, 0.5f)] private float moteDriftSpeed = 0.05f;
+    [Tooltip("Grados de cielo que abarca un ciclo de la textura de nebulosa. Es igual en todas las figuras, sin importar su tamaño.")]
+    [SerializeField, Range(4f, 60f)] private float nebulaScaleDegrees = 18f;
+    [Tooltip("Cuánto retuerce la estructura grande del gas a su turbulencia fina.")]
+    [SerializeField, Range(0f, 2f)] private float turbulence = 0.9f;
+    [Tooltip("Evolución de la turbulencia fina, en ciclos por segundo. Debe ser casi imperceptible: lo que se mueve a simple vista se siente cercano.")]
+    [SerializeField, Range(0f, 0.02f)] private float nebulaDriftSpeed = 0.002f;
+    [Tooltip("Opacidad de las vetas de polvo oscuro que cruzan el gas y las líneas.")]
+    [SerializeField, Range(0f, 1f)] private float dustStrength = 0.6f;
     [Tooltip("Brillo del frente que recorre los trazos mientras se condensan.")]
     [SerializeField, Range(0f, 8f)] private float revealFrontStrength = 2f;
 
@@ -160,13 +160,15 @@ public sealed class ConstellationArtRenderer : MonoBehaviour
 
     private ConstellationArtCatalog catalog;
     private Shader artShader;
-    private Texture2D dreamNoiseTexture;
+    private Texture2D nebulaNoiseTexture;
     private GameObject runtimeRoot;
     private int[] windowHipIds;
     private int observedFrameRevision = int.MinValue;
     private ConstellationOverlayMode observedOverlayMode;
     private string observedActiveCode;
     private string revealedConstellationCode = string.Empty;
+    // Whether the "Dibujos" toggle is on; the reward of a finished tracing shows either way.
+    private bool artEnabled;
     private bool rebuildRequested = true;
     private bool lookPropertiesDirty = true;
     private bool clearanceDirty;
@@ -184,6 +186,7 @@ public sealed class ConstellationArtRenderer : MonoBehaviour
 
     private void Awake()
     {
+        artEnabled = artOnAtStart;
         EnsureReferences();
     }
 
@@ -219,20 +222,19 @@ public sealed class ConstellationArtRenderer : MonoBehaviour
         fadeSeconds = Mathf.Clamp(fadeSeconds, 0f, 3f);
         revealSeconds = Mathf.Clamp(revealSeconds, 0f, 5f);
         lineGain = Mathf.Clamp(lineGain, 0f, 12f);
-        veilStrength = Mathf.Clamp(veilStrength, 0f, 2f);
-        lineBloomStrength = Mathf.Clamp(lineBloomStrength, 0f, 4f);
-        innerGlowStrength = Mathf.Clamp(innerGlowStrength, 0f, 4f);
-        innerGlowMipLevel = Mathf.Clamp(innerGlowMipLevel, 0f, 6f);
+        lineStrength = Mathf.Clamp(lineStrength, 0f, 3f);
+        lineGlowStrength = Mathf.Clamp(lineGlowStrength, 0f, 4f);
+        nebulaStrength = Mathf.Clamp(nebulaStrength, 0f, 2f);
+        rimStrength = Mathf.Clamp(rimStrength, 0f, 2f);
+        glowMipLevel = Mathf.Clamp(glowMipLevel, 0f, 6f);
         mistStrength = Mathf.Clamp(mistStrength, 0f, 4f);
         mistMipLevel = Mathf.Clamp(mistMipLevel, 0f, 7f);
         mistWarp = Mathf.Clamp(mistWarp, 0f, 0.2f);
         mistFloor = Mathf.Clamp(mistFloor, 0f, 0.2f);
-        breathSeconds = Mathf.Clamp(breathSeconds, 2f, 30f);
-        iridescenceSpeed = Mathf.Clamp(iridescenceSpeed, 0f, 0.2f);
-        moteDensity = Mathf.Clamp(moteDensity, 2f, 64f);
-        moteAmount = Mathf.Clamp01(moteAmount);
-        moteStrength = Mathf.Clamp(moteStrength, 0f, 2f);
-        moteDriftSpeed = Mathf.Clamp(moteDriftSpeed, 0f, 0.5f);
+        nebulaScaleDegrees = Mathf.Clamp(nebulaScaleDegrees, 4f, 60f);
+        turbulence = Mathf.Clamp(turbulence, 0f, 2f);
+        nebulaDriftSpeed = Mathf.Clamp(nebulaDriftSpeed, 0f, 0.02f);
+        dustStrength = Mathf.Clamp01(dustStrength);
         revealFrontStrength = Mathf.Clamp(revealFrontStrength, 0f, 8f);
         starClearance = Mathf.Clamp01(starClearance);
         starClearanceMinDegrees = Mathf.Clamp(starClearanceMinDegrees, 0f, 2f);
@@ -377,7 +379,7 @@ public sealed class ConstellationArtRenderer : MonoBehaviour
             }
         }
 
-        EnsureDreamNoiseTexture();
+        EnsureNebulaNoiseTexture();
 
         if (runtimeRoot == null)
         {
@@ -484,7 +486,18 @@ public sealed class ConstellationArtRenderer : MonoBehaviour
     private void CollectDesiredFigures()
     {
         desiredOpacities.Clear();
-        if (!artEnabled || catalog == null)
+        if (catalog == null)
+        {
+            return;
+        }
+
+        // The reward for a figure traced to the end, whatever the toggle says.
+        if (!string.IsNullOrWhiteSpace(revealedConstellationCode))
+        {
+            desiredOpacities[revealedConstellationCode] = activeArtOpacity;
+        }
+
+        if (!artEnabled)
         {
             return;
         }
@@ -506,11 +519,6 @@ public sealed class ConstellationArtRenderer : MonoBehaviour
         if (overlayMode != ConstellationOverlayMode.Hidden && !string.IsNullOrWhiteSpace(activeCode))
         {
             desiredOpacities[activeCode] = activeArtOpacity;
-        }
-
-        if (!string.IsNullOrWhiteSpace(revealedConstellationCode))
-        {
-            desiredOpacities[revealedConstellationCode] = activeArtOpacity;
         }
     }
 
@@ -604,9 +612,10 @@ public sealed class ConstellationArtRenderer : MonoBehaviour
                 hideFlags = HideFlags.HideAndDontSave
             };
             material.SetTexture(MainTexId, texture);
-            material.SetTexture(NoiseTexId, dreamNoiseTexture);
+            material.SetTexture(NoiseTexId, nebulaNoiseTexture);
             material.SetFloat(SeedId, SeedFromCode(figure.Code));
             SetAnchorUvs(material, figure);
+            SetSkySpan(material, projection);
             ApplyLookProperties(material);
             materialsByCode[figure.Code] = material;
         }
@@ -639,27 +648,49 @@ public sealed class ConstellationArtRenderer : MonoBehaviour
 
     private void ApplyLookProperties(Material material)
     {
-        material.SetColor(TintId, strokeTint);
-        material.SetColor(DreamColorAId, dreamColorA);
-        material.SetColor(DreamColorBId, dreamColorB);
-        material.SetColor(DreamColorCId, dreamColorC);
+        material.SetColor(LineTintId, lineTint);
+        material.SetColor(NebulaColorAId, nebulaColorA);
+        material.SetColor(NebulaColorBId, nebulaColorB);
+        material.SetColor(NebulaColorCId, nebulaColorC);
         material.SetFloat(LineGainId, lineGain);
-        material.SetFloat(VeilStrengthId, veilStrength);
-        material.SetFloat(LineBloomStrengthId, lineBloomStrength);
-        material.SetFloat(InnerGlowStrengthId, innerGlowStrength);
-        material.SetFloat(InnerGlowLodId, innerGlowMipLevel);
+        material.SetFloat(LineStrengthId, lineStrength);
+        material.SetFloat(LineGlowStrengthId, lineGlowStrength);
+        material.SetFloat(NebulaStrengthId, nebulaStrength);
+        material.SetFloat(RimStrengthId, rimStrength);
+        material.SetFloat(GlowLodId, glowMipLevel);
         material.SetFloat(MistStrengthId, mistStrength);
         material.SetFloat(MistLodId, mistMipLevel);
         material.SetFloat(MistWarpId, mistWarp);
         material.SetFloat(MistFloorId, mistFloor);
-        material.SetFloat(BreathSecondsId, breathSeconds);
-        material.SetFloat(IridescenceSpeedId, iridescenceSpeed);
-        material.SetFloat(MoteDensityId, moteDensity);
-        material.SetFloat(MoteAmountId, moteAmount);
-        material.SetFloat(MoteStrengthId, moteStrength);
-        material.SetFloat(MoteDriftSpeedId, moteDriftSpeed);
+        material.SetFloat(NebulaScaleDegreesId, nebulaScaleDegrees);
+        material.SetFloat(TurbulenceId, turbulence);
+        material.SetFloat(NebulaDriftSpeedId, nebulaDriftSpeed);
+        material.SetFloat(DustStrengthId, dustStrength);
         material.SetFloat(StarClearanceId, starClearance);
         material.SetFloat(RevealFrontStrengthId, revealFrontStrength);
+    }
+
+    /// <summary>
+    /// The shader sizes the nebula in degrees of sky, so it needs how far the texture's sides
+    /// reach. Like the clearance mask this belongs to the placement alone: the whole sky only
+    /// ever turns as one rotation, which leaves every angle unchanged.
+    /// </summary>
+    private static void SetSkySpan(Material material, ConstellationArtProjection projection)
+    {
+        if (!projection.TryProject(new Vector2(0f, 0.5f), out Vector3 left)
+            || !projection.TryProject(new Vector2(1f, 0.5f), out Vector3 right)
+            || !projection.TryProject(new Vector2(0.5f, 0f), out Vector3 bottom)
+            || !projection.TryProject(new Vector2(0.5f, 1f), out Vector3 top))
+        {
+            return;
+        }
+
+        material.SetVector(SkySpanDegreesId, new Vector4(
+            AngleRadians(left, right) * Mathf.Rad2Deg,
+            AngleRadians(bottom, top) * Mathf.Rad2Deg,
+            0f,
+            0f
+        ));
     }
 
     /// <summary>
@@ -909,12 +940,13 @@ public sealed class ConstellationArtRenderer : MonoBehaviour
 
     /// <summary>
     /// One small tileable texture of soft fractal noise shared by every illustration: three
-    /// independent channels drive the mist drift, its wisps and the colour drift. Sampling it is
-    /// far cheaper on Quest than evaluating several octaves of noise per pixel.
+    /// independent channels drive the gas density, its dust lanes and its colour regions, read
+    /// once at a large and once at a fine scale. Sampling it is far cheaper on Quest than
+    /// evaluating several octaves of noise per pixel.
     /// </summary>
-    private void EnsureDreamNoiseTexture()
+    private void EnsureNebulaNoiseTexture()
     {
-        if (dreamNoiseTexture != null)
+        if (nebulaNoiseTexture != null)
         {
             return;
         }
@@ -935,15 +967,15 @@ public sealed class ConstellationArtRenderer : MonoBehaviour
             }
         }
 
-        dreamNoiseTexture = new Texture2D(NoiseTextureSize, NoiseTextureSize, TextureFormat.RGBA32, true, true)
+        nebulaNoiseTexture = new Texture2D(NoiseTextureSize, NoiseTextureSize, TextureFormat.RGBA32, true, true)
         {
-            name = "Runtime Constellation Dream Noise",
+            name = "Runtime Constellation Nebula Noise",
             hideFlags = HideFlags.HideAndDontSave,
             wrapMode = TextureWrapMode.Repeat,
             filterMode = FilterMode.Trilinear
         };
-        dreamNoiseTexture.SetPixels32(pixels);
-        dreamNoiseTexture.Apply(true, true);
+        nebulaNoiseTexture.SetPixels32(pixels);
+        nebulaNoiseTexture.Apply(true, true);
     }
 
     private static byte NoiseByte(float u, float v, int seed)
@@ -1013,7 +1045,7 @@ public sealed class ConstellationArtRenderer : MonoBehaviour
     {
         unchecked
         {
-            // FNV-1a: a stable per-figure phase, so neighbouring figures never breathe in unison.
+            // FNV-1a: a stable per-figure offset, so neighbouring figures never share one gas pattern.
             uint hash = 2166136261u;
             for (int index = 0; index < code.Length; index++)
             {
@@ -1212,9 +1244,9 @@ public sealed class ConstellationArtRenderer : MonoBehaviour
 
         DestroyClearanceTextures();
 
-        Texture2D noiseToDestroy = dreamNoiseTexture;
+        Texture2D noiseToDestroy = nebulaNoiseTexture;
         GameObject rootToDestroy = runtimeRoot;
-        dreamNoiseTexture = null;
+        nebulaNoiseTexture = null;
         runtimeRoot = null;
         allSlots.Clear();
         activeSlots.Clear();

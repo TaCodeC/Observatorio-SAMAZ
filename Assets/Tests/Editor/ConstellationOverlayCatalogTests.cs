@@ -290,6 +290,8 @@ namespace Samaz.Observatory.Astronomy.Tests
                 overlayType.GetMethod("SetVisibilityMode").Invoke(overlay, new[] { Enum.Parse(overlayModeType, "All") });
 
                 art = gameObject.AddComponent(artType);
+                // Illustrations start hidden (they are a tracing reward); the "Dibujos" toggle shows them.
+                artType.GetMethod("SetArtEnabled").Invoke(art, new object[] { true });
                 artType.GetMethod("EnsureReferences", PrivateInstance).Invoke(art, null);
                 Assert.That((bool)artType.GetMethod("EnsureCatalogLoaded", PrivateInstance).Invoke(art, null), Is.True);
                 Assert.That((bool)artType.GetMethod("EnsureRuntimeObjects", PrivateInstance).Invoke(art, null), Is.True);
@@ -307,6 +309,7 @@ namespace Samaz.Observatory.Astronomy.Tests
 
                 List<object> slots = ToObjectList(artType.GetField("allSlots", PrivateInstance).GetValue(art), "allSlots");
                 Assert.That(slots.Count, Is.EqualTo(ExpectedArtFigureCount));
+                Dictionary<string, Vector4> skySpans = new Dictionary<string, Vector4>(StringComparer.OrdinalIgnoreCase);
                 for (int slotIndex = 0; slotIndex < slots.Count; slotIndex++)
                 {
                     object slot = slots[slotIndex];
@@ -328,7 +331,19 @@ namespace Samaz.Observatory.Astronomy.Tests
                         Is.Not.Null,
                         $"Falta la máscara que aparta el dibujo de las estrellas en {code}."
                     );
+
+                    Vector4 skySpan = material.GetVector("_SkySpanDegrees");
+                    Assert.That(
+                        skySpan.x > 0f && skySpan.x < 180f && skySpan.y > 0f && skySpan.y < 180f,
+                        Is.True,
+                        $"La nebulosa de {code} debe medirse con el tamaño de la ilustración en el cielo."
+                    );
+                    skySpans[code] = skySpan;
                 }
+
+                // The nebula grain is sized in degrees, so each figure must carry its own span.
+                Assert.That(skySpans["Cru"].x, Is.LessThan(skySpans["UMa"].x));
+                Assert.That(skySpans["Cru"].y, Is.LessThan(skySpans["UMa"].y));
             }
             finally
             {

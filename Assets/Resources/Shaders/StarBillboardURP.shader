@@ -2,11 +2,17 @@ Shader "Observatorio/StarBillboardURP"
 {
     Properties
     {
-        _GlobalIntensity ("Global Intensity", Float) = 1.35
-        _PointSoftness ("Point Softness", Float) = 1.9
-        _TwinkleStrength ("Twinkle Strength", Range(0, 1)) = 0.18
+        _GlobalIntensity ("Global Intensity", Float) = 1.0
+        _FaintStarIntensity ("Faint Star Intensity", Float) = 0.09
+        _SaturationBrightness ("Saturation Brightness", Float) = 5
+        _CoreSigmaDegrees ("Core Sigma Degrees", Float) = 0.026
+        _GlareThreshold ("Glare Threshold", Float) = 20
+        _GlareStrength ("Glare Strength", Float) = 0.04
+        _GlareRadiusDegrees ("Glare Radius Degrees", Float) = 0.14
+        _PerceptualExponent ("Perceptual Exponent", Float) = 0.62
+        _TwinkleStrength ("Twinkle Strength", Range(0, 1)) = 0.08
         _TwinkleSpeed ("Twinkle Speed", Float) = 1.1
-        _SizeMultiplier ("Size Multiplier", Float) = 1.25
+        _SizeMultiplier ("Size Multiplier", Float) = 1
         _SkyCenter ("Sky Center", Vector) = (0, 0, 0, 0)
         _HorizonClipEnabled ("Horizon Clip Enabled", Float) = 0
         _HorizonClipHeight ("Horizon Clip Height", Float) = 0
@@ -39,10 +45,17 @@ Shader "Observatorio/StarBillboardURP"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "SkyAtmosphere.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _GlobalIntensity;
-                float _PointSoftness;
+                float _FaintStarIntensity;
+                float _SaturationBrightness;
+                float _CoreSigmaDegrees;
+                float _GlareThreshold;
+                float _GlareStrength;
+                float _GlareRadiusDegrees;
+                float _PerceptualExponent;
                 float _TwinkleStrength;
                 float _TwinkleSpeed;
                 float _SizeMultiplier;
@@ -51,6 +64,9 @@ Shader "Observatorio/StarBillboardURP"
                 float _HorizonClipHeight;
             CBUFFER_END
 
+            // _StarColor: rgb = B-V chromaticity scaled to unit luminance, a = perceived brightness
+            // relative to the faintest drawn star. _StarTwinkle: x = phase seed, y = quad half-size
+            // in degrees before _SizeMultiplier.
             UNITY_INSTANCING_BUFFER_START(StarProps)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _StarColor)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _StarTwinkle)
@@ -70,9 +86,13 @@ Shader "Observatorio/StarBillboardURP"
             {
                 float4 positionHCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
+                // rgb = chromaticity with atmospheric reddening, a = perceived brightness after extinction.
                 half4 color : COLOR;
                 float twinkleSeed : TEXCOORD1;
                 float horizonDistance : TEXCOORD2;
+                float halfAngleDegrees : TEXCOORD3;
+                // x = scintillation amplitude, y = chromatic phase spread (both grow with air mass).
+                float2 scintillation : TEXCOORD4;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -84,21 +104,36 @@ Shader "Observatorio/StarBillboardURP"
 
 #if defined(UNITY_INSTANCING_ENABLED)
                 float3 positionOS = input.positionOS.xyz * _SizeMultiplier;
+                float3 centerWS = TransformObjectToWorld(float3(0.0, 0.0, 0.0));
+                float4 starColor = UNITY_ACCESS_INSTANCED_PROP(StarProps, _StarColor);
+                float4 starTwinkle = UNITY_ACCESS_INSTANCED_PROP(StarProps, _StarTwinkle);
 #else
                 float3 positionOS = input.centerOS + (input.positionOS.xyz - input.centerOS) * _SizeMultiplier;
+                float3 centerWS = TransformObjectToWorld(input.centerOS);
+                float4 starColor = input.color;
+                float4 starTwinkle = input.twinkle;
 #endif
 
                 float3 worldPosition = TransformObjectToWorld(positionOS);
                 output.horizonDistance = worldPosition.y - _HorizonClipHeight;
                 output.positionHCS = TransformWorldToHClip(worldPosition + _SkyCenter.xyz);
                 output.uv = input.uv;
-#if defined(UNITY_INSTANCING_ENABLED)
-                output.color = UNITY_ACCESS_INSTANCED_PROP(StarProps, _StarColor);
-                output.twinkleSeed = UNITY_ACCESS_INSTANCED_PROP(StarProps, _StarTwinkle).x;
-#else
-                output.color = input.color;
-                output.twinkleSeed = input.twinkle.x;
-#endif
+                output.twinkleSeed = starTwinkle.x;
+                output.halfAngleDegrees = starTwinkle.y * _SizeMultiplier;
+
+                // Positions are relative to the sky centre, so the quad centre is the star's direction.
+                float airMass = SamazAirMassForDirection(normalize(centerWS));
+                float3 transmission = SamazTransmission(airMass);
+                // Magnitudes are luminance-like, so the green (V) channel sets the brightness and the
+                // channel ratios carry the reddening of low stars.
+                float perceivedBrightness = starColor.a * pow(max(transmission.g, 1e-6), _PerceptualExponent);
+                output.color = half4(starColor.rgb * transmission / max(transmission.g, 1e-6), perceivedBrightness);
+                // Young (1967): the scintillation index grows as X^1.5 near the zenith; it saturates
+                // a few air masses down, which the clamp keeps from exploding at the horizon.
+                output.scintillation = float2(
+                    _TwinkleStrength * min(pow(airMass, 1.5), 5.0),
+                    saturate((airMass - 1.5) / 6.0) * 1.4
+                );
                 return output;
             }
 
@@ -110,15 +145,38 @@ Shader "Observatorio/StarBillboardURP"
                 }
 
                 float2 centeredUv = input.uv * 2.0 - 1.0;
-                float radiusSquared = dot(centeredUv, centeredUv);
-                float disk = saturate(1.0 - radiusSquared);
-                float core = pow(disk, max(0.25, _PointSoftness));
-                clip(core - 0.003);
+                float radiusUv = length(centeredUv);
+                clip(1.0 - radiusUv);
+                float radiusDegrees = radiusUv * input.halfAngleDegrees;
 
-                float phase = sin(_Time.y * _TwinkleSpeed + input.twinkleSeed * 6.2831853);
-                float twinkle = 1.0 + phase * _TwinkleStrength * input.color.a;
-                half3 rgb = input.color.rgb * _GlobalIntensity * core * twinkle;
-                return half4(rgb, core);
+                // Past the saturation point the surplus mostly widens the core (area ∝ s^0.75) and only
+                // slightly raises its peak (∝ s^0.25), so the integrated light stays proportional to
+                // the perceived brightness while bright stars read as larger, not just whiter.
+                float brightness = input.color.a;
+                float surplus = max(1.0, brightness / _SaturationBrightness);
+                float sigma = _CoreSigmaDegrees * _SizeMultiplier * pow(surplus, 0.375);
+                float peak = _FaintStarIntensity * min(brightness, _SaturationBrightness) * pow(surplus, 0.25);
+                float core = peak * exp(-0.5 * (radiusDegrees * radiusDegrees) / (sigma * sigma));
+
+                // Glare: light scattered inside the observer's eye around very bright points
+                // (Spencer et al. 1995). Smooth and radial; telescopes' diffraction spikes are omitted.
+                float glareRadius = _GlareRadiusDegrees * _SizeMultiplier;
+                float glareProfile = pow(1.0 + (radiusDegrees * radiusDegrees) / (glareRadius * glareRadius), -1.5);
+                float glare = _GlareStrength * _FaintStarIntensity * max(0.0, brightness - _GlareThreshold) * glareProfile;
+
+                float window = saturate(1.0 - radiusUv * radiusUv);
+                float light = (core + glare) * window * window;
+
+                float t = _Time.y * _TwinkleSpeed;
+                float seed = input.twinkleSeed * 6.2831853;
+                float3 phase = seed + float3(-1.0, 0.0, 1.0) * input.scintillation.y;
+                float3 noise = 0.55 * sin(t + phase)
+                    + 0.30 * sin(t * 2.31 + phase * 1.7 + 1.3)
+                    + 0.15 * sin(t * 4.73 + phase * 2.9 + 2.1);
+                float3 twinkle = max(0.2, 1.0 + noise * input.scintillation.x);
+
+                half3 rgb = input.color.rgb * twinkle * (light * _GlobalIntensity);
+                return half4(rgb, 1.0);
             }
             ENDHLSL
         }

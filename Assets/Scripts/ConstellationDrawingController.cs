@@ -79,9 +79,9 @@ public sealed class ConstellationDrawingController : MonoBehaviour
     [SerializeField] private Color previewColor = new Color(0.62f, 0.78f, 1f, 0.45f);
 
     [Header("Guía traslúcida")]
-    [Tooltip("La figura objetivo se dibuja como vidrio: alfa real, no aditiva como los trazos.")]
-    [SerializeField] private Color guideColor = new Color(0.55f, 0.78f, 1f, 1f);
-    [SerializeField, Range(0.02f, 1f)] private float guideOpacity = 0.35f;
+    [Tooltip("Las líneas de la figura por trazar, en vidrio (alfa real, no aditiva como los trazos), de un color distinto del trazo del jugador (cian) y muy tenues: una guía, no la respuesta.")]
+    [SerializeField] private Color guideLineColor = new Color(1f, 0.84f, 0.55f, 1f);
+    [SerializeField, Range(0.02f, 1f)] private float guideLineOpacity = 0.16f;
     [SerializeField, Range(0.01f, 1f)] private float guideEdgeSoftness = 0.7f;
     [SerializeField, Range(0f, 2f)] private float guideCoreBoost = 0.5f;
     [SerializeField, Min(0.005f)] private float guideWidth = 0.22f;
@@ -167,14 +167,24 @@ public sealed class ConstellationDrawingController : MonoBehaviour
     public int AnchorHipId => anchorHipId;
     public int HoveredHipId => hoveredHipId;
 
-    public string ActiveConstellationDisplayName
+    /// <summary>
+    /// The figure's name for children: the Spanish one from the constellation cards (Orión,
+    /// Casiopea, Tianquiztli), else the line catalog's Latin one.
+    /// </summary>
+    public string ActiveConstellationDisplayName => SpanishName(activeConstellationCode);
+
+    private string SpanishName(string code)
     {
-        get
+        if (ConstellationInfoCatalogLoader.TryLoad(out ConstellationInfoCatalog cards, out _)
+            && cards.TryGetEntry(code, out ConstellationInfoEntry entry)
+            && !string.IsNullOrWhiteSpace(entry.name))
         {
-            return catalog != null && catalog.TryGetFigure(activeConstellationCode, out ConstellationLineFigure figure)
-                ? figure.DisplayName
-                : activeConstellationCode;
+            return entry.name;
         }
+
+        return catalog != null && catalog.TryGetFigure(code, out ConstellationLineFigure figure)
+            ? figure.DisplayName
+            : code;
     }
 
     private void Awake()
@@ -212,7 +222,7 @@ public sealed class ConstellationDrawingController : MonoBehaviour
         pointerCursorDiameter = Mathf.Max(0.01f, pointerCursorDiameter);
         pointerCursorRadiusInset = Mathf.Max(0.001f, pointerCursorRadiusInset);
         pointerCursorOpacity = Mathf.Clamp(pointerCursorOpacity, 0.05f, 1f);
-        guideOpacity = Mathf.Clamp(guideOpacity, 0.02f, 1f);
+        guideLineOpacity = Mathf.Clamp(guideLineOpacity, 0.02f, 1f);
         guideEdgeSoftness = Mathf.Clamp(guideEdgeSoftness, 0.01f, 1f);
         guideCoreBoost = Mathf.Clamp(guideCoreBoost, 0f, 2f);
         guideWidth = Mathf.Max(0.005f, guideWidth);
@@ -492,7 +502,8 @@ public sealed class ConstellationDrawingController : MonoBehaviour
             return;
         }
 
-        if (!ConstellationLineCatalogLoader.TryLoad(out catalog, out string error))
+        // Mexica (Mex-…) and Maya (Maya-…) figures are traced on their own catalog's lines.
+        if (!ConstellationLineCatalogLoader.TryLoad(SkyCultureController.LineCatalogPathFor(constellationCode), out catalog, out string error))
         {
             statusMessage = $"No se pudo cargar el catálogo: {error}";
             return;
@@ -506,8 +517,8 @@ public sealed class ConstellationDrawingController : MonoBehaviour
 
         BuildFigureGraph(figure);
         statusMessage = figureEdges.Count > 0
-            ? $"Dibuja {figure.DisplayName}: apunta a una estrella y confirma para anclar el trazo."
-            : $"{figure.DisplayName} no tiene trazos utilizables.";
+            ? $"Dibuja {SpanishName(constellationCode)}: apunta a una estrella y confirma para anclar el trazo."
+            : $"{SpanishName(constellationCode)} no tiene trazos utilizables.";
     }
 
     private void BuildFigureGraph(ConstellationLineFigure figure)
@@ -646,7 +657,7 @@ public sealed class ConstellationDrawingController : MonoBehaviour
         {
             drawingCompleted = true;
             anchorHipId = 0;
-            statusMessage = $"¡{ActiveConstellationDisplayName} completada!";
+            statusMessage = $"¡Completaste {ActiveConstellationDisplayName}!";
             // The illustration stays hidden while tracing and appears as the completion reward.
             constellationArtRenderer?.SetRevealedConstellationCode(activeConstellationCode);
             HideTargetHints();
@@ -693,7 +704,7 @@ public sealed class ConstellationDrawingController : MonoBehaviour
 
         if (vaultRenderer == null)
         {
-            vaultRenderer = FindFirstObjectByType<StellarVaultRenderer>();
+            vaultRenderer = FindAnyObjectByType<StellarVaultRenderer>();
         }
 
         if (flyCameraController == null)
@@ -750,17 +761,42 @@ public sealed class ConstellationDrawingController : MonoBehaviour
 
     private string ResolveTargetConstellationCode()
     {
+        // The figure of the active mission when it names one (to trace it, or to practise on the
+        // figure it asks to find); otherwise the fallback.
         if (missionController != null && missionController.HasMission)
         {
             CelestialMissionDefinition mission = missionController.ActiveMission;
-            if (mission.targetKind == CelestialMissionTargetKind.Constellation
-                && !string.IsNullOrWhiteSpace(mission.constellationCode))
+            bool namesFigure = mission.targetKind == CelestialMissionTargetKind.Constellation
+                               || mission.targetKind == CelestialMissionTargetKind.Trace
+                               || mission.targetKind == CelestialMissionTargetKind.Figure;
+            if (namesFigure && !string.IsNullOrWhiteSpace(mission.constellationCode) && HasTraceableLines(mission.constellationCode))
             {
                 return mission.constellationCode.Trim();
             }
         }
 
         return fallbackConstellationCode?.Trim() ?? string.Empty;
+    }
+
+    /// <summary>True when <paramref name="code"/> has lines to trace (the Pleiades are a ring).</summary>
+    public static bool HasTraceableLines(string code)
+    {
+        if (string.IsNullOrWhiteSpace(code)
+            || !ConstellationLineCatalogLoader.TryLoad(SkyCultureController.LineCatalogPathFor(code), out ConstellationLineCatalog lines, out _)
+            || !lines.TryGetFigure(code.Trim(), out ConstellationLineFigure figure))
+        {
+            return false;
+        }
+
+        foreach (ConstellationLinePath path in figure.Polylines)
+        {
+            if (path.HipIds.Count >= 2)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void RefreshPointerState()
@@ -1276,8 +1312,8 @@ public sealed class ConstellationDrawingController : MonoBehaviour
             return;
         }
 
-        guideMaterial.SetColor(TintId, guideColor);
-        guideMaterial.SetFloat(OpacityId, guideOpacity);
+        guideMaterial.SetColor(TintId, guideLineColor);
+        guideMaterial.SetFloat(OpacityId, guideLineOpacity);
         guideMaterial.SetFloat(GuideEdgeSoftnessId, guideEdgeSoftness);
         guideMaterial.SetFloat(GuideCoreBoostId, guideCoreBoost);
         guideMaterial.SetVector(SkyCenterId, vaultRenderer.SkyCenterWorldPosition);

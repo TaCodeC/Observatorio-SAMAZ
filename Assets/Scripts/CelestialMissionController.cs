@@ -1,54 +1,107 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>
-/// The two target categories supported by the first local-sky mission prototype.
-/// A constellation objective completes when the player centers any visible catalogue star
-/// belonging to its IAU three-letter code.
-/// </summary>
+/// <summary>What a mission asks the player to do.</summary>
 public enum CelestialMissionTargetKind
 {
+    /// <summary>Hold one catalogue star (HIP) in view, or point at it with the controller.</summary>
     Star,
-    Constellation
+    /// <summary>Hold any visible star of an IAU constellation in view.</summary>
+    Constellation,
+    /// <summary>Hold any star of a figure (modern, Mexica Mex-… or Maya Maya-…) in view.</summary>
+    Figure,
+    /// <summary>Trace a figure with ConstellationDrawingController.</summary>
+    Trace,
+    /// <summary>Open the close-up view of a star (HIP), or of any star when the HIP is 0.</summary>
+    Zoom,
+    /// <summary>Read or listen to a tab of the constellation card.</summary>
+    Learn,
+    /// <summary>Switch the sky to another culture's figures.</summary>
+    Culture
 }
 
 /// <summary>
-/// Serializable mission data kept independent from its HUD. Future content can replace the
-/// inline test list with ScriptableObject-backed mission packs without changing the controller.
+/// One mission, as the HUD and the other controllers see it. The route lives in
+/// Resources/Missions/MisionesObservatorio_es.json (see <see cref="MissionCatalog"/>); this inline
+/// form is also the fallback list serialized in the scene.
 /// </summary>
 [Serializable]
 public struct CelestialMissionDefinition
 {
-    [Tooltip("Identificador estable para telemetría local o contenido futuro.")]
+    [Tooltip("Identificador estable; también nombra sus narraciones (mision_<id>).")]
     public string id;
     public string title;
     [TextArea]
     public string instruction;
     public CelestialMissionTargetKind targetKind;
-    [Tooltip("HIP requerido cuando el objetivo es una estrella.")]
+    [Tooltip("HIP de la estrella para misiones de estrella o de acercamiento (0 = cualquiera).")]
     public int hipId;
-    [Tooltip("Código IAU de tres letras, por ejemplo Ori o UMa, cuando el objetivo es una constelación.")]
+    [Tooltip("Código IAU (Ori, UMa), figura cultural (Mex-…, Maya-…) o entrada de la tarjeta (* = cualquiera).")]
     public string constellationCode;
+    [Tooltip("Pestaña de la tarjeta para misiones de aprender (que-es, mexica, maya, mexico-hoy).")]
+    public string tab;
+    [Tooltip("Cultura del cielo para misiones de cultura.")]
+    public SkyCulture culture;
+    [TextArea]
+    public string success;
 }
 
 /// <summary>
-/// A gaze-based local-sky mission loop for the TEST scene. It deliberately asks the renderer
-/// about targets instead of calculating separate positions, keeping mission validation aligned
-/// with the rendered catalogue and the active horizon rule.
+/// The observatory's mission route: chapters of missions that teach every activity of the app
+/// (finding, zooming, reading and listening, tracing, the Mexica and Maya skies) one at a time.
+///
+/// Missions unlock in order and the progress is kept on the device. A mission whose target is
+/// below the horizon at this place and hour can be passed over, so the route never stalls. Each
+/// mission is spoken when it starts; when it is accomplished a chime plays, a short cheer is
+/// spoken and the next one starts on its own. Missions also switch on what they need: the tracing
+/// activity, the star zoom, or the sky of the culture they talk about.
+///
+/// Targets are checked against the rendered catalogue (and, in the headset, against the
+/// controller's beam as well as the view centre), so a mission never disagrees with what is drawn.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class CelestialMissionController : MonoBehaviour
 {
+    private const string CompletedKey = "SAMAZ.Misiones.Logradas";
+    private const string PassedKey = "SAMAZ.Misiones.Saltadas";
+    private const string CurrentKey = "SAMAZ.Misiones.Actual";
+    private const float AnyStarDegrees = 1.25f;
+
     [Header("Referencias")]
     [SerializeField] private StellarVaultRenderer vaultRenderer;
     [SerializeField] private Camera targetCamera;
+    [SerializeField] private ConstellationDrawingController drawingController;
+    [SerializeField] private StarDetailController starDetailController;
+    [SerializeField] private ConstellationInfoPanel infoPanel;
+    [SerializeField] private ConstellationNarrator narrator;
+    [SerializeField] private SkyCultureController cultureController;
 
-    [Header("Validación por mirada")]
+    [Header("Validación")]
     [SerializeField, Range(0.1f, 5f)] private float targetAngleDegrees = 1.25f;
     [SerializeField, Min(0.1f)] private float requiredFocusSeconds = 1.25f;
+    [Tooltip("Segundos con la pestaña pedida a la vista para dar por leída una tarjeta.")]
+    [SerializeField, Min(0.5f)] private float requiredReadingSeconds = 5f;
     [SerializeField, Min(0.01f)] private float scanIntervalSeconds = 0.05f;
 
-    [Header("Misiones de prueba")]
+    [Header("Progresión")]
+    [Tooltip("Lee la ruta de Resources/Missions. Si falta, usa la lista de abajo.")]
+    [SerializeField] private bool useMissionCatalog = true;
+    [Tooltip("Guarda en el dispositivo qué misiones se lograron.")]
+    [SerializeField] private bool rememberProgress = true;
+    [Tooltip("Solo para pruebas: permite elegir cualquier misión.")]
+    [SerializeField] private bool unlockAll;
+    [Tooltip("Segundos de festejo antes de pasar sola a la siguiente misión.")]
+    [SerializeField, Range(0f, 15f)] private float advanceDelaySeconds = 5f;
+    [Tooltip("Segundos con el objetivo bajo el horizonte antes de permitir saltar la misión.")]
+    [SerializeField, Range(0f, 10f)] private float unobservableGraceSeconds = 2f;
+
+    [Header("Voz")]
+    [SerializeField] private bool speakMissions = true;
+    [SerializeField, Range(0f, 1f)] private float voiceVolume = 0.9f;
+    [SerializeField, Range(0f, 1f)] private float chimeVolume = 0.35f;
+
+    [Header("Misiones de respaldo")]
     [SerializeField] private CelestialMissionDefinition[] missions =
     {
         new CelestialMissionDefinition
@@ -58,76 +111,145 @@ public sealed class CelestialMissionController : MonoBehaviour
             instruction = "Encuentra la Estrella Polar y mantenla en el centro de tu vista.",
             targetKind = CelestialMissionTargetKind.Star,
             hipId = 11767
-        },
-        new CelestialMissionDefinition
-        {
-            id = "find-orion",
-            title = "Localiza Orión",
-            instruction = "Apunta a cualquier estrella de la constelación de Orión y mantenla centrada.",
-            targetKind = CelestialMissionTargetKind.Constellation,
-            constellationCode = "Ori"
-        },
-        new CelestialMissionDefinition
-        {
-            id = "find-sirius",
-            title = "Localiza Sirius",
-            instruction = "Busca Sirius, la estrella brillante del Can Mayor, y sostenla en el centro.",
-            targetKind = CelestialMissionTargetKind.Star,
-            hipId = 32349
-        },
-        new CelestialMissionDefinition
-        {
-            id = "find-ursa-major",
-            title = "Localiza la Osa Mayor",
-            instruction = "Apunta a una estrella de la Osa Mayor y mantenla centrada.",
-            targetKind = CelestialMissionTargetKind.Constellation,
-            constellationCode = "UMa"
-        },
-        new CelestialMissionDefinition
-        {
-            id = "find-vega",
-            title = "Localiza Vega",
-            instruction = "Encuentra Vega y mantenla en el centro de tu vista.",
-            targetKind = CelestialMissionTargetKind.Star,
-            hipId = 91262
         }
     };
 
+    private readonly List<CelestialMissionDefinition> route = new List<CelestialMissionDefinition>();
+    private readonly List<int> chapterOfMission = new List<int>();
+    private readonly List<string> chapterTitles = new List<string>();
+    private readonly HashSet<string> completedIds = new HashSet<string>(StringComparer.Ordinal);
+    private readonly HashSet<string> passedIds = new HashSet<string>(StringComparer.Ordinal);
+    private readonly List<int> figureHipIds = new List<int>();
+    private readonly List<Vector3> ringCentres = new List<Vector3>();
+    private readonly List<float> ringRadii = new List<float>();
+
+    private string finalMessage = string.Empty;
     private int activeMissionIndex;
     private float focusSeconds;
+    private float readingSeconds;
+    private float unobservableSeconds;
     private float nextScanTime;
     private float lastScanTime;
+    private float advanceAt = -1f;
     private bool targetInView;
     private bool targetObservable;
     private bool completed;
+    private bool drawingStartedByMission;
+    private bool routeLoaded;
+    private bool started;
+    private bool finished;
     private string statusMessage = "Esperando catálogo estelar.";
+    private string transientMessage = string.Empty;
+    private float transientUntil;
+    private string figureCodeLoaded = string.Empty;
+    private AudioSource voice;
+    private AudioClip chime;
 
-    public bool HasMission => missions != null && missions.Length > 0;
-    public CelestialMissionDefinition ActiveMission => HasMission ? missions[activeMissionIndex] : default;
+    public bool HasMission => EnsureRoute() && route.Count > 0;
+    public CelestialMissionDefinition ActiveMission => HasMission ? route[activeMissionIndex] : default;
     public int ActiveMissionIndex => activeMissionIndex;
-    public float FocusProgress01 => requiredFocusSeconds <= 0f ? 0f : Mathf.Clamp01(focusSeconds / requiredFocusSeconds);
+    public int MissionCount => HasMission ? route.Count : 0;
+    public int CompletedCount => completedIds.Count;
+    public string ActiveChapterTitle => HasMission && chapterOfMission[activeMissionIndex] < chapterTitles.Count
+        ? chapterTitles[chapterOfMission[activeMissionIndex]]
+        : string.Empty;
+    public int ActiveChapterNumber => HasMission ? chapterOfMission[activeMissionIndex] + 1 : 0;
+    public bool IsActiveMissionCompleted => HasMission && completedIds.Contains(route[activeMissionIndex].id);
+    public bool IsRouteFinished => finished;
+    public bool CanSelectNext => HasMission && activeMissionIndex < route.Count - 1 && (unlockAll || IsUnlocked(activeMissionIndex + 1) || CanPassActive);
+
+    /// <summary>True when "next" would pass over a mission whose target cannot be seen now.</summary>
+    public bool NextPassesOver => HasMission && activeMissionIndex < route.Count - 1 && !unlockAll
+                                  && !IsUnlocked(activeMissionIndex + 1) && CanPassActive;
+
+    /// <summary>The focus progress of find missions, kept for the HUD's older bar.</summary>
+    public float FocusProgress01 => Progress01;
+
+    /// <summary>How far the active mission is, 0 to 1, whatever its kind.</summary>
+    public float Progress01
+    {
+        get
+        {
+            if (!HasMission)
+            {
+                return 0f;
+            }
+
+            if (completed)
+            {
+                return 1f;
+            }
+
+            CelestialMissionDefinition mission = route[activeMissionIndex];
+            switch (mission.targetKind)
+            {
+                case CelestialMissionTargetKind.Trace:
+                    return drawingController != null && drawingController.IsDrawingEnabled
+                           && string.Equals(drawingController.ActiveConstellationCode, mission.constellationCode, StringComparison.OrdinalIgnoreCase)
+                        ? drawingController.Progress01
+                        : 0f;
+                case CelestialMissionTargetKind.Learn:
+                    return Mathf.Clamp01(readingSeconds / requiredReadingSeconds);
+                case CelestialMissionTargetKind.Zoom:
+                case CelestialMissionTargetKind.Culture:
+                    return 0f;
+                default:
+                    return requiredFocusSeconds <= 0f ? 0f : Mathf.Clamp01(focusSeconds / requiredFocusSeconds);
+            }
+        }
+    }
+
     public bool TargetInView => targetInView;
     public bool TargetObservable => targetObservable;
     public bool IsCompleted => completed;
-    public string StatusMessage => statusMessage;
+    public string StatusMessage => Time.unscaledTime < transientUntil ? transientMessage : statusMessage;
+
+    private bool CanPassActive => targetObservable == false && unobservableSeconds >= unobservableGraceSeconds;
 
     private void Awake()
     {
         EnsureReferences();
+        EnsureRoute();
+    }
+
+    private void Start()
+    {
+        // After every component of the camera has woken up: the first mission may switch on the
+        // tracing activity or the zoom.
+        started = true;
+        EnsureReferences();
+        // The ring on the target and the arrow that shows where to turn.
+        if (GetComponent<MissionGuide>() == null)
+        {
+            gameObject.AddComponent<MissionGuide>();
+        }
+
+        if (HasMission)
+        {
+            ActivateMission(activeMissionIndex, true);
+        }
     }
 
     private void OnEnable()
     {
         EnsureReferences();
-        ResetActiveMission();
+        if (started && Application.isPlaying && HasMission)
+        {
+            ActivateMission(activeMissionIndex, false);
+        }
+    }
+
+    private void OnDisable()
+    {
+        StopMissionDrawing();
     }
 
     private void OnValidate()
     {
         targetAngleDegrees = Mathf.Clamp(targetAngleDegrees, 0.1f, 5f);
         requiredFocusSeconds = Mathf.Max(0.1f, requiredFocusSeconds);
+        requiredReadingSeconds = Mathf.Max(0.5f, requiredReadingSeconds);
         scanIntervalSeconds = Mathf.Max(0.01f, scanIntervalSeconds);
-        ClampActiveMissionIndex();
     }
 
     private void Update()
@@ -135,6 +257,18 @@ public sealed class CelestialMissionController : MonoBehaviour
         if (!Application.isPlaying || !HasMission)
         {
             return;
+        }
+
+        // A card being read aloud always wins over the mission's voice.
+        if (voice != null && voice.isPlaying && narrator != null && narrator.IsPlaying)
+        {
+            voice.Stop();
+        }
+
+        if (advanceAt >= 0f && Time.unscaledTime >= advanceAt)
+        {
+            advanceAt = -1f;
+            AdvanceAfterSuccess();
         }
 
         if (Time.unscaledTime < nextScanTime)
@@ -149,6 +283,12 @@ public sealed class CelestialMissionController : MonoBehaviour
         EvaluateMission(elapsedSeconds);
     }
 
+    // ───────────────────────────── Navigation ─────────────────────────────
+
+    /// <summary>
+    /// The next mission, if it is unlocked. A mission whose target cannot be seen from here right
+    /// now may be passed over, which unlocks the next one without counting as accomplished.
+    /// </summary>
     public void SelectNextMission()
     {
         if (!HasMission)
@@ -156,132 +296,856 @@ public sealed class CelestialMissionController : MonoBehaviour
             return;
         }
 
-        activeMissionIndex = (activeMissionIndex + 1) % missions.Length;
-        ResetActiveMission();
+        if (activeMissionIndex >= route.Count - 1)
+        {
+            ShowTransient("Esta es la última misión de la ruta.");
+            return;
+        }
+
+        if (!unlockAll && !IsUnlocked(activeMissionIndex + 1))
+        {
+            if (!CanPassActive)
+            {
+                ShowTransient("Logra esta misión para abrir la siguiente.");
+                return;
+            }
+
+            passedIds.Add(route[activeMissionIndex].id);
+            SaveProgress();
+        }
+
+        ActivateMission(activeMissionIndex + 1, true);
     }
 
     public void SelectPreviousMission()
+    {
+        if (!HasMission || activeMissionIndex == 0)
+        {
+            return;
+        }
+
+        ActivateMission(activeMissionIndex - 1, true);
+    }
+
+    /// <summary>Starts the active mission over (after a change of place, for instance).</summary>
+    public void ResetActiveMission()
+    {
+        if (HasMission)
+        {
+            ActivateMission(activeMissionIndex, false);
+        }
+    }
+
+    [ContextMenu("Reiniciar progreso de misiones")]
+    public void ResetProgress()
+    {
+        completedIds.Clear();
+        passedIds.Clear();
+        finished = false;
+        SaveProgress();
+        if (HasMission)
+        {
+            ActivateMission(0, true);
+        }
+    }
+
+    private bool IsUnlocked(int index)
+    {
+        if (index <= 0)
+        {
+            return true;
+        }
+
+        string previous = route[index - 1].id;
+        return completedIds.Contains(previous) || passedIds.Contains(previous);
+    }
+
+    private void ActivateMission(int index, bool speak)
     {
         if (!HasMission)
         {
             return;
         }
 
-        activeMissionIndex = (activeMissionIndex - 1 + missions.Length) % missions.Length;
-        ResetActiveMission();
-    }
-
-    public void ResetActiveMission()
-    {
-        ClampActiveMissionIndex();
+        StopMissionDrawing();
+        advanceAt = -1f;
+        activeMissionIndex = Mathf.Clamp(index, 0, route.Count - 1);
+        CelestialMissionDefinition mission = route[activeMissionIndex];
         focusSeconds = 0f;
+        readingSeconds = 0f;
+        unobservableSeconds = 0f;
         targetInView = false;
-        targetObservable = false;
+        targetObservable = true;
         completed = false;
-        statusMessage = "Busca el objetivo en el cielo.";
+        transientUntil = 0f;
         nextScanTime = 0f;
         lastScanTime = Time.unscaledTime;
+        statusMessage = "Busca el objetivo en el cielo.";
+        figureCodeLoaded = string.Empty;
+        if (rememberProgress)
+        {
+            PlayerPrefs.SetString(CurrentKey, mission.id);
+        }
+
+        if (!Application.isPlaying)
+        {
+            return;
+        }
+
+        EnsureReferences();
+        PrepareForMission(mission);
+        if (speak)
+        {
+            Speak(MissionCatalogLoader.StartClipId(mission.id), false);
+        }
     }
+
+    /// <summary>
+    /// Switches on what the mission needs: the sky of the culture it talks about, the star zoom,
+    /// or the tracing activity on its figure.
+    /// </summary>
+    private void PrepareForMission(CelestialMissionDefinition mission)
+    {
+        // Every mission starts in front of the open sky: a star left zoomed from the previous one
+        // would hide the cards and could count as an instant success.
+        if (starDetailController != null && starDetailController.HasSelectedStar)
+        {
+            starDetailController.DismissSelection();
+        }
+
+        bool culturalFigure = mission.targetKind == CelestialMissionTargetKind.Figure
+                              || mission.targetKind == CelestialMissionTargetKind.Trace
+                              || mission.targetKind == CelestialMissionTargetKind.Learn;
+        if (culturalFigure && cultureController != null && !string.IsNullOrWhiteSpace(mission.constellationCode))
+        {
+            SkyCulture culture = SkyCultureController.CultureOfFigure(mission.constellationCode);
+            if (culture != SkyCulture.Moderna && cultureController.Culture != culture)
+            {
+                cultureController.SetCulture(culture);
+            }
+        }
+
+        if (mission.targetKind == CelestialMissionTargetKind.Zoom)
+        {
+            // The tracing activity keeps the zoom off while it runs.
+            if (drawingController != null && drawingController.IsDrawingEnabled)
+            {
+                drawingController.SetDrawingEnabled(false);
+            }
+
+            if (starDetailController != null && !starDetailController.ZoomEnabled)
+            {
+                starDetailController.SetZoomEnabled(true);
+            }
+        }
+
+        if (mission.targetKind == CelestialMissionTargetKind.Trace && drawingController != null)
+        {
+            // A tracing mission always shows its faint guide lines and the next-star markers.
+            drawingController.SetHardMode(false);
+            if (!drawingController.IsDrawingEnabled)
+            {
+                drawingController.SetDrawingEnabled(true);
+                drawingStartedByMission = true;
+            }
+        }
+    }
+
+    private void StopMissionDrawing()
+    {
+        if (drawingStartedByMission && drawingController != null && drawingController.IsDrawingEnabled)
+        {
+            drawingController.SetDrawingEnabled(false);
+        }
+
+        drawingStartedByMission = false;
+    }
+
+    // ───────────────────────────── Evaluation ─────────────────────────────
 
     private void EvaluateMission(float elapsedSeconds)
     {
         EnsureReferences();
         if (vaultRenderer == null || targetCamera == null)
         {
-            targetInView = false;
-            targetObservable = false;
-            focusSeconds = 0f;
             statusMessage = "Falta conectar la cámara o la bóveda estelar.";
             return;
         }
 
         if (!vaultRenderer.IsCatalogReady)
         {
-            targetInView = false;
-            targetObservable = false;
-            focusSeconds = 0f;
             statusMessage = "Cargando catálogo estelar…";
             return;
         }
 
-        CelestialMissionDefinition mission = ActiveMission;
-        targetObservable = IsMissionObservable(mission);
-        if (!targetObservable)
-        {
-            targetInView = false;
-            focusSeconds = 0f;
-            statusMessage = "El objetivo está bajo el horizonte para esta ubicación y hora.";
-            return;
-        }
-
-        targetInView = IsMissionInView(mission);
+        CelestialMissionDefinition mission = route[activeMissionIndex];
         if (completed)
         {
-            statusMessage = "¡Misión completada! Puedes elegir otra misión.";
+            statusMessage = string.IsNullOrWhiteSpace(mission.success) ? "¡Misión lograda!" : mission.success;
             return;
         }
 
+        targetObservable = IsObservable(mission);
+        if (!targetObservable)
+        {
+            unobservableSeconds += elapsedSeconds;
+            focusSeconds = 0f;
+            targetInView = false;
+            string where = mission.targetKind == CelestialMissionTargetKind.Trace
+                ? "Una parte de la figura está bajo el horizonte"
+                : "Desde aquí, a esta hora, está bajo el horizonte";
+            statusMessage = CanPassActive
+                ? $"{where}. Pulsa «Saltar» o prueba otro lugar."
+                : "Buscando el objetivo…";
+            return;
+        }
+
+        unobservableSeconds = 0f;
+        switch (mission.targetKind)
+        {
+            case CelestialMissionTargetKind.Trace:
+                EvaluateTrace(mission);
+                break;
+            case CelestialMissionTargetKind.Zoom:
+                EvaluateZoom(mission);
+                break;
+            case CelestialMissionTargetKind.Learn:
+                EvaluateLearn(mission, elapsedSeconds);
+                break;
+            case CelestialMissionTargetKind.Culture:
+                EvaluateCulture(mission);
+                break;
+            default:
+                EvaluateFind(mission, elapsedSeconds);
+                break;
+        }
+    }
+
+    private void EvaluateFind(CelestialMissionDefinition mission, float elapsedSeconds)
+    {
+        targetInView = IsMissionInView(mission);
         if (!targetInView)
         {
             focusSeconds = 0f;
-            statusMessage = "Busca el objetivo y llévalo al centro de tu vista.";
+            statusMessage = VrRuntime.IsActive
+                ? "Apúntale con el rayo del mando o mírala de frente."
+                : "Llévala al centro de tu vista.";
             return;
         }
 
         focusSeconds = Mathf.Min(requiredFocusSeconds, focusSeconds + elapsedSeconds);
         if (focusSeconds >= requiredFocusSeconds)
         {
-            completed = true;
-            statusMessage = "¡Misión completada! Objetivo localizado.";
+            Complete(mission);
             return;
         }
 
-        statusMessage = "Objetivo localizado: mantenlo centrado…";
+        statusMessage = "¡Ahí está! No la sueltes…";
     }
 
-    private bool IsMissionObservable(CelestialMissionDefinition mission)
+    private void EvaluateTrace(CelestialMissionDefinition mission)
+    {
+        if (drawingController == null)
+        {
+            statusMessage = "Falta el controlador de trazado en la escena.";
+            return;
+        }
+
+        if (!drawingController.IsDrawingEnabled)
+        {
+            statusMessage = "Activa «Dibujar» en el menú para trazar la figura.";
+            return;
+        }
+
+        if (!string.Equals(drawingController.ActiveConstellationCode, mission.constellationCode, StringComparison.OrdinalIgnoreCase))
+        {
+            statusMessage = "Preparando la figura…";
+            return;
+        }
+
+        if (drawingController.IsCompleted)
+        {
+            Complete(mission);
+            return;
+        }
+
+        string controls = VrRuntime.IsActive
+            ? "Gatillo derecho: unir · B: deshacer"
+            : "Clic o Espacio: unir · Retroceso: deshacer";
+        statusMessage = $"Trazos: {drawingController.TracedSegmentCount} de {drawingController.TotalSegmentCount}. {controls}";
+    }
+
+    private void EvaluateZoom(CelestialMissionDefinition mission)
+    {
+        if (starDetailController == null)
+        {
+            statusMessage = "Falta el acercamiento de estrellas en la escena.";
+            return;
+        }
+
+        if (!starDetailController.ZoomEnabled)
+        {
+            statusMessage = "Activa «Zoom estrella» en el menú.";
+            return;
+        }
+
+        string how = VrRuntime.IsActive
+            ? "apúntale con el mando y aprieta el gatillo derecho"
+            : "haz clic en ella";
+        if (!starDetailController.HasSelectedStar)
+        {
+            string target = mission.hipId > 0 ? StarName(mission.hipId) : "una estrella";
+            statusMessage = $"Para acercarte a {target}, {how}.";
+            return;
+        }
+
+        if (mission.hipId > 0 && starDetailController.SelectedStar.HipId != mission.hipId)
+        {
+            string back = VrRuntime.IsActive ? "B" : "Esc";
+            statusMessage = $"Esa es otra estrella. Pulsa {back} y busca {StarName(mission.hipId)}.";
+            return;
+        }
+
+        if (starDetailController.IsApproaching)
+        {
+            statusMessage = "Acercándote…";
+            return;
+        }
+
+        Complete(mission);
+    }
+
+    private void EvaluateLearn(CelestialMissionDefinition mission, float elapsedSeconds)
+    {
+        if (infoPanel == null)
+        {
+            statusMessage = "Falta la tarjeta de constelaciones en la escena.";
+            return;
+        }
+
+        bool anyEntry = mission.constellationCode == "*";
+        bool showing = infoPanel.IsVisible
+                       && (anyEntry
+                           || string.Equals(infoPanel.FocusedFigureCode, mission.constellationCode, StringComparison.OrdinalIgnoreCase)
+                           || string.IsNullOrEmpty(infoPanel.FocusedFigureCode)
+                           && string.Equals(infoPanel.FocusedEntryId, mission.constellationCode, StringComparison.OrdinalIgnoreCase));
+        bool rightTab = string.IsNullOrWhiteSpace(mission.tab) || infoPanel.ActiveTab == mission.tab;
+        bool listening = showing && rightTab && narrator != null && narrator.IsPlaying
+                         && narrator.CurrentClipId == ConstellationInfoCatalogLoader.NarrationId(infoPanel.FocusedEntryId, infoPanel.ActiveTab);
+
+        string listen = VrRuntime.IsActive ? "el gatillo izquierdo" : "la tecla N";
+        string target = anyEntry ? "una constelación" : FigureName(mission.constellationCode);
+        if (!showing)
+        {
+            readingSeconds = 0f;
+            if (starDetailController != null && starDetailController.HasSelectedStar)
+            {
+                statusMessage = VrRuntime.IsActive ? "Pulsa B para volver al cielo." : "Pulsa Esc para volver al cielo.";
+                return;
+            }
+
+            statusMessage = VrRuntime.IsActive
+                ? $"Apunta con el mando a {target} hasta que aparezca su tarjeta."
+                : $"Mira hacia {target} hasta que aparezca su tarjeta.";
+            return;
+        }
+
+        if (!rightTab)
+        {
+            statusMessage = $"Abre la pestaña «{ConstellationInfoTabs.DisplayName(mission.tab)}» de la tarjeta.";
+            return;
+        }
+
+        // Listening counts double: a child who cannot read yet completes it just as well.
+        readingSeconds += elapsedSeconds * (listening ? 2f : 1f);
+        if (readingSeconds >= requiredReadingSeconds)
+        {
+            Complete(mission);
+            return;
+        }
+
+        statusMessage = listening ? "Escuchando…" : $"Leyendo… o escúchala con {listen}.";
+    }
+
+    private void EvaluateCulture(CelestialMissionDefinition mission)
+    {
+        if (cultureController == null)
+        {
+            statusMessage = "Falta el cambio de cultura en la escena.";
+            return;
+        }
+
+        if (cultureController.Culture == mission.culture)
+        {
+            Complete(mission);
+            return;
+        }
+
+        string how = VrRuntime.IsActive ? "Aprieta Y en el mando izquierdo" : "Pulsa V o el botón «Cielo» del menú";
+        statusMessage = $"{how} hasta ver el cielo {SkyCultureController.CultureDisplayNameOf(mission.culture)}.";
+    }
+
+    private bool IsObservable(CelestialMissionDefinition mission)
     {
         switch (mission.targetKind)
         {
             case CelestialMissionTargetKind.Star:
-                return vaultRenderer.TryGetStarByHipId(mission.hipId, out StellarVaultRenderer.StarInfo star)
-                    && star.IsAboveHorizon;
-
+                return vaultRenderer.TryGetStarByHipId(mission.hipId, out StellarVaultRenderer.StarInfo star) && star.IsAboveHorizon;
+            case CelestialMissionTargetKind.Zoom:
+                return mission.hipId <= 0
+                       || vaultRenderer.TryGetStarByHipId(mission.hipId, out StellarVaultRenderer.StarInfo zoomStar) && zoomStar.IsAboveHorizon;
             case CelestialMissionTargetKind.Constellation:
-                return vaultRenderer.TryGetBrightestStarInConstellation(
-                    mission.constellationCode,
-                    true,
-                    out _
-                );
+                return vaultRenderer.TryGetBrightestStarInConstellation(mission.constellationCode, true, out _);
+            case CelestialMissionTargetKind.Figure:
+                return AnyFigureStarAboveHorizon(mission.constellationCode);
+            case CelestialMissionTargetKind.Trace:
+                // Every line must be reachable, or the drawing could never be finished.
+                return AllFigureStarsAboveHorizon(mission.constellationCode);
+            case CelestialMissionTargetKind.Learn:
+                if (mission.constellationCode == "*" || string.IsNullOrWhiteSpace(mission.constellationCode))
+                {
+                    return true;
+                }
 
+                return mission.constellationCode.Contains("-")
+                    ? AnyFigureStarAboveHorizon(mission.constellationCode)
+                    : vaultRenderer.TryGetBrightestStarInConstellation(mission.constellationCode, true, out _);
             default:
-                return false;
+                return true;
         }
     }
 
     private bool IsMissionInView(CelestialMissionDefinition mission)
     {
+        Transform view = targetCamera.transform;
+        if (IsInView(mission, view.position, view.forward))
+        {
+            return true;
+        }
+
+        // In the headset, pointing at the target with the controller's beam counts too: the
+        // texts ask children to "point at" a star, and that is what a hand does.
+        return VrRigController.TryGetSkyPointer(out Ray pointer) && IsInView(mission, pointer.origin, pointer.direction);
+    }
+
+    private bool IsInView(CelestialMissionDefinition mission, Vector3 origin, Vector3 direction)
+    {
         switch (mission.targetKind)
         {
             case CelestialMissionTargetKind.Star:
-                return vaultRenderer.TryFindStarWithHipIdInView(
-                    targetCamera,
-                    mission.hipId,
-                    targetAngleDegrees,
-                    out _
-                );
-
+                return vaultRenderer.TryFindStarWithHipIdAlongRay(origin, direction, mission.hipId, targetAngleDegrees, out _);
             case CelestialMissionTargetKind.Constellation:
-                return vaultRenderer.TryFindStarInConstellationInView(
-                    targetCamera,
-                    mission.constellationCode,
-                    targetAngleDegrees,
-                    out _
-                );
-
+                return vaultRenderer.TryFindStarInConstellationAlongRay(origin, direction, mission.constellationCode, targetAngleDegrees, out _);
+            case CelestialMissionTargetKind.Figure:
+                return IsFigureInView(mission.constellationCode, origin, direction);
             default:
                 return false;
         }
+    }
+
+    private bool IsFigureInView(string code, Vector3 origin, Vector3 direction)
+    {
+        LoadFigure(code);
+        // TryGetStarByHipId gives positions relative to the sky centre (the view queries, absolute ones).
+        Vector3 skyCentre = vaultRenderer.SkyCenterWorldPosition;
+        foreach (int hipId in figureHipIds)
+        {
+            if (vaultRenderer.TryGetStarByHipId(hipId, out StellarVaultRenderer.StarInfo star)
+                && star.IsAboveHorizon
+                && Vector3.Angle(skyCentre + star.WorldPosition - origin, direction) <= Mathf.Max(targetAngleDegrees, AnyStarDegrees))
+            {
+                return true;
+            }
+        }
+
+        // Looking anywhere inside a ring (the Pleiades) counts as looking at it.
+        for (int index = 0; index < ringCentres.Count; index++)
+        {
+            Vector3 centre = vaultRenderer.SkyCenterWorldPosition + ringCentres[index] * vaultRenderer.VaultRadius;
+            if (Vector3.Angle(centre - origin, direction) <= ringRadii[index])
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool AnyFigureStarAboveHorizon(string code)
+    {
+        LoadFigure(code);
+        foreach (int hipId in figureHipIds)
+        {
+            if (vaultRenderer.TryGetStarByHipId(hipId, out StellarVaultRenderer.StarInfo star) && star.IsAboveHorizon)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool AllFigureStarsAboveHorizon(string code)
+    {
+        LoadFigure(code);
+        if (figureHipIds.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (int hipId in figureHipIds)
+        {
+            if (!vaultRenderer.TryGetStarByHipId(hipId, out StellarVaultRenderer.StarInfo star)
+                || vaultRenderer.HorizonClippingEnabled && !star.IsAboveHorizon)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>The stars of a figure from the catalog of its culture, and its rings.</summary>
+    private void LoadFigure(string code)
+    {
+        if (code == figureCodeLoaded)
+        {
+            return;
+        }
+
+        figureCodeLoaded = code;
+        figureHipIds.Clear();
+        ringCentres.Clear();
+        ringRadii.Clear();
+        if (string.IsNullOrWhiteSpace(code)
+            || !ConstellationLineCatalogLoader.TryLoad(SkyCultureController.LineCatalogPathFor(code), out ConstellationLineCatalog catalog, out _)
+            || !catalog.TryGetFigure(code.Trim(), out ConstellationLineFigure figure))
+        {
+            return;
+        }
+
+        foreach (ConstellationLinePath path in figure.Polylines)
+        {
+            foreach (int hipId in path.HipIds)
+            {
+                if (!figureHipIds.Contains(hipId))
+                {
+                    figureHipIds.Add(hipId);
+                }
+            }
+        }
+
+        foreach (ConstellationLineRing ring in figure.Rings)
+        {
+            Vector3 sum = Vector3.zero;
+            foreach (int hipId in ring.HipIds)
+            {
+                if (!figureHipIds.Contains(hipId))
+                {
+                    figureHipIds.Add(hipId);
+                }
+
+                if (vaultRenderer.TryGetStarDirectionByHipId(hipId, out Vector3 starDirection, out _))
+                {
+                    sum += starDirection;
+                }
+            }
+
+            if (sum.sqrMagnitude > 1e-8f)
+            {
+                ringCentres.Add(sum.normalized);
+                ringRadii.Add(ring.radiusDegrees);
+            }
+        }
+    }
+
+    // ───────────────────────────── Success ─────────────────────────────
+
+    private void Complete(CelestialMissionDefinition mission)
+    {
+        if (completed)
+        {
+            return;
+        }
+
+        completed = true;
+        targetInView = true;
+        focusSeconds = requiredFocusSeconds;
+        bool firstTime = completedIds.Add(mission.id);
+        passedIds.Remove(mission.id);
+        SaveProgress();
+        statusMessage = string.IsNullOrWhiteSpace(mission.success) ? "¡Misión lograda!" : mission.success;
+        PlayChime();
+        Speak(MissionCatalogLoader.SuccessClipId(mission.id), true);
+
+        // A mission replayed from the past does not drag the player forward again.
+        bool lastMission = activeMissionIndex >= route.Count - 1;
+        if (lastMission)
+        {
+            finished = completedIds.Count >= route.Count;
+            if (finished)
+            {
+                statusMessage = finalMessage;
+                Speak(MissionCatalogLoader.FinalClipId, true, 4f);
+            }
+            else
+            {
+                int missing = route.Count - completedIds.Count;
+                statusMessage += missing == 1
+                    ? " Te falta una misión que estaba bajo el horizonte: vuelve a ella con «Anterior» otra noche o desde otro lugar."
+                    : $" Te faltan {missing} misiones que estaban bajo el horizonte: vuelve a ellas con «Anterior» otra noche o desde otro lugar.";
+            }
+        }
+        else if (firstTime)
+        {
+            advanceAt = Time.unscaledTime + advanceDelaySeconds;
+        }
+    }
+
+    private void AdvanceAfterSuccess()
+    {
+        if (HasMission && activeMissionIndex < route.Count - 1)
+        {
+            ActivateMission(activeMissionIndex + 1, true);
+        }
+    }
+
+    private void ShowTransient(string message)
+    {
+        transientMessage = message;
+        transientUntil = Time.unscaledTime + 3f;
+    }
+
+    // ───────────────────────────── Voice ─────────────────────────────
+
+    private void Speak(string clipId, bool afterChime, float extraDelay = 0f)
+    {
+        if (!speakMissions || !Application.isPlaying)
+        {
+            return;
+        }
+
+        AudioClip clip = ConstellationNarrator.FindClip(clipId);
+        if (clip == null)
+        {
+            return;
+        }
+
+        EnsureVoice();
+        if (narrator != null)
+        {
+            // One voice at a time.
+            narrator.Stop();
+        }
+
+        voice.Stop();
+        voice.clip = clip;
+        voice.volume = voiceVolume;
+        float delay = (afterChime ? 0.7f : 0f) + extraDelay;
+        if (delay > 0f)
+        {
+            voice.PlayDelayed(delay);
+        }
+        else
+        {
+            voice.Play();
+        }
+    }
+
+    private void PlayChime()
+    {
+        if (!Application.isPlaying || chimeVolume <= 0f)
+        {
+            return;
+        }
+
+        EnsureVoice();
+        if (chime == null)
+        {
+            chime = BuildChime();
+        }
+
+        voice.PlayOneShot(chime, chimeVolume);
+    }
+
+    /// <summary>Three rising bell notes (C, E, G), synthesised so no sound file is needed.</summary>
+    private static AudioClip BuildChime()
+    {
+        const int SampleRate = 22050;
+        float[] notes = { 1046.5f, 1318.5f, 1568f };
+        const float NoteSeconds = 0.13f;
+        const float TailSeconds = 0.5f;
+        int length = Mathf.CeilToInt((NoteSeconds * notes.Length + TailSeconds) * SampleRate);
+        float[] samples = new float[length];
+        for (int note = 0; note < notes.Length; note++)
+        {
+            int start = Mathf.RoundToInt(note * NoteSeconds * SampleRate);
+            for (int index = start; index < length; index++)
+            {
+                float t = (index - start) / (float)SampleRate;
+                float envelope = Mathf.Exp(-t * 6f) * Mathf.Clamp01(t * 400f);
+                samples[index] += envelope * 0.3f * (Mathf.Sin(2f * Mathf.PI * notes[note] * t)
+                                                     + 0.3f * Mathf.Sin(4f * Mathf.PI * notes[note] * t));
+            }
+        }
+
+        AudioClip clip = AudioClip.Create("Mission Chime", length, 1, SampleRate, false);
+        clip.SetData(samples, 0);
+        return clip;
+    }
+
+    private void EnsureVoice()
+    {
+        if (voice != null)
+        {
+            return;
+        }
+
+        GameObject voiceObject = new GameObject("Mission Voice", typeof(AudioSource));
+        voiceObject.transform.SetParent(transform, false);
+        voice = voiceObject.GetComponent<AudioSource>();
+        voice.playOnAwake = false;
+        voice.loop = false;
+        // Not spatial, so it is understood wherever the child is looking.
+        voice.spatialBlend = 0f;
+    }
+
+    // ───────────────────────────── Route and progress ─────────────────────────────
+
+    private bool EnsureRoute()
+    {
+        if (routeLoaded)
+        {
+            return true;
+        }
+
+        routeLoaded = true;
+        route.Clear();
+        chapterOfMission.Clear();
+        chapterTitles.Clear();
+        string error = null;
+        MissionCatalog catalog = null;
+        if (useMissionCatalog && MissionCatalogLoader.TryLoad(out catalog, out error))
+        {
+            finalMessage = catalog.finalMessage ?? string.Empty;
+            for (int chapterIndex = 0; chapterIndex < catalog.Chapters.Count; chapterIndex++)
+            {
+                MissionChapter chapter = catalog.Chapters[chapterIndex];
+                chapterTitles.Add(chapter.title);
+                foreach (MissionEntry entry in chapter.Missions)
+                {
+                    route.Add(ToDefinition(entry));
+                    chapterOfMission.Add(chapterIndex);
+                }
+            }
+        }
+        else
+        {
+            if (useMissionCatalog)
+            {
+                Debug.LogWarning($"Misiones: se usa la lista de respaldo. {error}", this);
+            }
+
+            chapterTitles.Add("Misiones");
+            foreach (CelestialMissionDefinition mission in missions ?? Array.Empty<CelestialMissionDefinition>())
+            {
+                route.Add(mission);
+                chapterOfMission.Add(0);
+            }
+        }
+
+        LoadProgress();
+        return true;
+    }
+
+    private static CelestialMissionDefinition ToDefinition(MissionEntry entry)
+    {
+        MissionCatalogLoader.TryParseKind(entry.kind, out CelestialMissionTargetKind kind);
+        MissionCatalogLoader.TryParseCulture(entry.culture, out SkyCulture culture);
+        return new CelestialMissionDefinition
+        {
+            id = entry.id,
+            title = entry.title,
+            instruction = entry.instruction,
+            targetKind = kind,
+            hipId = entry.hip,
+            constellationCode = entry.code?.Trim() ?? string.Empty,
+            tab = entry.tab?.Trim() ?? string.Empty,
+            culture = culture,
+            success = entry.success
+        };
+    }
+
+    private void LoadProgress()
+    {
+        completedIds.Clear();
+        passedIds.Clear();
+        activeMissionIndex = 0;
+        if (!rememberProgress || route.Count == 0)
+        {
+            return;
+        }
+
+        Split(PlayerPrefs.GetString(CompletedKey, string.Empty), completedIds);
+        Split(PlayerPrefs.GetString(PassedKey, string.Empty), passedIds);
+        // Resume on the remembered mission if it is still open, else on the first one not done.
+        string current = PlayerPrefs.GetString(CurrentKey, string.Empty);
+        int remembered = route.FindIndex(mission => mission.id == current);
+        int firstOpen = route.FindIndex(mission => !completedIds.Contains(mission.id) && !passedIds.Contains(mission.id));
+        if (remembered >= 0 && (unlockAll || IsUnlocked(remembered)))
+        {
+            activeMissionIndex = remembered;
+        }
+        else
+        {
+            activeMissionIndex = firstOpen >= 0 ? firstOpen : route.Count - 1;
+        }
+
+        finished = completedIds.Count >= route.Count;
+    }
+
+    private void SaveProgress()
+    {
+        if (!rememberProgress)
+        {
+            return;
+        }
+
+        PlayerPrefs.SetString(CompletedKey, string.Join("|", completedIds));
+        PlayerPrefs.SetString(PassedKey, string.Join("|", passedIds));
+        PlayerPrefs.Save();
+    }
+
+    private static void Split(string value, HashSet<string> into)
+    {
+        foreach (string id in value.Split('|'))
+        {
+            if (!string.IsNullOrWhiteSpace(id))
+            {
+                into.Add(id);
+            }
+        }
+    }
+
+    // ───────────────────────────── Names and references ─────────────────────────────
+
+    private string StarName(int hipId)
+    {
+        return vaultRenderer != null && vaultRenderer.TryGetStarByHipId(hipId, out StellarVaultRenderer.StarInfo star)
+               && !string.IsNullOrWhiteSpace(star.DisplayName)
+            ? star.DisplayName
+            : "la estrella";
+    }
+
+    private static string FigureName(string code)
+    {
+        if (ConstellationInfoCatalogLoader.TryLoad(out ConstellationInfoCatalog catalog, out _)
+            && catalog.TryGetEntry(code, out ConstellationInfoEntry entry))
+        {
+            return entry.name;
+        }
+
+        return code;
     }
 
     private void EnsureReferences()
@@ -298,18 +1162,32 @@ public sealed class CelestialMissionController : MonoBehaviour
 
         if (vaultRenderer == null)
         {
-            vaultRenderer = FindFirstObjectByType<StellarVaultRenderer>();
+            vaultRenderer = FindAnyObjectByType<StellarVaultRenderer>();
         }
-    }
 
-    private void ClampActiveMissionIndex()
-    {
-        if (!HasMission)
+        if (drawingController == null)
         {
-            activeMissionIndex = 0;
-            return;
+            drawingController = GetComponent<ConstellationDrawingController>();
         }
 
-        activeMissionIndex = Mathf.Clamp(activeMissionIndex, 0, missions.Length - 1);
+        if (starDetailController == null)
+        {
+            starDetailController = GetComponent<StarDetailController>();
+        }
+
+        if (infoPanel == null)
+        {
+            infoPanel = GetComponent<ConstellationInfoPanel>();
+        }
+
+        if (narrator == null)
+        {
+            narrator = GetComponent<ConstellationNarrator>();
+        }
+
+        if (cultureController == null)
+        {
+            cultureController = FindAnyObjectByType<SkyCultureController>();
+        }
     }
 }

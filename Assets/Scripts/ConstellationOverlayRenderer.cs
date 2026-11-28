@@ -31,6 +31,7 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
     private const float MinimumVisibleArcDegrees = 0.15f;
     private const float FaintestGapMagnitude = 6f;
     private const float BrightestGapMagnitude = -1f;
+    private const float NoEndFadeDegrees = 1000f;
 
     private static readonly int LineColorId = Shader.PropertyToID("_LineColor");
     private static readonly int EmissionStrengthId = Shader.PropertyToID("_EmissionStrength");
@@ -79,6 +80,11 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
     private readonly List<int> meshTriangles = new List<int>(16384);
 
     private ConstellationLineCatalog catalog;
+    // Figures of another sky culture (Mexica, Maya) shown instead of the modern ones.
+    private ConstellationLineCatalog cultureCatalog;
+    private bool hasLineColorOverride;
+    private Color lineColorOverride;
+    private float starGapScale = 1f;
     private GameObject runtimeObject;
     private MeshFilter runtimeMeshFilter;
     private MeshRenderer runtimeMeshRenderer;
@@ -98,6 +104,7 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
     public int DrawnSegmentCount => drawnSegmentCount;
     public int MissingEndpointCount => missingEndpointCount;
     public int LoadedFigureCount => catalog == null ? 0 : catalog.FigureCount;
+    public ConstellationLineCatalog Catalog => catalog;
     public string ActiveConstellationCode => ResolveRenderedConstellationCode();
 
     public string ModeDisplayName
@@ -124,6 +131,14 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
             if (string.IsNullOrWhiteSpace(code))
             {
                 return string.Empty;
+            }
+
+            // The Spanish name from the children's cards (Osa Menor), else the Latin one.
+            if (ConstellationInfoCatalogLoader.TryLoad(out ConstellationInfoCatalog cards, out _)
+                && cards.TryGetEntry(code, out ConstellationInfoEntry entry)
+                && !string.IsNullOrWhiteSpace(entry.name))
+            {
+                return entry.name;
             }
 
             return catalog != null && catalog.TryGetFigure(code, out ConstellationLineFigure figure)
@@ -262,6 +277,47 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
 
         highlightedConstellationCode = normalizedCode;
         rebuildRequested = true;
+    }
+
+    /// <summary>
+    /// Draws the figures of another sky culture with the same HIP-based geometry; null restores
+    /// the modern figures. Used by <see cref="SkyCultureController"/>.
+    /// </summary>
+    public void SetLineCatalog(ConstellationLineCatalog lineCatalog)
+    {
+        if (ReferenceEquals(cultureCatalog, lineCatalog))
+        {
+            return;
+        }
+
+        cultureCatalog = lineCatalog;
+        catalog = lineCatalog;
+        rebuildRequested = true;
+    }
+
+    public void SetLineColorOverride(Color color)
+    {
+        hasLineColorOverride = true;
+        lineColorOverride = color;
+    }
+
+    public void ClearLineColorOverride()
+    {
+        hasLineColorOverride = false;
+    }
+
+    /// <summary>
+    /// Scales the gap each line leaves around its stars. The Mesoamerican figures join stars
+    /// only 1-2° apart (Orion's Belt), where the modern gaps would swallow the whole segment.
+    /// </summary>
+    public void SetStarGapScale(float scale)
+    {
+        scale = Mathf.Clamp01(scale);
+        if (!Mathf.Approximately(starGapScale, scale))
+        {
+            starGapScale = scale;
+            rebuildRequested = true;
+        }
     }
 
     /// <summary>Requests an immediate rebuild after an external test control changes state.</summary>
@@ -470,17 +526,63 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
                 drawnSegmentCount++;
             }
         }
+
+        foreach (ConstellationLineRing ring in figure.Rings)
+        {
+            AppendRing(ring, vertexColor);
+        }
+    }
+
+    private void AppendRing(ConstellationLineRing ring, Color vertexColor)
+    {
+        Vector3 sum = Vector3.zero;
+        foreach (int hipId in ring.HipIds)
+        {
+            if (vaultRenderer.TryGetStarByHipId(hipId, out StellarVaultRenderer.StarInfo star))
+            {
+                sum += star.Direction;
+            }
+            else
+            {
+                missingEndpointCount++;
+            }
+        }
+
+        if (sum.sqrMagnitude < 1e-8f)
+        {
+            return;
+        }
+
+        const int RingSegments = 32;
+        Vector3 centre = sum.normalized;
+        Vector3 across = PickStablePerpendicular(centre);
+        Vector3 along = Vector3.Cross(centre, across);
+        float radius = ring.radiusDegrees * Mathf.Deg2Rad;
+        Vector3 previous = Vector3.zero;
+        for (int index = 0; index <= RingSegments; index++)
+        {
+            float angle = 2f * Mathf.PI * index / RingSegments;
+            Vector3 point = (Mathf.Cos(radius) * centre
+                             + Mathf.Sin(radius) * (Mathf.Cos(angle) * across + Mathf.Sin(angle) * along)).normalized;
+            if (index > 0)
+            {
+                AppendGreatCircleRibbon(previous, point, 0f, 0f, vertexColor, false);
+                drawnSegmentCount++;
+            }
+
+            previous = point;
+        }
     }
 
     private float CalculateStarGapDegrees(float magnitude)
     {
         if (float.IsNaN(magnitude) || float.IsInfinity(magnitude))
         {
-            return starGapMinDegrees;
+            return starGapMinDegrees * starGapScale;
         }
 
         float brightness01 = Mathf.InverseLerp(FaintestGapMagnitude, BrightestGapMagnitude, magnitude);
-        return Mathf.Lerp(starGapMinDegrees, starGapMaxDegrees, brightness01);
+        return Mathf.Lerp(starGapMinDegrees, starGapMaxDegrees, brightness01) * starGapScale;
     }
 
     private void AppendGreatCircleRibbon(
@@ -488,7 +590,8 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
         Vector3 secondDirection,
         float startGapDegrees,
         float endGapDegrees,
-        Color vertexColor)
+        Color vertexColor,
+        bool fadeEnds = true)
     {
         float dot = Mathf.Clamp(Vector3.Dot(firstDirection, secondDirection), -1f, 1f);
         float arcDegrees = Mathf.Acos(dot) * Mathf.Rad2Deg;
@@ -534,12 +637,15 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
             direction.Normalize();
             Vector3 center = direction * domeRadius;
 
+            // A ring is a closed chain of short arcs: its joints must not fade.
+            float fadeFromStart = fadeEnds ? degreesFromStart : NoEndFadeDegrees;
+            float fadeToEnd = fadeEnds ? degreesToEnd : NoEndFadeDegrees;
             meshVertices.Add(center + sideOffset);
-            meshUvs.Add(new Vector4(1f, degreesFromStart, degreesToEnd, 0f));
+            meshUvs.Add(new Vector4(1f, fadeFromStart, fadeToEnd, 0f));
             meshColors.Add(vertexColor);
 
             meshVertices.Add(center - sideOffset);
-            meshUvs.Add(new Vector4(-1f, degreesFromStart, degreesToEnd, 0f));
+            meshUvs.Add(new Vector4(-1f, fadeFromStart, fadeToEnd, 0f));
             meshColors.Add(vertexColor);
         }
 
@@ -574,7 +680,7 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
             return;
         }
 
-        runtimeMaterial.SetColor(LineColorId, lineColor);
+        runtimeMaterial.SetColor(LineColorId, hasLineColorOverride ? lineColorOverride : lineColor);
         runtimeMaterial.SetFloat(EmissionStrengthId, emissionStrength);
         runtimeMaterial.SetFloat(OpacityId, fadeOpacity);
         runtimeMaterial.SetFloat(CoreFractionId, Mathf.Clamp(lineCoreWidthDegrees / lineGlowWidthDegrees, 0.01f, 1f));
@@ -610,19 +716,25 @@ public sealed class ConstellationOverlayRenderer : MonoBehaviour
         }
 
         CelestialMissionDefinition mission = missionController.ActiveMission;
-        if (mission.targetKind == CelestialMissionTargetKind.Constellation)
+        switch (mission.targetKind)
         {
-            return mission.constellationCode?.Trim() ?? string.Empty;
+            case CelestialMissionTargetKind.Constellation:
+            case CelestialMissionTargetKind.Figure:
+            case CelestialMissionTargetKind.Trace:
+            case CelestialMissionTargetKind.Learn:
+                // Figures and cards name their figure (or * for any, which highlights none).
+                string code = mission.constellationCode?.Trim() ?? string.Empty;
+                return code == "*" ? string.Empty : code;
+            case CelestialMissionTargetKind.Star:
+            case CelestialMissionTargetKind.Zoom:
+                return mission.hipId > 0
+                       && vaultRenderer != null
+                       && vaultRenderer.TryGetStarByHipId(mission.hipId, out StellarVaultRenderer.StarInfo star)
+                    ? star.Constellation?.Trim() ?? string.Empty
+                    : string.Empty;
+            default:
+                return string.Empty;
         }
-
-        if (mission.targetKind == CelestialMissionTargetKind.Star
-            && vaultRenderer != null
-            && vaultRenderer.TryGetStarByHipId(mission.hipId, out StellarVaultRenderer.StarInfo star))
-        {
-            return star.Constellation?.Trim() ?? string.Empty;
-        }
-
-        return string.Empty;
     }
 
     private string ResolveRenderedConstellationCode()

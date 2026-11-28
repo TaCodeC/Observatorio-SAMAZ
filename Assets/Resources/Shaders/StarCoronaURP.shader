@@ -2,11 +2,28 @@ Shader "Observatorio/StarCoronaURP"
 {
     Properties
     {
-        _CoronaColor ("Corona Color", Color) = (1, 0.94, 0.84, 1)
-        _CoronaIntensity ("Corona Intensity", Range(0, 1)) = 0.06
-        _Activity ("Activity", Range(0, 1)) = 0.7
-        _EruptionStrength ("Prominence Strength", Range(0, 1)) = 0.82
-        _EruptionSpeed ("Prominence Speed", Range(0, 3)) = 0.82
+        _HaloColor ("Scattered Light Color", Color) = (1, 0.93, 0.85, 1)
+        _HaloStrength ("Scattered Light Strength", Float) = 0.5
+        _CoronaColor ("Corona Color", Color) = (1, 0.97, 0.93, 1)
+        _CoronaIntensity ("Corona Intensity", Float) = 0.25
+        _ChromosphereColor ("Chromosphere Color", Color) = (1, 0.32, 0.38, 1)
+        _ChromosphereStrength ("Chromosphere Strength", Float) = 0.3
+        _EruptionStrength ("Prominence Strength", Range(0, 1)) = 0
+        _EnvelopeStrength ("Extended Envelope Strength", Float) = 0
+        _Activity ("Activity", Range(0, 1)) = 0.5
+        _SurfaceMotion ("Surface Motion", Range(0, 2)) = 1
+        _ShellRadius ("Shell Radius (stellar radii)", Float) = 3
+        _ProminenceSize ("Prominence Size", Range(0.25, 3)) = 1
+        _StrandThickness ("Strand Thickness", Range(0.25, 4)) = 1
+        _StrandContrast ("Strand Contrast", Range(0, 1)) = 0.6
+        _EruptionRate ("Eruption Rate", Range(0, 1)) = 0.45
+        _ProminenceSiteCount ("Prominence Sites", Range(0, 24)) = 12
+        _ActivitySpeed ("Activity Speed", Range(0.1, 4)) = 1
+        _ProminenceBrightness ("Prominence Brightness", Range(0, 4)) = 1
+        _FlareBrightness ("Flare Brightness", Range(0, 4)) = 1
+        _EjectionBrightness ("Ejection Brightness", Range(0, 4)) = 1
+        _CoronaBrightness ("Corona Brightness", Range(0, 4)) = 1
+        _HaloBrightness ("Halo Brightness", Range(0, 4)) = 1
         _TimeSeed ("Time Seed", Float) = 0
     }
 
@@ -25,7 +42,11 @@ Shader "Observatorio/StarCoronaURP"
             Name "StarCorona"
             Tags { "LightMode" = "UniversalForward" }
 
-            Blend SrcAlpha One
+            // The far side of the shell is only a canvas: each pixel works out analytically how
+            // far its ray passes from the star, so the glow has no facets and fades smoothly. Rays
+            // through the disk never get here, because the photosphere in front writes depth; what
+            // stands in front of the disk is drawn by StarDetailURP from the same StarActivity code.
+            Blend One One
             ZWrite Off
             ZTest LEqual
             Cull Front
@@ -39,30 +60,59 @@ Shader "Observatorio/StarCoronaURP"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
+                half4 _HaloColor;
+                float _HaloStrength;
                 half4 _CoronaColor;
                 float _CoronaIntensity;
-                float _Activity;
+                half4 _ChromosphereColor;
+                float _ChromosphereStrength;
                 float _EruptionStrength;
-                float _EruptionSpeed;
+                float _EnvelopeStrength;
+                float _Activity;
+                float _SurfaceMotion;
+                float _ShellRadius;
+                float _ProminenceSize;
+                float _StrandThickness;
+                float _StrandContrast;
+                float _EruptionRate;
+                float _ProminenceSiteCount;
+                float _ActivitySpeed;
+                float _ProminenceBrightness;
+                float _FlareBrightness;
+                float _EjectionBrightness;
+                float _CoronaBrightness;
+                float _HaloBrightness;
                 float _TimeSeed;
             CBUFFER_END
+
+            // After the material properties: the activity code reads _TimeSeed.
+            #include "StarActivity.hlsl"
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
-                float3 normalOS : NORMAL;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
             {
                 float4 positionHCS : SV_POSITION;
-                float3 normalWS : TEXCOORD0;
-                float3 positionWS : TEXCOORD1;
-                float prominence : TEXCOORD2;
+                float3 positionWS : TEXCOORD0;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
+
+            // 3D noise that re-rolls itself every `seconds`, blending smoothly between rolls.
+            float EvolvingNoise3(float3 samplePoint, float time, float seconds)
+            {
+                float clock = time / seconds;
+                float roll = floor(clock);
+                float blend = smoothstep(0.0, 1.0, clock - roll);
+                return lerp(
+                    ActivityNoise3(samplePoint + roll * 17.1),
+                    ActivityNoise3(samplePoint + (roll + 1.0) * 17.1),
+                    blend);
+            }
 
             Varyings Vert(Attributes input)
             {
@@ -70,30 +120,9 @@ Shader "Observatorio/StarCoronaURP"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-                // A small number of moving, tapered radial lobes produces silhouettes that read
-                // as prominences at the solar limb.  It runs once per corona-mesh vertex (not
-                // per screen pixel), so it is markedly cheaper than the reference's ray-marched
-                // solar-storm volume and remains suitable for stereo mobile VR.
-                float3 localDirection = normalize(input.positionOS.xyz);
-                float longitude = atan2(localDirection.z, localDirection.x);
-                float phase = _Time.y * _EruptionSpeed + _TimeSeed * 6.2831853;
-                float broadLobe = 0.5 + 0.5 * sin(longitude * 5.0 + localDirection.y * 3.7 - phase * 0.78);
-                float fineLobe = 0.5 + 0.5 * sin(longitude * 11.0 - localDirection.y * 6.1 + phase * 1.43 + 1.7);
-                float travellingLobe = 0.5 + 0.5 * sin(longitude * 3.0 + localDirection.y * 7.0 - phase * 0.41 + 4.2);
-                float lobeMask = max(pow(broadLobe, 5.0), pow(fineLobe * travellingLobe, 3.0));
-                float latitudeFade = 0.62 + 0.38 * (1.0 - smoothstep(0.70, 0.98, abs(localDirection.y)));
-                float pulse = 0.76 + 0.24 * sin(phase * 2.8 + longitude * 4.0);
-                output.prominence = saturate(lobeMask * latitudeFade * pulse) * _Activity;
-
-                // The shell already begins 28% above the photosphere.  The added radial span
-                // keeps individual eruptions visible outside the limb even when the opaque disk
-                // correctly occludes the back half of the corona.
-                float radialExtension = 0.012 + output.prominence * (0.075 + _EruptionStrength * 0.205);
-                float3 deformedPositionOS = input.positionOS.xyz + localDirection * radialExtension;
-                VertexPositionInputs positionInputs = GetVertexPositionInputs(deformedPositionOS);
-                output.positionHCS = positionInputs.positionCS;
-                output.positionWS = positionInputs.positionWS;
-                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.positionHCS = TransformWorldToHClip(positionWS);
+                output.positionWS = positionWS;
                 return output;
             }
 
@@ -101,25 +130,114 @@ Shader "Observatorio/StarCoronaURP"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                float3 normalDirection = normalize(input.normalWS);
-                float3 viewDirection = SafeNormalize(GetWorldSpaceViewDir(input.positionWS));
-                float edge = 1.0 - saturate(abs(dot(normalDirection, viewDirection)));
-                float longitude = atan2(normalDirection.z, normalDirection.x);
-                float lowFrequency = sin(longitude * 3.0 + _Time.y * 0.035 + _TimeSeed * 11.0);
-                float fineFrequency = sin(longitude * 9.0 - normalDirection.y * 4.0 + _TimeSeed * 29.0);
-                float streamer = saturate(0.66 + lowFrequency * 0.18 + fineFrequency * 0.12);
-                float latitudeFade = 1.0 - smoothstep(0.72, 0.98, abs(normalDirection.y));
-                float halo = pow(saturate(edge), 2.75) * lerp(0.72, 1.32, streamer) * (0.86 + latitudeFade * 0.14);
-                // Red-orange plasma is intentionally concentrated in displaced lobes.  This
-                // makes the activity legible as actual moving eruptions rather than a uniform
-                // coloured glow, while the low-opacity white halo remains around the full limb.
-                float prominenceGlow = pow(saturate(edge), 1.45) * input.prominence;
-                float alpha = halo * _CoronaIntensity * (0.52 + _Activity * 0.48);
-                alpha += prominenceGlow * (0.13 + _EruptionStrength * 0.26);
-                half3 prominenceColor = lerp(_CoronaColor.rgb, half3(1.0, 0.16, 0.025), 0.72);
-                half3 coronaColor = _CoronaColor.rgb * (0.76 + streamer * 0.32);
-                coronaColor = lerp(coronaColor, prominenceColor * (1.05 + streamer * 0.34), prominenceGlow);
-                return half4(coronaColor, alpha);
+
+                // The shell shares the star's centre; its radius is _ShellRadius stellar radii.
+                float4x4 objectToWorld = GetObjectToWorldMatrix();
+                float3x3 worldToObject = (float3x3)GetWorldToObjectMatrix();
+                float3 center = objectToWorld._m03_m13_m23;
+                float starRadius = 0.5 * length(objectToWorld._m00_m10_m20) / max(_ShellRadius, 1.0);
+                float3 rayOrigin = GetCameraPositionWS();
+                float3 rayDirection = normalize(input.positionWS - rayOrigin);
+                float3 toCenter = center - rayOrigin;
+                // From the centre to the point where the ray passes closest: the sky-plane offset.
+                float3 offset = rayDirection * dot(toCenter, rayDirection) - toCenter;
+                float rawImpact = length(offset) / starRadius;
+                float impact = max(rawImpact, 1.0);
+                float height = impact - 1.0;
+                // Stellar radii covered by one pixel. Features thinner than that are widened with
+                // their energy kept, and fine texture fades, so a small star (the approach, or the
+                // Sun in the sky) never breaks into a dotted rim.
+                float pixel = max(fwidth(rawImpact), 1e-4);
+                float fineDetail = saturate(1.5 - pixel * 80.0);
+
+                // Position angle around the limb, measured from the star's north pole.
+                float3 north = normalize(objectToWorld._m01_m11_m21);
+                north = normalize(north - rayDirection * dot(north, rayDirection) + 1e-5);
+                float3 east = cross(rayDirection, north);
+                float angle = atan2(dot(offset, east), dot(offset, north));
+                // Distance from the poles: 0 over a pole, 1 over the equator.
+                float equator = abs(sin(angle));
+
+                // Star space turns with the photosphere, so structure above the limb stays anchored
+                // to the surface below it as the star rotates or the viewer walks around it.
+                float time = _Time.y * _SurfaceMotion;
+                float spin = StarSpin(time, _TimeSeed);
+                float3 limbDirection = normalize(SpinAroundPole(mul(worldToObject, offset), spin));
+                float seed = _TimeSeed * 97.0;
+
+                // Light scattered around a very bright disk: what makes it read as incandescent
+                // instead of a flat ball. Kept tight, so the corona's own structure shows beyond it.
+                float halo = _HaloStrength * _HaloBrightness * (exp(-height * 22.0) * 0.85 + exp(-height * 6.0) * 0.15);
+
+                // White-light corona, as in eclipse photographs: Baumbach's radial profile of the
+                // K-corona, bright beneath broad helmet streamers over the equatorial belt and dark
+                // over the coronal holes between them, with the streamers narrowing into long rays
+                // as they climb and fine plumes over the poles.
+                float r2 = impact * impact;
+                float r4 = r2 * r2;
+                float r8 = r4 * r4;
+                float baumbach = (0.0532 / (r2 * sqrt(impact)) + 1.425 / (r4 * r2 * impact) + 2.565 / (r8 * r8 * impact)) / 4.0432;
+                float helmets = ActivityNoise3(limbDirection * 2.6 + seed) * 0.65
+                    + ActivityNoise3(limbDirection * 6.5 + seed + 5.0) * 0.35;
+                float streamerBody = smoothstep(0.35, 0.75, helmets) * lerp(0.3, 1.0, equator);
+                float rays = pow(saturate(helmets), lerp(2.0, 6.0, saturate(height * 0.6))) * lerp(0.3, 1.0, equator);
+                float plumes = lerp(0.5, ActivityNoise3(limbDirection * 40.0 + seed + 9.0), fineDetail)
+                    * (1.0 - equator) * exp(-height * 2.0);
+                float inner = baumbach * (0.18 + 0.9 * streamerBody + plumes * 0.3);
+                float outer = 0.07 / (r2 * sqrt(impact)) * (rays * 2.5 + plumes * 0.5);
+                float corona = _CoronaIntensity * _CoronaBrightness * (inner + outer);
+
+                // Chromosphere: a thin rim, about 1.5 % of the radius, fringed by spicules that
+                // shoot up and fall back within a second or so.
+                float chromosphereWidth = max(0.014, pixel);
+                // Spicules only ripple the rim by ±30 %; once the rim has faded below 1/10000 of its
+                // brightness that ripple is far beneath anything visible, and the noise is skipped.
+                float spicules = height < chromosphereWidth * 9.2
+                    ? EvolvingNoise3(limbDirection * 160.0 + seed + 13.0, time, 0.8)
+                    : 0.5;
+                float chromosphere = _ChromosphereStrength * (0.014 / chromosphereWidth)
+                    * exp(-height / chromosphereWidth) * (1.0 + (spicules - 0.5) * 0.6 * fineDetail);
+
+                // Prominences, surges, flares and ejections, traced in 3D along the whole ray: it
+                // misses the disk, so nothing on it is hidden.
+                float plasma = 0.0;
+                float core = 0.0;
+                float flare = 0.0;
+                float ejecta = 0.0;
+                if (_EruptionStrength > 0.001)
+                {
+                    float toStarUnits = 2.0 * _ShellRadius;
+                    float3 origin = SpinAroundPole(mul(worldToObject, rayOrigin - center) * toStarUnits, spin);
+                    float3 direction = normalize(SpinAroundPole(mul(worldToObject, rayDirection), spin));
+                    // Activity keeps its own clock, so its pace can be tuned without changing the rotation.
+                    ActivityLook look = MakeActivityLook(_ProminenceSize, _StrandThickness, _StrandContrast, _EruptionRate, _ProminenceSiteCount);
+                    AccumulateStarActivity(origin, direction, 1e4, pixel, fineDetail, time * _ActivitySpeed, look,
+                        plasma, core, flare, ejecta);
+                }
+
+                // The densest threads glow from H-alpha pink towards orange-white.
+                half3 prominenceColor = lerp(_ChromosphereColor.rgb, half3(1.0, 0.55, 0.42), saturate(core * 0.15));
+
+                // Red supergiants wrap their photosphere in a cool, clumpy molecular envelope; other
+                // stars have none, and skip its noise.
+                float envelope = 0.0;
+                if (_EnvelopeStrength > 0.0)
+                {
+                    float clumps = ActivityNoise3(limbDirection * 4.5 + seed + 21.0) * 0.6
+                        + ActivityNoise3(limbDirection * 12.0 + seed + 27.0) * 0.4;
+                    envelope = _EnvelopeStrength * exp(-height * 4.0) * (0.45 + clumps);
+                }
+                half3 envelopeColor = _HaloColor.rgb * half3(1.0, 0.5, 0.26);
+
+                half3 color = _HaloColor.rgb * halo
+                    + _CoronaColor.rgb * (corona + ejecta * _EruptionStrength * _EjectionBrightness * 0.18)
+                    + _ChromosphereColor.rgb * chromosphere
+                    + prominenceColor * (plasma * _EruptionStrength * _ProminenceBrightness * 1.5)
+                    + half3(1.0, 0.88, 0.8) * (flare * _EruptionStrength * _FlareBrightness * 1.2)
+                    + envelopeColor * envelope;
+                // Fade before the shell's edge, so the glow never ends in a visible circle.
+                color *= 1.0 - smoothstep(0.7, 1.0, impact / max(_ShellRadius, 1.0));
+                return half4(color, 1.0);
             }
             ENDHLSL
         }

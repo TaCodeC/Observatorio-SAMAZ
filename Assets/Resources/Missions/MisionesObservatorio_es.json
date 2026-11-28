@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "language": "es-MX",
+  "reviewStatus": "Borrador para revisión: textos para niñas y niños de unos 10 años.",
+  "finalMessage": "¡Completaste todas las misiones del observatorio! Ya sabes leer el cielo como una gran exploradora o un gran explorador.",
+  "chapters": [
+    {
+      "id": "primeros-pasos",
+      "title": "Primeros pasos",
+      "missions": [
+        {
+          "id": "polaris",
+          "kind": "star",
+          "hip": 11767,
+          "title": "La estrella del norte",
+          "instruction": "Busca la Estrella Polar. Está hacia el norte y casi no se mueve en toda la noche.",
+          "success": "¡La encontraste! Los viajeros la usaban para saber dónde está el norte."
+        },
+        {
+          "id": "acercate",
+          "kind": "zoom",
+          "hip": 0,
+          "title": "Una estrella de cerca",
+          "instruction": "Elige cualquier estrella y acércate a ella para ver cómo es su superficie.",
+          "success": "Cada estrella es un sol, pero muy, muy lejos de nosotros."
+        },
+        {
+          "id": "lee-constelacion",
+          "kind": "learn",
+          "code": "*",
+          "tab": "que-es",
+          "title": "¿Qué figura es?",
+          "instruction": "Apunta a una constelación hasta que aparezca su tarjeta. Léela o escúchala.",
+          "success": "Hay ochenta y ocho constelaciones en todo el cielo."
+        }
+      ]
+    },
+    {
+      "id": "figuras",
+      "title": "Figuras del cielo",
+      "missions": [
+        {
+          "id": "orion",
+          "kind": "constellation",
+          "code": "Ori",
+          "title": "Orión, el cazador",
+          "instruction": "Busca a Orión. Tiene tres estrellas en fila que forman su cinturón.",
+          "success": "Orión es una de las figuras más fáciles de reconocer."
+        },
+        {
+          "id": "traza-orion",
+          "kind": "trace",
+          "code": "Ori",
+          "title": "Dibuja a Orión",
+          "instruction": "Une las estrellas de Orión, una por una, hasta completar la figura.",
+          "success": "¡Dibujaste a Orión! Ahora ves al cazador completo."
+        },
+        {
+          "id": "osa-mayor",
+          "kind": "constellation",
+          "code": "UMa",
+          "title": "La Osa Mayor",
+          "instruction": "Busca la Osa Mayor. Siete de sus estrellas forman un cazo, como una cuchara grande.",
+          "success": "Si sigues el borde del cazo llegas a la Estrella Polar."
+        },
+        {
+          "id": "traza-casiopea",
+          "kind": "trace",
+          "code": "Cas",
+          "title": "Dibuja a Casiopea",
+          "instruction": "Casiopea es una reina. Sus cinco estrellas forman una W. ¡Únelas!",
+          "success": "¡Excelente trazo! Casiopea gira alrededor de la Estrella Polar."
+        },
+        {
+          "id": "sirio",
+          "kind": "star",
+          "hip": 32349,
+          "title": "La más brillante",
+          "instruction": "Busca a Sirio, la estrella más brillante de la noche. Está en el Can Mayor.",
+          "success": "Sirio brilla tanto porque está muy cerca de nosotros."
+        }
+      ]
+    },
+    {
+      "id": "colores",
+      "title": "Estrellas de colores",
+      "missions": [
+        {
+          "id": "betelgeuse",
+          "kind": "zoom",
+          "hip": 27989,
+          "title": "Una gigante roja",
+          "instruction": "Acércate a Betelgeuse, el hombro de Orión. ¿De qué color es?",
+          "success": "Betelgeuse es roja porque es más fría que el Sol, ¡pero es enorme!"
+        },
+        {
+          "id": "rigel",
+          "kind": "zoom",
+          "hip": 24436,
+          "title": "Una estrella azul",
+          "instruction": "Acércate a Rigel, el pie de Orión, y mira su color.",
+          "success": "Las estrellas azules son las más calientes de todas."
+        },
+        {
+          "id": "aldebaran",
+          "kind": "zoom",
+          "hip": 21421,
+          "title": "El ojo del Toro",
+          "instruction": "Acércate a Aldebarán, el ojo naranja de Tauro.",
+          "success": "El color de una estrella nos dice qué tan caliente está."
+        }
+      ]
+    },
+    {
+      "id": "mexica",
+      "title": "El cielo de los mexicas",
+      "missions": [
+        {
+          "id": "cielo-mexica",
+          "kind": "culture",
+          "culture": "mexica",
+          "title": "Mira como los mexicas",
+          "instruction": "Cambia el cielo para ver las figuras que dibujaban los mexicas.",
+          "success": "Ahora ves el cielo como lo miraban en Tenochtitlan."
+        },
+        {
+          "id": "tianquiztli",
+          "kind": "figure",
+          "code": "Mex-Tianquiztli",
+          "title": "Tianquiztli, el mercado",
+          "instruction": "Busca Tianquiztli: un grupito de estrellas muy juntas, como mucha gente en un tianguis.",
+          "success": "Hoy lo llamamos las Pléyades. De Tianquiztli viene la palabra tianguis."
+        },
+        {
+          "id": "escucha-tianquiztli",
+          "kind": "learn",
+          "code": "Mex-Tianquiztli",
+          "tab": "mexica",
+          "title": "La historia del mercado",
+          "instruction": "Apunta a Tianquiztli y lee o escucha lo que significaba para los mexicas.",
+          "success": "¡Muy bien! Ya conoces una historia del cielo mexica."
+        },
+        {
+          "id": "traza-mamalhuaztli",
+          "kind": "trace",
+          "code": "Mex-Mamalhuaztli",
+          "title": "Los palos del fuego",
+          "instruction": "Une las estrellas de Mamalhuaztli, los palos con los que se encendía el fuego.",
+          "success": "¡Encendiste el fuego del cielo!"
+        },
+        {
+          "id": "citlaltlachtli",
+          "kind": "figure",
+          "code": "Mex-Citlaltlachtli",
+          "title": "El juego de pelota",
+          "instruction": "Busca Citlaltlachtli, la cancha del juego de pelota de las estrellas. Se cree que estaba en Géminis.",
+          "success": "Los mexicas imaginaban un juego de pelota entre las estrellas."
+        }
+      ]
+    },
+    {
+      "id": "maya",
+      "title": "El cielo de los mayas",
+      "missions": [
+        {
+          "id": "cielo-maya",
+          "kind": "culture",
+          "culture": "maya",
+          "title": "Mira como los mayas",
+          "instruction": "Cambia el cielo para ver las figuras de los mayas.",
+          "success": "Ahora ves el cielo de los murales de Bonampak y del Popol Vuh."
+        },
+        {
+          "id": "ak",
+          "kind": "figure",
+          "code": "Maya-Ak",
+          "title": "Áak, la tortuga",
+          "instruction": "Busca Áak, la tortuga. Muchos expertos piensan que sus tres estrellas son el cinturón de Orión.",
+          "success": "Esa tortuga está pintada en los murales de Bonampak, en Chiapas."
+        },
+        {
+          "id": "traza-wuqub-kaqix",
+          "kind": "trace",
+          "code": "Maya-WuqubKaqix",
+          "title": "Siete Guacamaya",
+          "instruction": "Une las estrellas de Wuqub' Kaqix, el pájaro presumido del Popol Vuh.",
+          "success": "¡Lo lograste! Siete Guacamaya es el cazo de la Osa Mayor."
+        },
+        {
+          "id": "tzab",
+          "kind": "figure",
+          "code": "Maya-Tzab",
+          "title": "El cascabel",
+          "instruction": "Busca Tzab, el cascabel de la víbora: son las mismas estrellas que el mercado mexica.",
+          "success": "¡Completaste el cielo maya!"
+        }
+      ]
+    }
+  ]
+}

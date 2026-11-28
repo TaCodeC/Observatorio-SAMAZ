@@ -1,0 +1,1439 @@
+{
+  "schemaVersion": 1,
+  "language": "es-MX",
+  "reviewStatus": "Borrador para niños de 10 a 12 años, escrito a partir de las fuentes citadas en cada sección. Antes de publicarse debe revisarlo una persona especialista en arqueoastronomía (INAH, UNAM o INAOE).",
+  "entries": [
+    {
+      "id": "And",
+      "kind": "constellation",
+      "iauCode": "And",
+      "hostCode": "",
+      "culture": "",
+      "name": "Andrómeda",
+      "subtitle": "",
+      "meaning": "Una princesa de los mitos griegos, encadenada junto al mar.",
+      "sections": []
+    },
+    {
+      "id": "Ant",
+      "kind": "constellation",
+      "iauCode": "Ant",
+      "hostCode": "",
+      "culture": "",
+      "name": "Máquina Neumática",
+      "subtitle": "",
+      "meaning": "Una bomba de aire, de las que se usaban para hacer experimentos.",
+      "sections": []
+    },
+    {
+      "id": "Aps",
+      "kind": "constellation",
+      "iauCode": "Aps",
+      "hostCode": "",
+      "culture": "",
+      "name": "Ave del Paraíso",
+      "subtitle": "",
+      "meaning": "Un pájaro de plumas muy largas que vive en Nueva Guinea.",
+      "sections": []
+    },
+    {
+      "id": "Aql",
+      "kind": "constellation",
+      "iauCode": "Aql",
+      "hostCode": "",
+      "culture": "",
+      "name": "Águila",
+      "subtitle": "",
+      "meaning": "El águila que, en los mitos griegos, cargaba los rayos de Zeus. Su estrella más brillante es Altair.",
+      "sections": []
+    },
+    {
+      "id": "Aqr",
+      "kind": "constellation",
+      "iauCode": "Aqr",
+      "hostCode": "",
+      "culture": "",
+      "name": "Acuario",
+      "subtitle": "",
+      "meaning": "El aguador: alguien que vierte agua de un cántaro.",
+      "sections": []
+    },
+    {
+      "id": "Ara",
+      "kind": "constellation",
+      "iauCode": "Ara",
+      "hostCode": "",
+      "culture": "",
+      "name": "Altar",
+      "subtitle": "",
+      "meaning": "Una mesa de piedra para dejar ofrendas.",
+      "sections": []
+    },
+    {
+      "id": "Ari",
+      "kind": "constellation",
+      "iauCode": "Ari",
+      "hostCode": "",
+      "culture": "",
+      "name": "Aries",
+      "subtitle": "",
+      "meaning": "El carnero de lana dorada de los mitos griegos.",
+      "sections": []
+    },
+    {
+      "id": "Aur",
+      "kind": "constellation",
+      "iauCode": "Aur",
+      "hostCode": "",
+      "culture": "",
+      "name": "Cochero",
+      "subtitle": "",
+      "meaning": "Un conductor de carros de caballos. Su estrella Capella es amarilla, como el Sol.",
+      "sections": []
+    },
+    {
+      "id": "Boo",
+      "kind": "constellation",
+      "iauCode": "Boo",
+      "hostCode": "",
+      "culture": "",
+      "name": "Boyero",
+      "subtitle": "",
+      "meaning": "Un pastor de bueyes que persigue a la Osa Mayor. Aquí brilla Arturo, una gigante naranja.",
+      "sections": []
+    },
+    {
+      "id": "CMa",
+      "kind": "constellation",
+      "iauCode": "CMa",
+      "hostCode": "",
+      "culture": "",
+      "name": "Can Mayor",
+      "subtitle": "",
+      "meaning": "El perro grande del cazador Orión. Aquí está Sirio, la estrella más brillante de la noche.",
+      "sections": []
+    },
+    {
+      "id": "CMi",
+      "kind": "constellation",
+      "iauCode": "CMi",
+      "hostCode": "",
+      "culture": "",
+      "name": "Can Menor",
+      "subtitle": "",
+      "meaning": "El perro pequeño de Orión. Su estrella Proción está muy cerca de nosotros: a 11 años luz.",
+      "sections": []
+    },
+    {
+      "id": "CVn",
+      "kind": "constellation",
+      "iauCode": "CVn",
+      "hostCode": "",
+      "culture": "",
+      "name": "Lebreles",
+      "subtitle": "",
+      "meaning": "Dos perros de caza que lleva el Boyero.",
+      "sections": []
+    },
+    {
+      "id": "Cae",
+      "kind": "constellation",
+      "iauCode": "Cae",
+      "hostCode": "",
+      "culture": "",
+      "name": "Buril",
+      "subtitle": "",
+      "meaning": "Una herramienta para grabar dibujos en metal.",
+      "sections": []
+    },
+    {
+      "id": "Cam",
+      "kind": "constellation",
+      "iauCode": "Cam",
+      "hostCode": "",
+      "culture": "",
+      "name": "Jirafa",
+      "subtitle": "",
+      "meaning": "Una jirafa muy grande pero de estrellas muy tenues.",
+      "sections": [
+        {
+          "tab": "mexico-hoy",
+          "hasData": true,
+          "title": "Tonatiuh y Meztli",
+          "text": "En 2015 la Unión Astronómica Internacional organizó un concurso mundial para poner nombre a estrellas con planetas. Ganó una propuesta de la Sociedad Astronómica Urania, de Morelos: la estrella HD 104985 se llama Tonatiuh, como el Sol de los mexicas, y su planeta gigante se llama Meztli, como la Luna. Tonatiuh apenas se ve a simple vista desde un lugar muy oscuro.",
+          "certainty": "",
+          "sources": [
+            "Unión Astronómica Internacional, NameExoWorlds (nameexoworlds.iau.org)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Cap",
+      "kind": "constellation",
+      "iauCode": "Cap",
+      "hostCode": "",
+      "culture": "",
+      "name": "Capricornio",
+      "subtitle": "",
+      "meaning": "Una cabra con cola de pez.",
+      "sections": []
+    },
+    {
+      "id": "Car",
+      "kind": "constellation",
+      "iauCode": "Car",
+      "hostCode": "",
+      "culture": "",
+      "name": "Quilla",
+      "subtitle": "",
+      "meaning": "La parte de abajo de un barco, el Argo de los mitos griegos. Aquí está Canopo, la segunda estrella más brillante de la noche.",
+      "sections": []
+    },
+    {
+      "id": "Cas",
+      "kind": "constellation",
+      "iauCode": "Cas",
+      "hostCode": "",
+      "culture": "",
+      "name": "Casiopea",
+      "subtitle": "",
+      "meaning": "Una reina sentada en su trono. Sus cinco estrellas forman una W.",
+      "sections": []
+    },
+    {
+      "id": "Cen",
+      "kind": "constellation",
+      "iauCode": "Cen",
+      "hostCode": "",
+      "culture": "",
+      "name": "Centauro",
+      "subtitle": "",
+      "meaning": "Mitad persona y mitad caballo. Aquí está Alfa Centauri, el sistema de estrellas más cercano a nosotros.",
+      "sections": []
+    },
+    {
+      "id": "Cep",
+      "kind": "constellation",
+      "iauCode": "Cep",
+      "hostCode": "",
+      "culture": "",
+      "name": "Cefeo",
+      "subtitle": "",
+      "meaning": "Un rey, esposo de Casiopea.",
+      "sections": []
+    },
+    {
+      "id": "Cet",
+      "kind": "constellation",
+      "iauCode": "Cet",
+      "hostCode": "",
+      "culture": "",
+      "name": "Ballena",
+      "subtitle": "",
+      "meaning": "Un monstruo marino de los mitos griegos.",
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "La Ballena",
+          "text": "Cetus es un monstruo marino de los mitos griegos. Aquí está Mira, «la maravillosa»: una estrella que cambia de brillo. Durante unos meses se ve a simple vista y luego desaparece, y vuelve a aparecer casi cada once meses.",
+          "certainty": "",
+          "sources": []
+        },
+        {
+          "tab": "mexico-hoy",
+          "hasData": true,
+          "title": "Axólotl y Xólotl",
+          "text": "En 2019 la Unión Astronómica Internacional aprobó nombres propuestos por México: la estrella HD 224693 se llama Axólotl, como el ajolote, un anfibio que solo vive en lagos de México, y su planeta se llama Xólotl, el dios que acompañaba a Venus como lucero de la tarde. Axólotl está a unos 300 años luz y solo se ve con binoculares o telescopio.",
+          "certainty": "",
+          "sources": [
+            "Unión Astronómica Internacional, NameExoWorlds (nameexoworlds.iau.org)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Cha",
+      "kind": "constellation",
+      "iauCode": "Cha",
+      "hostCode": "",
+      "culture": "",
+      "name": "Camaleón",
+      "subtitle": "",
+      "meaning": "Un lagarto que cambia de color.",
+      "sections": []
+    },
+    {
+      "id": "Cir",
+      "kind": "constellation",
+      "iauCode": "Cir",
+      "hostCode": "",
+      "culture": "",
+      "name": "Compás",
+      "subtitle": "",
+      "meaning": "Un compás para dibujar círculos.",
+      "sections": []
+    },
+    {
+      "id": "Cnc",
+      "kind": "constellation",
+      "iauCode": "Cnc",
+      "hostCode": "",
+      "culture": "",
+      "name": "Cáncer",
+      "subtitle": "",
+      "meaning": "Un cangrejo. En su centro hay un enjambre de estrellas: el Pesebre.",
+      "sections": []
+    },
+    {
+      "id": "Col",
+      "kind": "constellation",
+      "iauCode": "Col",
+      "hostCode": "",
+      "culture": "",
+      "name": "Paloma",
+      "subtitle": "",
+      "meaning": "Una paloma.",
+      "sections": []
+    },
+    {
+      "id": "Com",
+      "kind": "constellation",
+      "iauCode": "Com",
+      "hostCode": "",
+      "culture": "",
+      "name": "Cabellera de Berenice",
+      "subtitle": "",
+      "meaning": "El cabello de una reina de Egipto.",
+      "sections": []
+    },
+    {
+      "id": "CrA",
+      "kind": "constellation",
+      "iauCode": "CrA",
+      "hostCode": "",
+      "culture": "",
+      "name": "Corona Austral",
+      "subtitle": "",
+      "meaning": "Una corona del cielo del sur.",
+      "sections": []
+    },
+    {
+      "id": "CrB",
+      "kind": "constellation",
+      "iauCode": "CrB",
+      "hostCode": "",
+      "culture": "",
+      "name": "Corona Boreal",
+      "subtitle": "",
+      "meaning": "Una corona del norte: siete estrellas en forma de medio círculo.",
+      "sections": []
+    },
+    {
+      "id": "Crt",
+      "kind": "constellation",
+      "iauCode": "Crt",
+      "hostCode": "",
+      "culture": "",
+      "name": "Copa",
+      "subtitle": "",
+      "meaning": "Una copa.",
+      "sections": []
+    },
+    {
+      "id": "Cru",
+      "kind": "constellation",
+      "iauCode": "Cru",
+      "hostCode": "",
+      "culture": "",
+      "name": "Cruz del Sur",
+      "subtitle": "",
+      "meaning": "La constelación más pequeña del cielo: una cruz que señala hacia el sur.",
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "La Cruz del Sur",
+          "text": "La Cruz del Sur es la constelación más pequeña del cielo, pero sus estrellas brillan mucho. Su brazo largo apunta hacia el polo sur del cielo. A su lado hay una mancha oscura, el Saco de Carbón: una nube de polvo que tapa las estrellas que están detrás.",
+          "certainty": "",
+          "sources": []
+        },
+        {
+          "tab": "mexica",
+          "hasData": true,
+          "title": "Otra pista del Xonecuilli",
+          "text": "El cronista Tezozómoc relaciona la figura del Xonecuilli con estrellas del sur, y por eso algunos estudiosos piensan que incluía a la Cruz del Sur. Otros prefieren la Osa Menor. No se sabe con certeza.",
+          "certainty": "debatida",
+          "sources": [
+            "Hernando Alvarado Tezozómoc, Crónica mexicana (c. 1598)",
+            "Anthony F. Aveni, Skywatchers (University of Texas Press, 2001)"
+          ]
+        },
+        {
+          "tab": "mexico-hoy",
+          "hasData": true,
+          "title": "Desde México sí se ve",
+          "text": "Desde Europa nunca se ve la Cruz del Sur, pero desde México sí. Entre marzo y mayo, por la noche, aparece bajita sobre el horizonte sur. Mientras más al sur vivas, más alta se ve: en Chiapas se levanta bastante más que en Mazatlán, donde apenas se asoma.",
+          "certainty": "",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "id": "Crv",
+      "kind": "constellation",
+      "iauCode": "Crv",
+      "hostCode": "",
+      "culture": "",
+      "name": "Cuervo",
+      "subtitle": "",
+      "meaning": "Un cuervo.",
+      "sections": []
+    },
+    {
+      "id": "Cyg",
+      "kind": "constellation",
+      "iauCode": "Cyg",
+      "hostCode": "",
+      "culture": "",
+      "name": "Cisne",
+      "subtitle": "",
+      "meaning": "Un cisne que vuela a lo largo de la Vía Láctea. Su cola es Deneb, una supergigante.",
+      "sections": []
+    },
+    {
+      "id": "Del",
+      "kind": "constellation",
+      "iauCode": "Del",
+      "hostCode": "",
+      "culture": "",
+      "name": "Delfín",
+      "subtitle": "",
+      "meaning": "Un delfín.",
+      "sections": []
+    },
+    {
+      "id": "Dor",
+      "kind": "constellation",
+      "iauCode": "Dor",
+      "hostCode": "",
+      "culture": "",
+      "name": "Dorado",
+      "subtitle": "",
+      "meaning": "Un pez dorado. Aquí está la Gran Nube de Magallanes, otra galaxia.",
+      "sections": []
+    },
+    {
+      "id": "Dra",
+      "kind": "constellation",
+      "iauCode": "Dra",
+      "hostCode": "",
+      "culture": "",
+      "name": "Dragón",
+      "subtitle": "",
+      "meaning": "Un dragón enroscado alrededor del polo norte del cielo.",
+      "sections": []
+    },
+    {
+      "id": "Equ",
+      "kind": "constellation",
+      "iauCode": "Equ",
+      "hostCode": "",
+      "culture": "",
+      "name": "Caballito",
+      "subtitle": "",
+      "meaning": "Un potrillo.",
+      "sections": []
+    },
+    {
+      "id": "Eri",
+      "kind": "constellation",
+      "iauCode": "Eri",
+      "hostCode": "",
+      "culture": "",
+      "name": "Erídano",
+      "subtitle": "",
+      "meaning": "Un río largo que serpentea por el cielo.",
+      "sections": []
+    },
+    {
+      "id": "For",
+      "kind": "constellation",
+      "iauCode": "For",
+      "hostCode": "",
+      "culture": "",
+      "name": "Horno",
+      "subtitle": "",
+      "meaning": "Un horno de laboratorio.",
+      "sections": []
+    },
+    {
+      "id": "Gem",
+      "kind": "constellation",
+      "iauCode": "Gem",
+      "hostCode": "",
+      "culture": "",
+      "name": "Géminis",
+      "subtitle": "",
+      "meaning": "Los gemelos Cástor y Pólux.",
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "Géminis, los gemelos",
+          "text": "Géminis son los gemelos Cástor y Pólux. Sus dos estrellas más brillantes llevan esos nombres y están juntas, como dos cabezas. Pólux es una gigante naranja, y Cástor, aunque se ve como un solo punto, en realidad son seis estrellas que giran unas alrededor de otras.",
+          "certainty": "",
+          "sources": []
+        },
+        {
+          "tab": "mexica",
+          "hasData": true,
+          "title": "Citlaltlachtli, el juego de pelota de las estrellas",
+          "text": "Sahagún menciona el Citlaltlachtli, «el juego de pelota de las estrellas». Varios estudiosos piensan que eran las estrellas de Géminis, pero no es seguro. El juego de pelota era sagrado: el ir y venir de la pelota recordaba el camino del Sol y de la Luna por el cielo.",
+          "certainty": "debatida",
+          "sources": [
+            "Fray Bernardino de Sahagún, Historia general de las cosas de Nueva España (Códice Florentino), libro VII",
+            "Anthony F. Aveni, Skywatchers (University of Texas Press, 2001)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Gru",
+      "kind": "constellation",
+      "iauCode": "Gru",
+      "hostCode": "",
+      "culture": "",
+      "name": "Grulla",
+      "subtitle": "",
+      "meaning": "Un ave de patas largas.",
+      "sections": []
+    },
+    {
+      "id": "Her",
+      "kind": "constellation",
+      "iauCode": "Her",
+      "hostCode": "",
+      "culture": "",
+      "name": "Hércules",
+      "subtitle": "",
+      "meaning": "Un héroe muy fuerte de los mitos griegos.",
+      "sections": []
+    },
+    {
+      "id": "Hor",
+      "kind": "constellation",
+      "iauCode": "Hor",
+      "hostCode": "",
+      "culture": "",
+      "name": "Reloj",
+      "subtitle": "",
+      "meaning": "Un reloj de péndulo.",
+      "sections": []
+    },
+    {
+      "id": "Hya",
+      "kind": "constellation",
+      "iauCode": "Hya",
+      "hostCode": "",
+      "culture": "",
+      "name": "Hidra",
+      "subtitle": "",
+      "meaning": "Una serpiente de agua: la constelación más grande del cielo.",
+      "sections": []
+    },
+    {
+      "id": "Hyi",
+      "kind": "constellation",
+      "iauCode": "Hyi",
+      "hostCode": "",
+      "culture": "",
+      "name": "Hidra Macho",
+      "subtitle": "",
+      "meaning": "Una serpiente de agua pequeña del cielo del sur.",
+      "sections": []
+    },
+    {
+      "id": "Ind",
+      "kind": "constellation",
+      "iauCode": "Ind",
+      "hostCode": "",
+      "culture": "",
+      "name": "Indio",
+      "subtitle": "",
+      "meaning": "Así llamaron los navegantes europeos a un cazador con flechas.",
+      "sections": []
+    },
+    {
+      "id": "LMi",
+      "kind": "constellation",
+      "iauCode": "LMi",
+      "hostCode": "",
+      "culture": "",
+      "name": "León Menor",
+      "subtitle": "",
+      "meaning": "Un león pequeño.",
+      "sections": []
+    },
+    {
+      "id": "Lac",
+      "kind": "constellation",
+      "iauCode": "Lac",
+      "hostCode": "",
+      "culture": "",
+      "name": "Lagarto",
+      "subtitle": "",
+      "meaning": "Una lagartija.",
+      "sections": []
+    },
+    {
+      "id": "Leo",
+      "kind": "constellation",
+      "iauCode": "Leo",
+      "hostCode": "",
+      "culture": "",
+      "name": "Leo",
+      "subtitle": "",
+      "meaning": "Un león. Su estrella más brillante es Régulo.",
+      "sections": []
+    },
+    {
+      "id": "Lep",
+      "kind": "constellation",
+      "iauCode": "Lep",
+      "hostCode": "",
+      "culture": "",
+      "name": "Liebre",
+      "subtitle": "",
+      "meaning": "Una liebre escondida a los pies de Orión.",
+      "sections": []
+    },
+    {
+      "id": "Lib",
+      "kind": "constellation",
+      "iauCode": "Lib",
+      "hostCode": "",
+      "culture": "",
+      "name": "Libra",
+      "subtitle": "",
+      "meaning": "Una balanza.",
+      "sections": []
+    },
+    {
+      "id": "Lup",
+      "kind": "constellation",
+      "iauCode": "Lup",
+      "hostCode": "",
+      "culture": "",
+      "name": "Lobo",
+      "subtitle": "",
+      "meaning": "Un lobo.",
+      "sections": []
+    },
+    {
+      "id": "Lyn",
+      "kind": "constellation",
+      "iauCode": "Lyn",
+      "hostCode": "",
+      "culture": "",
+      "name": "Lince",
+      "subtitle": "",
+      "meaning": "Un lince: ¡hay que tener ojos de lince para verlo!",
+      "sections": []
+    },
+    {
+      "id": "Lyr",
+      "kind": "constellation",
+      "iauCode": "Lyr",
+      "hostCode": "",
+      "culture": "",
+      "name": "Lira",
+      "subtitle": "",
+      "meaning": "Un instrumento musical de cuerdas. Aquí está Vega, una estrella blanca muy brillante.",
+      "sections": []
+    },
+    {
+      "id": "Men",
+      "kind": "constellation",
+      "iauCode": "Men",
+      "hostCode": "",
+      "culture": "",
+      "name": "Mesa",
+      "subtitle": "",
+      "meaning": "La Montaña de la Mesa, en Sudáfrica.",
+      "sections": []
+    },
+    {
+      "id": "Mic",
+      "kind": "constellation",
+      "iauCode": "Mic",
+      "hostCode": "",
+      "culture": "",
+      "name": "Microscopio",
+      "subtitle": "",
+      "meaning": "Un microscopio.",
+      "sections": []
+    },
+    {
+      "id": "Mon",
+      "kind": "constellation",
+      "iauCode": "Mon",
+      "hostCode": "",
+      "culture": "",
+      "name": "Unicornio",
+      "subtitle": "",
+      "meaning": "Un unicornio.",
+      "sections": []
+    },
+    {
+      "id": "Mus",
+      "kind": "constellation",
+      "iauCode": "Mus",
+      "hostCode": "",
+      "culture": "",
+      "name": "Mosca",
+      "subtitle": "",
+      "meaning": "Una mosca.",
+      "sections": []
+    },
+    {
+      "id": "Nor",
+      "kind": "constellation",
+      "iauCode": "Nor",
+      "hostCode": "",
+      "culture": "",
+      "name": "Escuadra",
+      "subtitle": "",
+      "meaning": "Una escuadra para dibujar.",
+      "sections": []
+    },
+    {
+      "id": "Oct",
+      "kind": "constellation",
+      "iauCode": "Oct",
+      "hostCode": "",
+      "culture": "",
+      "name": "Octante",
+      "subtitle": "",
+      "meaning": "Un instrumento para navegar. Aquí está el polo sur del cielo.",
+      "sections": []
+    },
+    {
+      "id": "Oph",
+      "kind": "constellation",
+      "iauCode": "Oph",
+      "hostCode": "",
+      "culture": "",
+      "name": "Ofiuco",
+      "subtitle": "",
+      "meaning": "Un sanador que sostiene una serpiente.",
+      "sections": []
+    },
+    {
+      "id": "Ori",
+      "kind": "constellation",
+      "iauCode": "Ori",
+      "hostCode": "",
+      "culture": "",
+      "name": "Orión",
+      "subtitle": "",
+      "meaning": "Un cazador gigante de los mitos griegos.",
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "Orión, el cazador",
+          "text": "Orión es de las constelaciones más fáciles de encontrar: busca tres estrellas en fila, el Cinturón. Arriba brilla Betelgeuse, una supergigante roja tan grande que, si estuviera en lugar del Sol, se tragaría la órbita de Marte. Abajo está Rigel, azul y muy caliente. Bajo el Cinturón hay una manchita: la Nebulosa de Orión, una nube donde están naciendo estrellas.",
+          "certainty": "",
+          "sources": []
+        },
+        {
+          "tab": "mexica",
+          "hasData": true,
+          "title": "Mamalhuaztli, los palos del fuego",
+          "text": "Fray Bernardino de Sahagún cuenta que los mexicas veían en el cielo el Mamalhuaztli: los palos con que se saca fuego frotando uno contra otro. Muchos investigadores creen que eran las estrellas del Cinturón de Orión. Era una figura muy importante, porque en la ceremonia del Fuego Nuevo el fuego se encendía justamente con esos palos.",
+          "certainty": "probable",
+          "sources": [
+            "Fray Bernardino de Sahagún, Historia general de las cosas de Nueva España (Códice Florentino), libro VII",
+            "Anthony F. Aveni, Skywatchers (University of Texas Press, 2001)"
+          ]
+        },
+        {
+          "tab": "maya",
+          "hasData": true,
+          "title": "La tortuga y las tres piedras del fogón",
+          "text": "En los murales de Bonampak, en Chiapas, hay una tortuga con tres estrellas en el caparazón; muchos expertos piensan que son las del Cinturón. Muy cerca, Alnitak, Saiph y Rigel forman un triángulo: las tres piedras del fogón que los dioses colocaron al crear el mundo. La Nebulosa de Orión, en medio, sería el humo del fuego. En muchas cocinas mayas todavía se cocina sobre tres piedras.",
+          "certainty": "probable",
+          "sources": [
+            "Linda Schele, David Freidel y Joy Parker, Maya Cosmos (1993)",
+            "Popol Vuh, traducción de Dennis Tedlock (Simon & Schuster, 1996)",
+            "Murales de Bonampak, Chiapas (siglo VIII)"
+          ]
+        },
+        {
+          "tab": "mexico-hoy",
+          "hasData": true,
+          "title": "Chorros de estrellas recién nacidas",
+          "text": "En la Nebulosa de Orión hay chorros de gas que salen disparados de estrellas recién nacidas. Se llaman objetos Herbig-Haro en honor al estadounidense George Herbig y al mexicano Guillermo Haro, que los estudiaron cada uno por su lado alrededor de 1950.",
+          "certainty": "",
+          "sources": [
+            "G. Haro (1952) y G. Herbig (1951), Astrophysical Journal"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Pav",
+      "kind": "constellation",
+      "iauCode": "Pav",
+      "hostCode": "",
+      "culture": "",
+      "name": "Pavo Real",
+      "subtitle": "",
+      "meaning": "Un pavo real.",
+      "sections": []
+    },
+    {
+      "id": "Peg",
+      "kind": "constellation",
+      "iauCode": "Peg",
+      "hostCode": "",
+      "culture": "",
+      "name": "Pegaso",
+      "subtitle": "",
+      "meaning": "Un caballo con alas. Cuatro de sus estrellas forman un gran cuadrado.",
+      "sections": []
+    },
+    {
+      "id": "Per",
+      "kind": "constellation",
+      "iauCode": "Per",
+      "hostCode": "",
+      "culture": "",
+      "name": "Perseo",
+      "subtitle": "",
+      "meaning": "El héroe que salvó a Andrómeda. Aquí está Algol, una estrella que parpadea cada tres días.",
+      "sections": []
+    },
+    {
+      "id": "Phe",
+      "kind": "constellation",
+      "iauCode": "Phe",
+      "hostCode": "",
+      "culture": "",
+      "name": "Fénix",
+      "subtitle": "",
+      "meaning": "Un ave que renace de sus cenizas.",
+      "sections": []
+    },
+    {
+      "id": "Pic",
+      "kind": "constellation",
+      "iauCode": "Pic",
+      "hostCode": "",
+      "culture": "",
+      "name": "Pintor",
+      "subtitle": "",
+      "meaning": "El caballete de un pintor.",
+      "sections": []
+    },
+    {
+      "id": "PsA",
+      "kind": "constellation",
+      "iauCode": "PsA",
+      "hostCode": "",
+      "culture": "",
+      "name": "Pez Austral",
+      "subtitle": "",
+      "meaning": "Un pez del cielo del sur. Aquí brilla Fomalhaut.",
+      "sections": []
+    },
+    {
+      "id": "Psc",
+      "kind": "constellation",
+      "iauCode": "Psc",
+      "hostCode": "",
+      "culture": "",
+      "name": "Piscis",
+      "subtitle": "",
+      "meaning": "Dos peces unidos por una cuerda.",
+      "sections": []
+    },
+    {
+      "id": "Pup",
+      "kind": "constellation",
+      "iauCode": "Pup",
+      "hostCode": "",
+      "culture": "",
+      "name": "Popa",
+      "subtitle": "",
+      "meaning": "La parte de atrás de un barco.",
+      "sections": []
+    },
+    {
+      "id": "Pyx",
+      "kind": "constellation",
+      "iauCode": "Pyx",
+      "hostCode": "",
+      "culture": "",
+      "name": "Brújula",
+      "subtitle": "",
+      "meaning": "La brújula de un barco.",
+      "sections": []
+    },
+    {
+      "id": "Ret",
+      "kind": "constellation",
+      "iauCode": "Ret",
+      "hostCode": "",
+      "culture": "",
+      "name": "Retículo",
+      "subtitle": "",
+      "meaning": "Una rejilla que se usaba en los telescopios para medir.",
+      "sections": []
+    },
+    {
+      "id": "Scl",
+      "kind": "constellation",
+      "iauCode": "Scl",
+      "hostCode": "",
+      "culture": "",
+      "name": "Escultor",
+      "subtitle": "",
+      "meaning": "El taller de un escultor.",
+      "sections": []
+    },
+    {
+      "id": "Sco",
+      "kind": "constellation",
+      "iauCode": "Sco",
+      "hostCode": "",
+      "culture": "",
+      "name": "Escorpio",
+      "subtitle": "",
+      "meaning": "Un alacrán. Su corazón rojo es la estrella Antares.",
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "Escorpio, el alacrán",
+          "text": "Escorpio sí se parece a lo que es: un alacrán con tenazas, cuerpo y una cola curva con aguijón. Su corazón es Antares, una supergigante roja; su nombre quiere decir «rival de Marte», porque los dos son rojizos. Desde México se ve en las noches de verano, hacia el sur.",
+          "certainty": "",
+          "sources": []
+        },
+        {
+          "tab": "mexica",
+          "hasData": true,
+          "title": "Colotl, el alacrán",
+          "text": "Los informantes de Sahagún llamaron Citlalcolotl, «alacrán de estrellas», a un grupo de estrellas que los investigadores identifican con Escorpio. El cronista Tezozómoc menciona el Colotl Ixayac, «la cara del alacrán». ¡Pueblos de lados opuestos del mundo vieron un alacrán en las mismas estrellas!",
+          "certainty": "probable",
+          "sources": [
+            "Fray Bernardino de Sahagún, Historia general de las cosas de Nueva España (Códice Florentino), libro VII",
+            "Hernando Alvarado Tezozómoc, Crónica mexicana (c. 1598)",
+            "Anthony F. Aveni, Skywatchers (University of Texas Press, 2001)"
+          ]
+        },
+        {
+          "tab": "maya",
+          "hasData": true,
+          "title": "Sinaan Ek', la estrella alacrán",
+          "text": "En maya yucateco el alacrán se llama sinaan, y Sinaan Ek' quiere decir «estrella alacrán». En las páginas del Códice de París que muchos llaman «el zodiaco maya» aparece un alacrán colgado de una banda que representa el cielo.",
+          "certainty": "probable",
+          "sources": [
+            "Códice de París, páginas 23 y 24",
+            "Susan Milbrath, Star Gods of the Maya (University of Texas Press, 1999)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Sct",
+      "kind": "constellation",
+      "iauCode": "Sct",
+      "hostCode": "",
+      "culture": "",
+      "name": "Escudo",
+      "subtitle": "",
+      "meaning": "Un escudo.",
+      "sections": []
+    },
+    {
+      "id": "Ser",
+      "kind": "constellation",
+      "iauCode": "Ser",
+      "hostCode": "",
+      "culture": "",
+      "name": "Serpiente",
+      "subtitle": "",
+      "meaning": "Una serpiente que sostiene Ofiuco. Está partida en dos pedazos.",
+      "sections": []
+    },
+    {
+      "id": "Sex",
+      "kind": "constellation",
+      "iauCode": "Sex",
+      "hostCode": "",
+      "culture": "",
+      "name": "Sextante",
+      "subtitle": "",
+      "meaning": "Un instrumento para medir ángulos en el cielo.",
+      "sections": []
+    },
+    {
+      "id": "Sge",
+      "kind": "constellation",
+      "iauCode": "Sge",
+      "hostCode": "",
+      "culture": "",
+      "name": "Flecha",
+      "subtitle": "",
+      "meaning": "Una flecha.",
+      "sections": []
+    },
+    {
+      "id": "Sgr",
+      "kind": "constellation",
+      "iauCode": "Sgr",
+      "hostCode": "",
+      "culture": "",
+      "name": "Sagitario",
+      "subtitle": "",
+      "meaning": "Un arquero. Hacia él está el centro de nuestra galaxia.",
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "Sagitario y el centro de la galaxia",
+          "text": "Sagitario es un arquero, aunque muchas personas ven en sus estrellas una tetera. Si miras hacia él, miras hacia el centro de nuestra galaxia, a unos 26 mil años luz. Ahí hay un agujero negro gigante, Sagitario A*, con tanta masa como cuatro millones de soles.",
+          "certainty": "",
+          "sources": []
+        },
+        {
+          "tab": "maya",
+          "hasData": true,
+          "title": "El camino al inframundo",
+          "text": "Para los mayas la Vía Láctea podía ser un camino. Cerca de Sagitario, la franja blanca se divide por una grieta oscura. Varios investigadores piensan que es el camino negro del Popol Vuh, por donde Uno Hunahpú y Siete Hunahpú bajaron a Xibalbá, el inframundo.",
+          "certainty": "probable",
+          "sources": [
+            "Popol Vuh, traducción de Dennis Tedlock (Simon & Schuster, 1996)",
+            "Linda Schele, David Freidel y Joy Parker, Maya Cosmos (1993)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Tau",
+      "kind": "constellation",
+      "iauCode": "Tau",
+      "hostCode": "",
+      "culture": "",
+      "name": "Tauro",
+      "subtitle": "",
+      "meaning": "Un toro. En su lomo están las Pléyades.",
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "Tauro y las Pléyades",
+          "text": "Tauro es un toro. Su ojo rojo es Aldebarán, una estrella gigante que está a unos 65 años luz. En su lomo brilla un grupito de estrellas: las Pléyades. Son hermanas: nacieron juntas hace unos 100 millones de años y están a unos 440 años luz. A simple vista se ven seis o siete, pero con binoculares puedes contar decenas.",
+          "certainty": "",
+          "sources": []
+        },
+        {
+          "tab": "mexica",
+          "hasData": true,
+          "title": "Tianquiztli, el mercado",
+          "text": "Los mexicas llamaban a las Pléyades Tianquiztli, «el mercado», porque parecen mucha gente reunida; de ahí viene «tianguis». Cada 52 años apagaban todos los fuegos y subían al Cerro de la Estrella, en Iztapalapa. Si a medianoche las Pléyades seguían avanzando por el cielo, el mundo duraría 52 años más y se encendía el Fuego Nuevo. ¡Esa noche no dejaban dormir a los niños para que no se convirtieran en ratones!",
+          "certainty": "establecida",
+          "sources": [
+            "Fray Bernardino de Sahagún, Historia general de las cosas de Nueva España (Códice Florentino), libro VII",
+            "Anthony F. Aveni, Skywatchers (University of Texas Press, 2001)"
+          ]
+        },
+        {
+          "tab": "maya",
+          "hasData": true,
+          "title": "Tzab, el cascabel de la víbora",
+          "text": "En maya yucateco las Pléyades se llaman Tzab: el cascabel de la víbora de cascabel. En el Popol Vuh, el libro sagrado de los mayas k'iche', cuatrocientos muchachos son engañados por el gigante Zipacná. Al morir suben al cielo y se convierten en este grupito de estrellas, que en k'iche' se llama Motz, «el puñado».",
+          "certainty": "establecida",
+          "sources": [
+            "Susan Milbrath, Star Gods of the Maya (University of Texas Press, 1999)",
+            "Popol Vuh, traducción de Dennis Tedlock (Simon & Schuster, 1996)"
+          ]
+        },
+        {
+          "tab": "mexico-hoy",
+          "hasData": true,
+          "title": "Estrellas que estornudan luz",
+          "text": "Desde el observatorio de Tonantzintla, en Puebla, el astrónomo mexicano Guillermo Haro estudió las Pléyades en los años cincuenta y sesenta. Descubrió que muchas de sus estrellas jóvenes tienen ráfagas: de pronto brillan mucho más durante unos minutos, como si estornudaran luz. Hoy se les llama estrellas ráfaga.",
+          "certainty": "",
+          "sources": [
+            "Guillermo Haro y Enrique Chavira, estudios de estrellas ráfaga en las Pléyades (Tonantzintla)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Tel",
+      "kind": "constellation",
+      "iauCode": "Tel",
+      "hostCode": "",
+      "culture": "",
+      "name": "Telescopio",
+      "subtitle": "",
+      "meaning": "Un telescopio.",
+      "sections": []
+    },
+    {
+      "id": "TrA",
+      "kind": "constellation",
+      "iauCode": "TrA",
+      "hostCode": "",
+      "culture": "",
+      "name": "Triángulo Austral",
+      "subtitle": "",
+      "meaning": "Un triángulo del cielo del sur.",
+      "sections": []
+    },
+    {
+      "id": "Tri",
+      "kind": "constellation",
+      "iauCode": "Tri",
+      "hostCode": "",
+      "culture": "",
+      "name": "Triángulo",
+      "subtitle": "",
+      "meaning": "Un triángulo.",
+      "sections": []
+    },
+    {
+      "id": "Tuc",
+      "kind": "constellation",
+      "iauCode": "Tuc",
+      "hostCode": "",
+      "culture": "",
+      "name": "Tucán",
+      "subtitle": "",
+      "meaning": "Un tucán. Aquí está la Pequeña Nube de Magallanes, otra galaxia.",
+      "sections": []
+    },
+    {
+      "id": "UMa",
+      "kind": "constellation",
+      "iauCode": "UMa",
+      "hostCode": "",
+      "culture": "",
+      "name": "Osa Mayor",
+      "subtitle": "",
+      "meaning": "Una osa grande. Siete de sus estrellas forman el Cazo.",
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "La Osa Mayor y el Cazo",
+          "text": "Siete estrellas de la Osa Mayor forman el Cazo (también le dicen el Carro). Si sigues las dos estrellas del borde del cazo, Merak y Dubhe, llegas a la Estrella Polar. Mizar, en el mango, tiene una compañera tenue llamada Alcor: antes se usaba para poner a prueba la vista.",
+          "certainty": "",
+          "sources": []
+        },
+        {
+          "tab": "maya",
+          "hasData": true,
+          "title": "Wuqub' Kaqix, Siete Guacamaya",
+          "text": "En el Popol Vuh, Siete Guacamaya era un pájaro presumido que decía ser el Sol y la Luna porque sus ojos y sus dientes brillaban. Los Héroes Gemelos, Hunahpú e Ixbalanqué, lo derribaron con una cerbatana. El traductor Dennis Tedlock propuso que Siete Guacamaya son las siete estrellas del Cazo: cuando bajan hacia el horizonte, el pájaro cae de su árbol.",
+          "certainty": "probable",
+          "sources": [
+            "Popol Vuh, traducción de Dennis Tedlock (Simon & Schuster, 1996)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "UMi",
+      "kind": "constellation",
+      "iauCode": "UMi",
+      "hostCode": "",
+      "culture": "",
+      "name": "Osa Menor",
+      "subtitle": "",
+      "meaning": "Una osa pequeña. En la punta de su cola está la Estrella Polar.",
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "La Osa Menor y la Estrella Polar",
+          "text": "La Osa Menor tiene la Estrella Polar en la punta de la cola. Casi no se mueve: todas las demás estrellas giran a su alrededor. Su altura sobre el horizonte norte es igual a la latitud de tu ciudad: unos 23 grados en Mazatlán y unos 21 en Guanajuato.",
+          "certainty": "",
+          "sources": []
+        },
+        {
+          "tab": "mexica",
+          "hasData": true,
+          "title": "Xonecuilli, el pan torcido",
+          "text": "Sahagún describe un grupo de siete estrellas que los mexicas pintaban en forma de S, como un pan torcido llamado xonecuilli. Algunos investigadores creen que era la Osa Menor y otros, que era la Cruz del Sur. Todavía se discute.",
+          "certainty": "debatida",
+          "sources": [
+            "Fray Bernardino de Sahagún, Historia general de las cosas de Nueva España (Códice Florentino), libro VII",
+            "Hernando Alvarado Tezozómoc, Crónica mexicana (c. 1598)",
+            "Anthony F. Aveni, Skywatchers (University of Texas Press, 2001)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Vel",
+      "kind": "constellation",
+      "iauCode": "Vel",
+      "hostCode": "",
+      "culture": "",
+      "name": "Vela",
+      "subtitle": "",
+      "meaning": "Las velas de un barco.",
+      "sections": []
+    },
+    {
+      "id": "Vir",
+      "kind": "constellation",
+      "iauCode": "Vir",
+      "hostCode": "",
+      "culture": "",
+      "name": "Virgo",
+      "subtitle": "",
+      "meaning": "Una doncella que sostiene una espiga de trigo. Su estrella Espiga es azul.",
+      "sections": []
+    },
+    {
+      "id": "Vol",
+      "kind": "constellation",
+      "iauCode": "Vol",
+      "hostCode": "",
+      "culture": "",
+      "name": "Pez Volador",
+      "subtitle": "",
+      "meaning": "Un pez que salta fuera del agua.",
+      "sections": []
+    },
+    {
+      "id": "Vul",
+      "kind": "constellation",
+      "iauCode": "Vul",
+      "hostCode": "",
+      "culture": "",
+      "name": "Zorrita",
+      "subtitle": "",
+      "meaning": "Una zorrita.",
+      "sections": []
+    },
+    {
+      "id": "MilkyWay",
+      "kind": "milkyWay",
+      "iauCode": "",
+      "hostCode": "",
+      "culture": "",
+      "name": "Vía Láctea",
+      "subtitle": "nuestra galaxia vista desde adentro",
+      "meaning": "",
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "La Vía Láctea",
+          "text": "Esa franja de luz es nuestra galaxia vista desde adentro: miles de millones de estrellas tan lejanas que sus luces se juntan. Las manchas oscuras son nubes de polvo que tapan la luz que viene de atrás. Lo que ves aquí se calculó con 1,700 millones de estrellas medidas por el satélite Gaia, de la Agencia Espacial Europea.",
+          "certainty": "",
+          "sources": [
+            "NASA/Goddard Space Flight Center Scientific Visualization Studio, Deep Star Maps 2020",
+            "ESA/Gaia/DPAC, Gaia DR2"
+          ]
+        },
+        {
+          "tab": "mexica",
+          "hasData": true,
+          "title": "Mixcóatl y Citlalicue",
+          "text": "Los mexicas relacionaban la Vía Láctea con Mixcóatl, «serpiente de nubes», dios de la caza, y con Citlalicue, «la de la falda de estrellas», una diosa creadora.",
+          "certainty": "probable",
+          "sources": [
+            "Fray Bernardino de Sahagún, Historia general de las cosas de Nueva España (Códice Florentino), libro VII",
+            "Anthony F. Aveni, Skywatchers (University of Texas Press, 2001)"
+          ]
+        },
+        {
+          "tab": "maya",
+          "hasData": true,
+          "title": "Un camino y un gran árbol",
+          "text": "Para muchos pueblos mesoamericanos la Vía Láctea era un camino; en maya yucateco, sak bej quiere decir «camino blanco». Según la hora y la época del año, a veces cruza el cielo de lado a lado y a veces se levanta casi derecha. Algunos investigadores piensan que entonces representaba el árbol del mundo, que une el inframundo, la tierra y el cielo.",
+          "certainty": "probable",
+          "sources": [
+            "Linda Schele, David Freidel y Joy Parker, Maya Cosmos (1993)",
+            "Susan Milbrath, Star Gods of the Maya (University of Texas Press, 1999)"
+          ]
+        },
+        {
+          "tab": "mexico-hoy",
+          "hasData": true,
+          "title": "Cielos oscuros",
+          "text": "Para ver la Vía Láctea necesitas un cielo muy oscuro, lejos de las luces de la ciudad. Uno de los cielos más oscuros de México está en la Sierra de San Pedro Mártir, en Baja California, donde está el Observatorio Astronómico Nacional de la UNAM.",
+          "certainty": "",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "id": "Sun",
+      "kind": "sun",
+      "iauCode": "",
+      "hostCode": "",
+      "culture": "",
+      "name": "El Sol",
+      "subtitle": "la estrella más cercana",
+      "meaning": "",
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "El Sol",
+          "text": "El Sol también es una estrella: la más cercana. Su luz tarda poco más de ocho minutos en llegar a la Tierra. ¡Nunca lo mires directamente, ni con binoculares ni con telescopio: puede dañar tus ojos para siempre!",
+          "certainty": "",
+          "sources": []
+        },
+        {
+          "tab": "mexica",
+          "hasData": true,
+          "title": "Nanahuatzin se convierte en el Sol",
+          "text": "Los mexicas contaban que, para crear el Sol, los dioses se reunieron en Teotihuacan alrededor de una gran hoguera. Nanahuatzin, un dios humilde y enfermo, se lanzó valiente al fuego y se convirtió en el Sol, Tonatiuh. Tecuciztécatl, que era presumido, dudó, saltó después y se convirtió en la Luna.",
+          "certainty": "establecida",
+          "sources": [
+            "Fray Bernardino de Sahagún, Historia general de las cosas de Nueva España (Códice Florentino), libro VII"
+          ]
+        },
+        {
+          "tab": "maya",
+          "hasData": true,
+          "title": "K'in y la serpiente de luz",
+          "text": "En maya, k'in quiere decir Sol, día y tiempo. En la pirámide de Kukulcán, en Chichén Itzá, en los días cercanos a los equinoccios, la sombra de las esquinas dibuja sobre la escalera una serpiente de luz que baja hasta su cabeza de piedra.",
+          "certainty": "establecida",
+          "sources": [
+            "Susan Milbrath, Star Gods of the Maya (University of Texas Press, 1999)"
+          ]
+        },
+        {
+          "tab": "mexico-hoy",
+          "hasData": true,
+          "title": "El día sin sombra",
+          "text": "En los lugares al sur del Trópico de Cáncer, como Guanajuato, la Ciudad de México o Mazatlán, hay dos días al año en que el Sol pasa justo encima de tu cabeza al mediodía y tu sombra se esconde bajo tus pies. En Xochicalco, Morelos, hay una cueva con un tubo en el techo por donde entra la luz del Sol esos días.",
+          "certainty": "",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "id": "Mex-Tianquiztli",
+      "kind": "culturalFigure",
+      "iauCode": "",
+      "hostCode": "Tau",
+      "culture": "mexica",
+      "name": "Tianquiztli",
+      "subtitle": "el mercado · las Pléyades",
+      "meaning": "",
+      "sections": []
+    },
+    {
+      "id": "Mex-Mamalhuaztli",
+      "kind": "culturalFigure",
+      "iauCode": "",
+      "hostCode": "Ori",
+      "culture": "mexica",
+      "name": "Mamalhuaztli",
+      "subtitle": "los palos del fuego · Cinturón de Orión",
+      "meaning": "",
+      "sections": []
+    },
+    {
+      "id": "Mex-Citlaltlachtli",
+      "kind": "culturalFigure",
+      "iauCode": "",
+      "hostCode": "Gem",
+      "culture": "mexica",
+      "name": "Citlaltlachtli",
+      "subtitle": "el juego de pelota de las estrellas · Géminis",
+      "meaning": "",
+      "sections": []
+    },
+    {
+      "id": "Mex-Colotl",
+      "kind": "culturalFigure",
+      "iauCode": "",
+      "hostCode": "Sco",
+      "culture": "mexica",
+      "name": "Colotl",
+      "subtitle": "el alacrán · Escorpio",
+      "meaning": "",
+      "sections": []
+    },
+    {
+      "id": "Mex-Xonecuilli",
+      "kind": "culturalFigure",
+      "iauCode": "",
+      "hostCode": "UMi",
+      "culture": "mexica",
+      "name": "Xonecuilli",
+      "subtitle": "el pan torcido · Osa Menor",
+      "meaning": "",
+      "sections": []
+    },
+    {
+      "id": "Maya-Ak",
+      "kind": "culturalFigure",
+      "iauCode": "",
+      "hostCode": "Ori",
+      "culture": "maya",
+      "name": "Áak",
+      "subtitle": "la tortuga · Cinturón de Orión",
+      "meaning": "",
+      "sections": []
+    },
+    {
+      "id": "Maya-OxibXkub",
+      "kind": "culturalFigure",
+      "iauCode": "",
+      "hostCode": "Ori",
+      "culture": "maya",
+      "name": "Oxib' Xk'ub'",
+      "subtitle": "las tres piedras del fogón · Orión",
+      "meaning": "",
+      "sections": []
+    },
+    {
+      "id": "Maya-Tzab",
+      "kind": "culturalFigure",
+      "iauCode": "",
+      "hostCode": "Tau",
+      "culture": "maya",
+      "name": "Tzab",
+      "subtitle": "el cascabel de la víbora · las Pléyades",
+      "meaning": "",
+      "sections": []
+    },
+    {
+      "id": "Maya-SinaanEk",
+      "kind": "culturalFigure",
+      "iauCode": "",
+      "hostCode": "Sco",
+      "culture": "maya",
+      "name": "Sinaan Ek'",
+      "subtitle": "la estrella alacrán · Escorpio",
+      "meaning": "",
+      "sections": []
+    },
+    {
+      "id": "Maya-WuqubKaqix",
+      "kind": "culturalFigure",
+      "iauCode": "",
+      "hostCode": "UMa",
+      "culture": "maya",
+      "name": "Wuqub' Kaqix",
+      "subtitle": "Siete Guacamaya · el Cazo de la Osa Mayor",
+      "meaning": "",
+      "sections": []
+    }
+  ]
+}

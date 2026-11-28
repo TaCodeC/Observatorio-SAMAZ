@@ -84,17 +84,26 @@ public sealed class ConstellationLineCatalog
                 throw new InvalidOperationException("El catálogo de constelaciones contiene una figura sin código.");
             }
 
-            if (figure.polylines == null || figure.polylines.Length == 0)
+            if (figure.PolylineCount == 0 && figure.RingCount == 0)
             {
-                throw new InvalidOperationException($"La figura {figure.code} no contiene polilíneas.");
+                throw new InvalidOperationException($"La figura {figure.code} no contiene polilíneas ni anillos.");
             }
 
-            for (int pathIndex = 0; pathIndex < figure.polylines.Length; pathIndex++)
+            for (int pathIndex = 0; pathIndex < figure.PolylineCount; pathIndex++)
             {
                 ConstellationLinePath path = figure.polylines[pathIndex];
                 if (path == null || path.hipIds == null || path.hipIds.Length < 2)
                 {
                     throw new InvalidOperationException($"La figura {figure.code} contiene una polilínea inválida.");
+                }
+            }
+
+            for (int ringIndex = 0; ringIndex < figure.RingCount; ringIndex++)
+            {
+                ConstellationLineRing ring = figure.rings[ringIndex];
+                if (ring == null || ring.hipIds == null || ring.hipIds.Length == 0 || ring.radiusDegrees <= 0f)
+                {
+                    throw new InvalidOperationException($"La figura {figure.code} contiene un anillo inválido.");
                 }
             }
         }
@@ -137,11 +146,15 @@ public sealed class ConstellationLineFigure
     public string code;
     public string displayName;
     public ConstellationLinePath[] polylines;
+    /// <summary>Circles around star groups too small for stick lines, such as the Pleiades.</summary>
+    public ConstellationLineRing[] rings;
 
     public string Code => code;
     public string DisplayName => displayName;
     public IReadOnlyList<ConstellationLinePath> Polylines => polylines ?? Array.Empty<ConstellationLinePath>();
     public int PolylineCount => polylines == null ? 0 : polylines.Length;
+    public IReadOnlyList<ConstellationLineRing> Rings => rings ?? Array.Empty<ConstellationLineRing>();
+    public int RingCount => rings == null ? 0 : rings.Length;
 
     public int SegmentCount
     {
@@ -158,6 +171,16 @@ public sealed class ConstellationLineFigure
     }
 }
 
+/// <summary>A circle of <see cref="radiusDegrees"/> around the mean direction of its stars.</summary>
+[Serializable]
+public sealed class ConstellationLineRing
+{
+    public int[] hipIds;
+    public float radiusDegrees;
+
+    public IReadOnlyList<int> HipIds => hipIds ?? Array.Empty<int>();
+}
+
 [Serializable]
 public sealed class ConstellationLinePath
 {
@@ -169,26 +192,33 @@ public sealed class ConstellationLinePath
 
 /// <summary>
 /// Loads the generated resource.  This is intentionally one small JSON asset rather than a
-/// network dependency, so a Quest build can render constellations fully offline.
+/// network dependency, so a Quest build can render constellations fully offline.  Other sky
+/// cultures (Resources/Constellations/Cultures) use the same schema and loader.
 /// </summary>
 public static class ConstellationLineCatalogLoader
 {
     public const string ResourcePath = "Constellations/ModernConstellationLines";
 
-    private static ConstellationLineCatalog cachedCatalog;
+    private static readonly Dictionary<string, ConstellationLineCatalog> cachedCatalogs =
+        new Dictionary<string, ConstellationLineCatalog>(StringComparer.Ordinal);
 
     public static ConstellationLineCatalog Load()
     {
-        if (cachedCatalog != null)
+        return Load(ResourcePath);
+    }
+
+    public static ConstellationLineCatalog Load(string resourcePath)
+    {
+        if (cachedCatalogs.TryGetValue(resourcePath, out ConstellationLineCatalog cachedCatalog))
         {
             return cachedCatalog;
         }
 
-        TextAsset asset = Resources.Load<TextAsset>(ResourcePath);
+        TextAsset asset = Resources.Load<TextAsset>(resourcePath);
         if (asset == null)
         {
             throw new InvalidOperationException(
-                $"No se encontró Resources/{ResourcePath}.json para las líneas de constelaciones."
+                $"No se encontró Resources/{resourcePath}.json para las líneas de constelaciones."
             );
         }
 
@@ -199,15 +229,20 @@ public static class ConstellationLineCatalogLoader
         }
 
         loaded.Validate();
-        cachedCatalog = loaded;
-        return cachedCatalog;
+        cachedCatalogs.Add(resourcePath, loaded);
+        return loaded;
     }
 
     public static bool TryLoad(out ConstellationLineCatalog catalog, out string error)
     {
+        return TryLoad(ResourcePath, out catalog, out error);
+    }
+
+    public static bool TryLoad(string resourcePath, out ConstellationLineCatalog catalog, out string error)
+    {
         try
         {
-            catalog = Load();
+            catalog = Load(resourcePath);
             error = null;
             return true;
         }

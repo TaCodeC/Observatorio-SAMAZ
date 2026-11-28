@@ -16,28 +16,21 @@ public sealed class SolarBodyRenderer : MonoBehaviour
     private const string CoronaShaderResourcePath = "Shaders/StarCoronaURP";
 
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-    private static readonly int CellColorId = Shader.PropertyToID("_CellColor");
-    private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
     private static readonly int EmissionStrengthId = Shader.PropertyToID("_EmissionStrength");
     private static readonly int GranulationScaleId = Shader.PropertyToID("_GranulationScale");
     private static readonly int GranulationSpeedId = Shader.PropertyToID("_GranulationSpeed");
-    private static readonly int SurfaceMotionId = Shader.PropertyToID("_SurfaceMotion");
-    private static readonly int SolarStyleId = Shader.PropertyToID("_SolarStyle");
-    private static readonly int ActivityId = Shader.PropertyToID("_Activity");
     private static readonly int ConvectionContrastId = Shader.PropertyToID("_ConvectionContrast");
     private static readonly int SpotStrengthId = Shader.PropertyToID("_SpotStrength");
     private static readonly int FaculaStrengthId = Shader.PropertyToID("_FaculaStrength");
+    private static readonly int ChromosphereColorId = Shader.PropertyToID("_ChromosphereColor");
     private static readonly int LimbDarkeningId = Shader.PropertyToID("_LimbDarkening");
-    private static readonly int ChromosphereStrengthId = Shader.PropertyToID("_ChromosphereStrength");
     private static readonly int TimeSeedId = Shader.PropertyToID("_TimeSeed");
-    private static readonly int CoronaColorId = Shader.PropertyToID("_CoronaColor");
-    private static readonly int CoronaIntensityId = Shader.PropertyToID("_CoronaIntensity");
-    private static readonly int EruptionStrengthId = Shader.PropertyToID("_EruptionStrength");
-    private static readonly int EruptionSpeedId = Shader.PropertyToID("_EruptionSpeed");
 
     [Header("Referencias")]
     [SerializeField] private StellarVaultRenderer vaultRenderer;
     [SerializeField] private LocalSkyController localSkyController;
+    [Tooltip("Su configuración de actividad estelar (protuberancias, erupciones, corona) también se aplica al Sol del cielo.")]
+    [SerializeField] private StarDetailController starDetailController;
 
     [Header("Presentación solar")]
     [Tooltip("El disco real mide aproximadamente 0.53°. TEST usa una escala didáctica para que la superficie y la corona sean legibles en VR; usa 0.53 para fidelidad angular.")]
@@ -49,10 +42,13 @@ public sealed class SolarBodyRenderer : MonoBehaviour
     private GameObject coronaSphereObject;
     private Material solarMaterial;
     private Material coronaMaterial;
+    // The Sun's loops and surges, worked out once per frame for both its shaders (see StarActivityState).
+    private readonly StarActivityState activityState = new StarActivityState();
     private StellarVaultRenderer.StarInfo solarStar;
     private float nextRefreshTime;
     private bool hasSolarStar;
     private bool missingShaderLogged;
+    private StarActivitySettings fallbackActivitySettings;
 
     public bool IsSunVisible => hasSolarStar && solarSphereObject != null && solarSphereObject.activeInHierarchy;
 
@@ -118,6 +114,8 @@ public sealed class SolarBodyRenderer : MonoBehaviour
 
         nextRefreshTime = Time.unscaledTime + refreshIntervalSeconds;
         UpdateSolarPosition();
+        // Re-applied with each refresh, so tuning the activity in the inspector reaches the sky too.
+        ApplyActivitySettings();
     }
 
     private void LateUpdate()
@@ -128,7 +126,20 @@ public sealed class SolarBodyRenderer : MonoBehaviour
             // Following it here keeps the cached solar direction on the same dome even while
             // the XR head pose moves between ephemeris refreshes.
             FollowSkyCenterAnchor();
+            RefreshActivityState();
         }
+    }
+
+    private void RefreshActivityState()
+    {
+        if (solarMaterial == null || solarSphereObject == null || !solarSphereObject.activeInHierarchy)
+        {
+            return;
+        }
+
+        activityState.Evaluate(solarMaterial, StarActivityState.ShaderTime);
+        activityState.ApplyTo(solarMaterial);
+        activityState.ApplyTo(coronaMaterial);
     }
 
     /// <summary>
@@ -254,6 +265,11 @@ public sealed class SolarBodyRenderer : MonoBehaviour
         {
             localSkyController = FindFirstObjectByType<LocalSkyController>();
         }
+
+        if (starDetailController == null)
+        {
+            starDetailController = FindFirstObjectByType<StarDetailController>();
+        }
     }
 
     private bool EnsureSolarObjects()
@@ -298,7 +314,7 @@ public sealed class SolarBodyRenderer : MonoBehaviour
             name = "Runtime Solar Corona Material",
             hideFlags = HideFlags.HideAndDontSave
         };
-        ConfigureCoronaMaterial(coronaMaterial);
+        ApplyActivitySettings();
 
         solarSphereObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         solarSphereObject.name = "Sol (cuerpo solar)";
@@ -314,7 +330,7 @@ public sealed class SolarBodyRenderer : MonoBehaviour
         coronaSphereObject.transform.SetParent(solarSphereObject.transform, false);
         coronaSphereObject.transform.localPosition = Vector3.zero;
         coronaSphereObject.transform.localRotation = Quaternion.identity;
-        coronaSphereObject.transform.localScale = Vector3.one * 1.22f;
+        coronaSphereObject.transform.localScale = Vector3.one * StarDetailAppearanceFactory.CoronaShellRadius;
         RemoveCollider(coronaSphereObject);
 
         MeshRenderer coronaRenderer = coronaSphereObject.GetComponent<MeshRenderer>();
@@ -327,31 +343,38 @@ public sealed class SolarBodyRenderer : MonoBehaviour
     {
         StarDetailAppearance appearance = StarDetailAppearanceFactory.CreateSolarAppearance();
         material.SetColor(BaseColorId, appearance.PhotosphereColor);
-        material.SetColor(CellColorId, appearance.CellColor);
-        material.SetColor(RimColorId, appearance.RimColor);
         material.SetFloat(EmissionStrengthId, appearance.EmissionStrength);
         material.SetFloat(GranulationScaleId, appearance.GranulationScale);
         material.SetFloat(GranulationSpeedId, appearance.GranulationSpeed);
-        material.SetFloat(SurfaceMotionId, 1.15f);
-        material.SetFloat(SolarStyleId, 1f);
-        material.SetFloat(ActivityId, appearance.Activity);
         material.SetFloat(ConvectionContrastId, appearance.ConvectionContrast);
         material.SetFloat(SpotStrengthId, appearance.SpotStrength);
         material.SetFloat(FaculaStrengthId, appearance.FaculaStrength);
+        material.SetColor(ChromosphereColorId, appearance.ChromosphereColor);
         material.SetFloat(LimbDarkeningId, appearance.LimbDarkening);
-        material.SetFloat(ChromosphereStrengthId, appearance.ChromosphereStrength);
         material.SetFloat(TimeSeedId, appearance.TimeSeed);
     }
 
-    private static void ConfigureCoronaMaterial(Material material)
+    /// <summary>
+    /// The activity look configured on <see cref="StarDetailController"/>, so the Sun in the sky and
+    /// the zoomed Sun wear the same prominences and corona.
+    /// </summary>
+    private void ApplyActivitySettings()
     {
+        if (solarMaterial == null || coronaMaterial == null)
+        {
+            return;
+        }
+
+        StarActivitySettings settings = starDetailController != null ? starDetailController.ActivitySettings : null;
+        if (settings == null)
+        {
+            fallbackActivitySettings ??= new StarActivitySettings();
+            settings = fallbackActivitySettings;
+        }
+
         StarDetailAppearance appearance = StarDetailAppearanceFactory.CreateSolarAppearance();
-        material.SetColor(CoronaColorId, new Color(1f, 0.58f, 0.16f, 1f));
-        material.SetFloat(CoronaIntensityId, appearance.CoronaIntensity);
-        material.SetFloat(ActivityId, appearance.Activity);
-        material.SetFloat(EruptionStrengthId, 0.62f);
-        material.SetFloat(EruptionSpeedId, 0.65f);
-        material.SetFloat(TimeSeedId, appearance.TimeSeed);
+        settings.ApplyTo(solarMaterial, appearance);
+        StarDetailController.ApplyCoronaAppearance(coronaMaterial, appearance, settings);
     }
 
     private void FollowSkyCenterAnchor()

@@ -33,6 +33,7 @@ Shader "Observatorio/ConstellationLineURP"
             #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
@@ -47,17 +48,22 @@ Shader "Observatorio/ConstellationLineURP"
             struct Attributes
             {
                 float4 positionOS : POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
             {
                 float4 positionHCS : SV_POSITION;
                 float horizonDistance : TEXCOORD0;
+                // Single-pass stereo on Quest: without these the strokes reach one eye only.
+                UNITY_VERTEX_OUTPUT_STEREO
             };
 
             Varyings Vert(Attributes input)
             {
-                Varyings output;
+                Varyings output = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 // Geometry is local to a runtime object centered on the observer. Keep the
                 // horizon calculation relative to that center, matching the star dome.
                 float3 worldPosition = TransformObjectToWorld(input.positionOS.xyz);

@@ -112,3 +112,17 @@ venv/
 
 # Claude Code
 CLAUDE.md
+
+# Narración sintética de prueba (Tools/generate_placeholder_narration.py): voces de macOS, no se distribuye.
+/[Aa]ssets/Resources/Narration/Placeholder/
+/[Aa]ssets/Resources/Narration/Placeholder.meta
+
+# Meta XR Core SDK: its DevAgent debugging tool keeps this machine's LAN address and an access
+# token here. The SDK recreates the file when missing.
+Assets/Resources/DevAgentSettings.asset
+Assets/Resources/DevAgentSettings.asset.meta
+
+# Generated at build time by com.unity.test-framework.performance and the Meta XR Core SDK.
+/[Aa]ssets/Resources/PerformanceTestRunInfo.json*
+/[Aa]ssets/Resources/PerformanceTestRunSettings.json*
+/[Aa]ssets/StreamingAssets/RuntimeActionBindings.json*

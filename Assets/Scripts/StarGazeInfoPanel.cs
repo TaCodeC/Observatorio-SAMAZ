@@ -2,7 +2,16 @@ using System.Globalization;
 using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem.UI;
+#endif
 
+/// <summary>
+/// Card with the data of the star in front of the player. On a desktop it sits in the screen's
+/// top-right corner and follows the view centre. In the headset it is a world-space card to the
+/// right of the view, mirrored from the constellation panel, with letters about 1° tall; it shows
+/// the star under the controller's beam, or the one straight ahead when the beam is elsewhere.
+/// </summary>
 [DisallowMultipleComponent]
 public sealed class StarGazeInfoPanel : MonoBehaviour
 {
@@ -21,14 +30,30 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
     [SerializeField, Min(8f)] private float panelPadding = 18f;
     [SerializeField] private Vector2 panelOffset = new Vector2(-32f, -32f);
 
+    [Header("Visor")]
+    [Tooltip("Tolerancia al apuntar con el rayo del mando, más amplia que la de la mirada porque la mano tiembla.")]
+    [SerializeField, Range(0.1f, 5f)] private float pointerSelectionAngleDegrees = 1.2f;
+    [Tooltip("Desplazamiento del panel (derecha, arriba) frente a los ojos, en metros; refleja el panel de constelaciones.")]
+    [SerializeField] private Vector2 headsetOffsetMeters = new Vector2(0.42f, -0.16f);
+    [SerializeField, Range(0.5f, 3f)] private float headsetDistanceMeters = 1.1f;
+    [SerializeField, Range(0.0003f, 0.002f)] private float headsetMetersPerUnit = 0.0007f;
+    [SerializeField, Min(300f)] private float headsetCardWidth = 640f;
+
     private GameObject canvasObject;
     private GameObject panelObject;
+    private RectTransform panelRect;
     private Text titleText;
     private Text detailsText;
     private float nextScanTime;
     private int lastHipId = int.MinValue;
     private string lastDisplayName = string.Empty;
     private bool lastWasSelected;
+    private StarActivityMode lastActivityMode;
+    private bool headset;
+    private bool lastCanZoomWithTrigger;
+    private float shownWidth;
+    private float shownMinimumHeight;
+    private float shownPadding;
 
     private void Awake()
     {
@@ -75,17 +100,22 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
             return;
         }
 
-        if (targetCamera == null)
+        // Hidden while the player looks at the floating menu (it would show through its glass).
+        if (targetCamera == null || VrFloatingMenu.IsAnyLookedAt(targetCamera.transform))
         {
             HidePanel();
             return;
         }
 
         // Reuse the detail controller's query so the HUD recognizes the separately-rendered
-        // solar body as well as catalogue stars.
+        // solar body as well as catalogue stars. In the headset the star under the beam wins.
         StellarVaultRenderer.StarInfo starInfo;
-        if (starDetailController != null && starDetailController.TryGetStarAtScreenPosition(
-                new Vector2(targetCamera.pixelWidth * 0.5f, targetCamera.pixelHeight * 0.5f),
+        if (headset && starDetailController != null && VrRigController.TryGetSkyPointer(out Ray pointer)
+            && starDetailController.TryGetStarAlongRay(pointer, pointerSelectionAngleDegrees, out starInfo))
+        {
+            ShowStar(starInfo, false, default, starDetailController.ZoomEnabled);
+        }
+        else if (starDetailController != null && starDetailController.TryGetStarAtViewCenter(
                 maxSelectionAngleDegrees,
                 out starInfo))
         {
@@ -118,7 +148,7 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
 
         if (vaultRenderer == null)
         {
-            vaultRenderer = FindFirstObjectByType<StellarVaultRenderer>();
+            vaultRenderer = FindAnyObjectByType<StellarVaultRenderer>();
         }
 
         if (starDetailController == null)
@@ -134,47 +164,97 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
             return;
         }
 
+        headset = VrRuntime.IsActive;
         canvasObject = new GameObject("Star Gaze HUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         Canvas canvas = canvasObject.GetComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 100;
-
         CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
-
         GraphicRaycaster raycaster = canvasObject.GetComponent<GraphicRaycaster>();
         raycaster.enabled = false;
 
         panelObject = new GameObject("Star Info Panel", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         panelObject.transform.SetParent(canvasObject.transform, false);
-
-        RectTransform panelRect = panelObject.GetComponent<RectTransform>();
-        panelRect.anchorMin = new Vector2(1f, 1f);
-        panelRect.anchorMax = new Vector2(1f, 1f);
-        panelRect.pivot = new Vector2(1f, 1f);
-        panelRect.anchoredPosition = panelOffset;
-        panelRect.sizeDelta = new Vector2(panelWidth, panelHeight);
-
+        panelRect = panelObject.GetComponent<RectTransform>();
         Image panelImage = panelObject.GetComponent<Image>();
         panelImage.color = new Color(0.015f, 0.022f, 0.04f, 0.86f);
         panelImage.raycastTarget = false;
 
-        titleText = CreateText("Star Name", panelRect, 24, FontStyle.Bold);
+        int titleSize;
+        int detailsSize;
+        float titleHeight;
+        if (headset)
+        {
+            // A card in the room, not a corner of a screen: a 1920×1080 overlay shrunk into the
+            // view left its 16-unit letters at about half a degree, too small to read.
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.worldCamera = targetCamera;
+            // Same order as the constellation panel and below the floating menu: panels in the
+            // room must overlap by distance, or a farther card would be drawn over a nearer one.
+            canvas.sortingOrder = 50;
+            scaler.dynamicPixelsPerUnit = 4f;
+            RectTransform root = (RectTransform)canvasObject.transform;
+            root.sizeDelta = new Vector2(headsetCardWidth, 600f);
+            root.localScale = Vector3.one * headsetMetersPerUnit;
+            panelRect.anchorMin = panelRect.anchorMax = new Vector2(0.5f, 0.5f);
+            panelRect.pivot = new Vector2(0.5f, 0.5f);
+            panelRect.anchoredPosition = Vector2.zero;
+            shownWidth = headsetCardWidth;
+            shownMinimumHeight = 220f;
+            shownPadding = 34f;
+            titleSize = 52;
+            detailsSize = 33;
+            titleHeight = 66f;
+#if ENABLE_INPUT_SYSTEM
+            // The card stops the beam, so a trigger press on it never zooms a star behind it.
+            canvasObject.AddComponent<TrackedDeviceRaycaster>();
+            panelImage.raycastTarget = true;
+#endif
+            if (targetCamera != null)
+            {
+                canvasObject.AddComponent<VrLazyFollow>().Initialize(targetCamera.transform, headsetOffsetMeters, headsetDistanceMeters);
+            }
+        }
+        else
+        {
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+            panelRect.anchorMin = new Vector2(1f, 1f);
+            panelRect.anchorMax = new Vector2(1f, 1f);
+            panelRect.pivot = new Vector2(1f, 1f);
+            panelRect.anchoredPosition = panelOffset;
+            shownWidth = panelWidth;
+            // The card hugs its few lines.
+            shownMinimumHeight = Mathf.Min(panelHeight, 120f);
+            shownPadding = panelPadding;
+            titleSize = 28;
+            detailsSize = 19;
+            titleHeight = 38f;
+        }
+
+        panelRect.sizeDelta = new Vector2(shownWidth, shownMinimumHeight);
+        UiTheme.StylePanel(panelImage, headset ? 40f : 16f);
+
+        titleText = CreateText("Star Name", panelRect, titleSize, FontStyle.Bold);
+        titleText.color = UiTheme.TitleColor;
         RectTransform titleRect = titleText.rectTransform;
         titleRect.anchorMin = new Vector2(0f, 1f);
         titleRect.anchorMax = new Vector2(1f, 1f);
         titleRect.pivot = new Vector2(0f, 1f);
-        titleRect.anchoredPosition = new Vector2(panelPadding, -panelPadding);
-        titleRect.sizeDelta = new Vector2(-panelPadding * 2f, 34f);
+        titleRect.anchoredPosition = new Vector2(shownPadding, -shownPadding);
+        titleRect.sizeDelta = new Vector2(-shownPadding * 2f, titleHeight);
 
-        detailsText = CreateText("Star Details", panelRect, 16, FontStyle.Normal);
+        detailsText = CreateText("Star Details", panelRect, detailsSize, FontStyle.Normal);
+        detailsText.supportRichText = true;
+        detailsText.lineSpacing = 1.12f;
+        // The panel grows to fit the text; rounding in that measurement must never drop its last line.
+        detailsText.verticalOverflow = VerticalWrapMode.Overflow;
         RectTransform detailsRect = detailsText.rectTransform;
         detailsRect.anchorMin = Vector2.zero;
         detailsRect.anchorMax = Vector2.one;
-        detailsRect.offsetMin = new Vector2(panelPadding, panelPadding);
-        detailsRect.offsetMax = new Vector2(-panelPadding, -(panelPadding + 44f));
+        detailsRect.offsetMin = new Vector2(shownPadding, shownPadding);
+        detailsRect.offsetMax = new Vector2(-shownPadding, -(shownPadding + titleHeight + 10f));
     }
 
     private Text CreateText(string name, Transform parent, int fontSize, FontStyle fontStyle)
@@ -196,7 +276,7 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
 
         text.fontSize = fontSize;
         text.fontStyle = fontStyle;
-        text.color = new Color(0.92f, 0.96f, 1f, 1f);
+        text.color = UiTheme.TextColor;
         text.alignment = TextAnchor.UpperLeft;
         text.horizontalOverflow = HorizontalWrapMode.Wrap;
         text.verticalOverflow = VerticalWrapMode.Truncate;
@@ -204,10 +284,12 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
         return text;
     }
 
+    /// <param name="canZoomWithTrigger">The star is under the beam, so the trigger would open it.</param>
     private void ShowStar(
         StellarVaultRenderer.StarInfo starInfo,
         bool isSelected,
-        StarDetailAppearance detailAppearance)
+        StarDetailAppearance detailAppearance,
+        bool canZoomWithTrigger = false)
     {
         if (panelObject == null)
         {
@@ -215,19 +297,31 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
         }
 
         string displayName = string.IsNullOrWhiteSpace(starInfo.DisplayName) ? "Estrella" : starInfo.DisplayName;
+        StarActivitySettings activitySettings = starDetailController != null ? starDetailController.ActivitySettings : null;
+        StarActivityMode activityMode = activitySettings != null ? activitySettings.Mode : StarActivityMode.ByStarType;
         if (panelObject.activeSelf
             && starInfo.HipId == lastHipId
             && displayName == lastDisplayName
-            && isSelected == lastWasSelected)
+            && isSelected == lastWasSelected
+            && activityMode == lastActivityMode
+            && canZoomWithTrigger == lastCanZoomWithTrigger)
         {
             return;
         }
 
+        lastCanZoomWithTrigger = canZoomWithTrigger;
+
         lastHipId = starInfo.HipId;
         lastDisplayName = displayName;
         lastWasSelected = isSelected;
-        titleText.text = isSelected ? $"{displayName} · seleccionada" : displayName;
-        detailsText.text = BuildDetails(starInfo, isSelected, detailAppearance);
+        lastActivityMode = activityMode;
+        // A star under the gaze has no detail view yet; its appearance is cheap to derive.
+        StarDetailAppearance appearance = isSelected ? detailAppearance : StarDetailAppearanceFactory.Create(starInfo);
+        titleText.text = displayName;
+        detailsText.text = BuildDetails(starInfo, isSelected, appearance, activitySettings, headset, canZoomWithTrigger);
+        // Grow the panel to its text, so the longer descriptions are never cut off.
+        float header = titleText.rectTransform.sizeDelta.y + 10f;
+        panelRect.sizeDelta = new Vector2(shownWidth, Mathf.Max(shownMinimumHeight, detailsText.preferredHeight + shownPadding * 2f + header));
         panelObject.SetActive(true);
     }
 
@@ -243,75 +337,116 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// A few short lines a child can read: what kind of star it is, how far, how bright and in
+    /// which constellation. The catalogue numbers (HIP, B-V, luminosity) stay in the data.
+    /// </summary>
     private static string BuildDetails(
         StellarVaultRenderer.StarInfo starInfo,
         bool isSelected,
-        StarDetailAppearance detailAppearance)
+        StarDetailAppearance detailAppearance,
+        StarActivitySettings activitySettings,
+        bool headset,
+        bool canZoomWithTrigger)
     {
         StringBuilder builder = new StringBuilder();
+        string accent = ColorUtility.ToHtmlStringRGB(UiTheme.Accent);
         bool isSolarBody = starInfo.HipId < 0
             && starInfo.Magnitude < -10f
             && starInfo.DistanceParsecs <= 0.0001f;
 
+        string kind = isSolarBody
+            ? "Nuestra estrella"
+            : Capitalize(StarDetailAppearanceFactory.DescribeStarType(starInfo, detailAppearance));
+        builder.Append("<b><color=#").Append(accent).Append('>').Append(kind).Append("</color></b>");
+
         if (isSolarBody)
         {
-            builder.AppendLine("Cuerpo: el Sol");
-            builder.AppendLine("Posición: cielo local actual");
+            builder.Append("\nNos da luz y calor. Su luz tarda 8 minutos en llegar.");
         }
-
-        if (starInfo.HipId > 0)
-        {
-            builder.AppendLine($"HIP: {starInfo.HipId}");
-        }
-
-        if (HasUsableFloat(starInfo.Magnitude))
-        {
-            builder.AppendLine($"Magnitud aparente: {Format(starInfo.Magnitude, "0.00")}");
-        }
-
-        if (HasUsableFloat(starInfo.DistanceParsecs) && starInfo.DistanceParsecs > 0f)
+        else if (HasUsableFloat(starInfo.DistanceParsecs) && starInfo.DistanceParsecs > 0f)
         {
             float lightYears = starInfo.DistanceParsecs * 3.26156f;
-            builder.AppendLine($"Distancia: {Format(starInfo.DistanceParsecs, "0.0")} pc ({Format(lightYears, "0.0")} anos luz)");
+            builder.Append("\nEstá a ").Append(Format(lightYears, lightYears < 100f ? "0.#" : "#,0")).Append(" años luz.");
         }
 
-        if (!string.IsNullOrWhiteSpace(starInfo.SpectralType))
+        if (!isSolarBody && HasUsableFloat(starInfo.Magnitude))
         {
-            builder.AppendLine($"Tipo espectral: {starInfo.SpectralType}");
+            builder.Append('\n').Append(DescribeBrightness(starInfo.Magnitude));
         }
 
         if (!isSolarBody && !string.IsNullOrWhiteSpace(starInfo.Constellation))
         {
-            builder.AppendLine($"Constelacion IAU: {starInfo.Constellation.ToUpperInvariant()}");
+            string code = starInfo.Constellation.Trim();
+            string constellationName = ConstellationInfoCatalogLoader.TryLoad(out ConstellationInfoCatalog infoCatalog, out _)
+                ? infoCatalog.DisplayNameFor(code)
+                : code;
+            builder.Append("\nEstá en ").Append(constellationName).Append('.');
         }
 
-        if (HasUsableFloat(starInfo.Luminosity) && starInfo.Luminosity > 0f)
+        if (!isSolarBody && !starInfo.HasDatabaseInfo)
         {
-            builder.AppendLine($"Luminosidad: {Format(starInfo.Luminosity, "0.###")} L solar");
-        }
-
-        if (HasUsableFloat(starInfo.ColorIndex))
-        {
-            builder.AppendLine($"Indice B-V: {Format(starInfo.ColorIndex, "0.00")}");
-        }
-
-        if (builder.Length == 0 || !starInfo.HasDatabaseInfo)
-        {
-            builder.Append("Sin datos adicionales en la base local.");
+            builder.Append("\nDe esta estrella todavía sabemos poco.");
         }
 
         if (isSelected)
         {
-            builder.AppendLine();
-            builder.AppendLine();
-            builder.AppendLine(
-                $"Modelo visual: {Format(detailAppearance.EstimatedTemperatureKelvin, "0")} K · "
-                + $"{Format(detailAppearance.EstimatedRadiusSolarRadii, "0.##")} radios solares estimados"
-            );
-            builder.Append("Basado en B-V, tipo espectral y luminosidad. Esc: volver.");
+            // The detail view's model, in words: size against the Sun and surface heat.
+            float radius = detailAppearance.EstimatedRadiusSolarRadii;
+            float celsius = detailAppearance.EstimatedTemperatureKelvin - 273f;
+            builder.Append("\n\n");
+            if (!isSolarBody && HasUsableFloat(radius) && radius > 0f)
+            {
+                builder.Append(radius >= 1.5f
+                        ? $"Es unas {Format(radius, radius < 10f ? "0.#" : "#,0")} veces más grande que el Sol."
+                        : radius <= 0.67f
+                            ? "Es más pequeña que el Sol."
+                            : "Es más o menos del tamaño del Sol.")
+                    .Append('\n');
+            }
+
+            if (HasUsableFloat(celsius) && celsius > 0f)
+            {
+                builder.Append("Su superficie está a unos ").Append(Format(Mathf.Round(celsius / 100f) * 100f, "#,0")).Append(" °C.");
+            }
+
+            builder.Append("\n\n<b><color=#").Append(accent).Append('>')
+                .Append(headset ? "Botón B: volver al cielo" : "Esc: volver al cielo")
+                .Append("</color></b>");
+        }
+        else if (headset && canZoomWithTrigger)
+        {
+            builder.Append("\n\n<b><color=#").Append(accent).Append(">Gatillo: verla de cerca</color></b>");
         }
 
-        return builder.ToString().TrimEnd();
+        return builder.ToString();
+    }
+
+    private static string DescribeBrightness(float magnitude)
+    {
+        if (magnitude < 0.5f)
+        {
+            return "Es de las más brillantes del cielo.";
+        }
+
+        if (magnitude < 2f)
+        {
+            return "Brilla mucho.";
+        }
+
+        if (magnitude < 3.5f)
+        {
+            return "Se ve bien a simple vista.";
+        }
+
+        return magnitude < 5f
+            ? "Se ve en un cielo sin luces de ciudad."
+            : "Es muy tenue: busca un cielo muy oscuro.";
+    }
+
+    private static string Capitalize(string text)
+    {
+        return string.IsNullOrEmpty(text) ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
     }
 
     private static string Format(float value, string format)

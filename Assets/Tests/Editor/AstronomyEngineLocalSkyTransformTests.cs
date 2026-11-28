@@ -206,7 +206,7 @@ namespace Samaz.Observatory.Astronomy.Tests
             EditorSceneManager.OpenScene("Assets/Scenes/test.unity");
 
             GameObject vault = GameObject.Find("Celestial Vault Prototype");
-            GameObject camera = GameObject.Find("Main Camera");
+            GameObject camera = Camera.main.gameObject;
             Assert.That(vault, Is.Not.Null);
             Assert.That(camera, Is.Not.Null);
 
@@ -262,7 +262,7 @@ namespace Samaz.Observatory.Astronomy.Tests
             Assert.That(buttonType, Is.Not.Null);
             Assert.That(textType, Is.Not.Null);
 
-            Component hud = GameObject.Find("Main Camera").GetComponent(hudType);
+            Component hud = Camera.main.gameObject.GetComponent(hudType);
             MethodInfo buildHud = hudType.GetMethod("BuildHud", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.That(buildHud, Is.Not.Null);
 
@@ -274,10 +274,12 @@ namespace Samaz.Observatory.Astronomy.Tests
 
                 Assert.That(generatedCanvas, Is.Not.Null);
                 Assert.That(generatedCanvas.GetComponent<Canvas>(), Is.Not.Null);
+                // Locations, eight sky controls, two mission buttons and the close button.
                 Assert.That(
                     generatedCanvas.GetComponentsInChildren(buttonType, true).Length,
-                    Is.EqualTo(BuiltInSkyLocations.All.Count + 7)
+                    Is.EqualTo(BuiltInSkyLocations.All.Count + 11)
                 );
+                Assert.That(generatedCanvas.transform.Find("Local Sky Test Controls/Close Button"), Is.Not.Null);
 
                 PropertyInfo textProperty = textType.GetProperty("text");
                 Assert.That(textProperty, Is.Not.Null);
@@ -301,6 +303,9 @@ namespace Samaz.Observatory.Astronomy.Tests
                 Assert.That(labels, Does.Contain("Zoom estrella"));
                 Assert.That(labels, Does.Contain("Dibujar"));
                 Assert.That(labels, Does.Contain("Ayuda"));
+                Assert.That(labels, Does.Contain("Cielo"));
+                Assert.That(labels, Does.Contain("Aire"));
+                Assert.That(labels, Does.Contain("Suelo"));
             }
             finally
             {
@@ -341,6 +346,111 @@ namespace Samaz.Observatory.Astronomy.Tests
             Assert.That(temperature, Is.InRange(8000f, 13000f));
             Assert.That(radius, Is.GreaterThan(0f));
             Assert.That(visualDiameter, Is.GreaterThan(0f));
+        }
+
+        [Test]
+        public void DetailAppearanceFollowsTheStarsPhysicalType()
+        {
+            Type rendererType = Type.GetType("StellarVaultRenderer, Assembly-CSharp");
+            Type starInfoType = rendererType?.GetNestedType("StarInfo", BindingFlags.Public);
+            Type appearanceFactoryType = Type.GetType("StarDetailAppearanceFactory, Assembly-CSharp");
+            Assert.That(starInfoType, Is.Not.Null);
+            Assert.That(appearanceFactoryType, Is.Not.Null);
+            MethodInfo createAppearance = appearanceFactoryType.GetMethod("Create");
+
+            object CreateAppearance(int hipId, float colorIndex, float luminosity, string spectralType)
+            {
+                object starInfo = Activator.CreateInstance(starInfoType);
+                starInfoType.GetField("HipId").SetValue(starInfo, hipId);
+                starInfoType.GetField("ColorIndex").SetValue(starInfo, colorIndex);
+                starInfoType.GetField("Luminosity").SetValue(starInfo, luminosity);
+                starInfoType.GetField("SpectralType").SetValue(starInfo, spectralType);
+                return createAppearance.Invoke(null, new[] { starInfo });
+            }
+
+            float Field(object appearance, string name)
+            {
+                return (float)appearance.GetType().GetField(name).GetValue(appearance);
+            }
+
+            object vega = CreateAppearance(91262, 0f, 40.12f, "A0Va");
+            object betelgeuse = CreateAppearance(27989, 1.85f, 13415f, "M2Ib");
+            object sun = appearanceFactoryType.GetMethod("CreateSolarAppearance").Invoke(null, new object[] { 0.23f });
+
+            // Hot stars carry their energy by radiation: no granulation beyond a faint mottling, no spots.
+            Assert.That(Field(vega, "ConvectionContrast"), Is.LessThan(0.05f));
+            Assert.That(Field(vega, "SpotStrength"), Is.EqualTo(0f));
+            // A red supergiant shows a handful of giant convection cells inside a cool envelope.
+            Assert.That(Field(betelgeuse, "GranulationScale"), Is.LessThan(Field(sun, "GranulationScale") / 4f));
+            Assert.That(Field(betelgeuse, "ConvectionContrast"), Is.GreaterThan(Field(sun, "ConvectionContrast")));
+            Assert.That(Field(betelgeuse, "EnvelopeStrength"), Is.GreaterThan(0f));
+            // The Sun is an active convective dwarf: spots, faculae and prominences.
+            Assert.That(Field(sun, "SpotStrength"), Is.GreaterThan(0f));
+            Assert.That(Field(sun, "ProminenceStrength"), Is.GreaterThan(0f));
+            Assert.That(Field(sun, "EnvelopeStrength"), Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void InfoPanelNamesTheStarTypeAndWhetherItHasProminences()
+        {
+            Type rendererType = Type.GetType("StellarVaultRenderer, Assembly-CSharp");
+            Type starInfoType = rendererType?.GetNestedType("StarInfo", BindingFlags.Public);
+            Type appearanceFactoryType = Type.GetType("StarDetailAppearanceFactory, Assembly-CSharp");
+            Type settingsType = Type.GetType("StarActivitySettings, Assembly-CSharp");
+            Type modeType = Type.GetType("StarActivityMode, Assembly-CSharp");
+            Assert.That(starInfoType, Is.Not.Null);
+            Assert.That(appearanceFactoryType, Is.Not.Null);
+            Assert.That(settingsType, Is.Not.Null);
+            Assert.That(modeType, Is.Not.Null);
+            MethodInfo createAppearance = appearanceFactoryType.GetMethod("Create");
+            MethodInfo describeStarType = appearanceFactoryType.GetMethod("DescribeStarType");
+            MethodInfo describeProminences = appearanceFactoryType.GetMethod("DescribeProminences");
+            FieldInfo modeField = settingsType.GetField("mode", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(modeField, Is.Not.Null);
+            object settings = Activator.CreateInstance(settingsType);
+
+            object Star(int hipId, float colorIndex, float luminosity, string spectralType, float magnitude)
+            {
+                object starInfo = Activator.CreateInstance(starInfoType);
+                starInfoType.GetField("HipId").SetValue(starInfo, hipId);
+                starInfoType.GetField("ColorIndex").SetValue(starInfo, colorIndex);
+                starInfoType.GetField("Luminosity").SetValue(starInfo, luminosity);
+                starInfoType.GetField("SpectralType").SetValue(starInfo, spectralType);
+                starInfoType.GetField("Magnitude").SetValue(starInfo, magnitude);
+                return starInfo;
+            }
+
+            string StarType(object starInfo)
+            {
+                object appearance = createAppearance.Invoke(null, new[] { starInfo });
+                return (string)describeStarType.Invoke(null, new[] { starInfo, appearance });
+            }
+
+            string Prominences(object starInfo, string mode)
+            {
+                modeField.SetValue(settings, Enum.Parse(modeType, mode));
+                object appearance = createAppearance.Invoke(null, new[] { starInfo });
+                return (string)describeProminences.Invoke(null, new[] { appearance, settings });
+            }
+
+            object sun = Star(-1, 0.656f, 1f, "G2V", -26.74f);
+            object vega = Star(91262, 0f, 40.12f, "A0Va", 0.03f);
+            object arcturus = Star(69673, 1.23f, 170f, "K1.5IIIFe-0.5", -0.05f);
+            object betelgeuse = Star(27989, 1.85f, 13415f, "M2Ib", 0.45f);
+
+            Assert.That(StarType(sun), Is.EqualTo("enana amarilla"));
+            Assert.That(StarType(vega), Is.EqualTo("estrella blanca de secuencia principal"));
+            Assert.That(StarType(arcturus), Is.EqualTo("gigante naranja"));
+            Assert.That(StarType(betelgeuse), Is.EqualTo("supergigante roja"));
+
+            // Only a convective dwarf like the Sun earns prominences by its type.
+            Assert.That(Prominences(sun, "ByStarType"), Does.StartWith("sí, muchas"));
+            Assert.That(Prominences(vega, "ByStarType"), Does.StartWith("no").And.Contains("caliente"));
+            Assert.That(Prominences(arcturus, "ByStarType"), Does.StartWith("no"));
+            Assert.That(Prominences(betelgeuse, "ByStarType"), Does.StartWith("no"));
+            // The panel follows the mode chosen in the inspector.
+            Assert.That(Prominences(vega, "AllStars"), Does.StartWith("sí").And.Contains("Todas las estrellas"));
+            Assert.That(Prominences(sun, "Off"), Does.StartWith("desactivadas"));
         }
     }
 }

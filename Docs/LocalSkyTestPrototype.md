@@ -114,4 +114,8 @@ Para la siguiente iteración, la ruta propuesta es una importación offline opci
 
 ## Límite deliberado
 
-El HUD es `ScreenSpaceOverlay`, adecuado para depurar TEST con teclado, ratón o pantalla táctil. La siguiente integración deberá llevar estas mismas acciones a un panel espacial XR con ray interactor, no reutilizar esta superficie de depuración como interfaz final de Quest.
+En el escritorio el HUD es `ScreenSpaceOverlay`, adecuado para depurar TEST con teclado, ratón o pantalla táctil. El botón `×` lo cierra y la tecla `M` lo vuelve a abrir.
+
+En el visor las mismas acciones forman un solo **menú flotante** (`VrFloatingMenu`) de 0.62 m a 0.8 m de los ojos, 12° por debajo de la mirada (unos 42° × 27° de la vista). Tiene tres columnas: Lugar, Cielo y Misión. Se maneja con el rayo del mando derecho: el gatillo pulsa y el rayo termina en el panel con un punto de cursor. Al abrirse aparece delante del jugador y luego se queda quieto en la sala: se puede mirar el cielo, girar o hacer giros rápidos sin arrastrarlo. Sólo cuando la cabeza se aleja más de 120° alrededor de la vertical vuelve a deslizarse al frente. Mirar al cenit no lo mueve, porque el rumbo se toma del vector derecho de la cabeza. `× Cerrar` lo oculta y el botón de menú del mando izquierdo lo muestra otra vez. Para revisarlo sin visor, poner `presentation = MenuFlotante` en `LocalSkyTestHud`.
+
+Sigue siendo una superficie de depuración, no la interfaz final de Quest.

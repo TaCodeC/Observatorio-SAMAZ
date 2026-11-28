@@ -2,12 +2,28 @@ using System.Collections.Generic;
 using System.Globalization;
 using Samaz.Observatory.Astronomy;
 using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 using UnityEngine.UI;
 
+/// <summary>How <see cref="LocalSkyTestHud"/> shows its controls.</summary>
+public enum TestHudPresentation
+{
+    /// <summary>Floating menu in the headset, corner panels on a desktop screen.</summary>
+    Automatica,
+    /// <summary>Corner panels of a screen overlay.</summary>
+    Pantalla,
+    /// <summary>The headset's floating menu, also on a desktop so it can be checked without a headset.</summary>
+    MenuFlotante
+}
+
 /// <summary>
-/// Screen-space controls reserved for the TEST scene. It exposes the current observer heading
-/// and location, provides curated city presets, and presents the first gaze-mission loop.
-/// This is intentionally separate from the future diegetic VR UI.
+/// Controls reserved for the TEST scene: observer heading and location, curated city presets,
+/// sky toggles and the first gaze-mission loop. On a desktop they are two corner panels of a
+/// screen overlay. In the headset the same controls form one floating menu
+/// (<see cref="VrFloatingMenu"/>) that the Touch controller's beam presses. Both layouts have
+/// a close button; the left controller's menu button, or M on a keyboard, opens them again.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class LocalSkyTestHud : MonoBehaviour
@@ -19,7 +35,17 @@ public sealed class LocalSkyTestHud : MonoBehaviour
     [SerializeField] private ConstellationArtRenderer constellationArtRenderer;
     [SerializeField] private StarDetailController starDetailController;
     [SerializeField] private ConstellationDrawingController constellationDrawingController;
+    [SerializeField] private SkyCultureController skyCultureController;
+    [SerializeField] private SkyBackgroundRenderer skyBackgroundRenderer;
     [SerializeField] private Camera targetCamera;
+
+    [Header("Presentación")]
+    [Tooltip("Automática: menú flotante en el visor y paneles en pantalla en el escritorio. 'Menú flotante' lo muestra también en el escritorio, para revisarlo sin visor.")]
+    [SerializeField] private TestHudPresentation presentation = TestHudPresentation.Automatica;
+    [Tooltip("Ancho del menú flotante. A 0.8 m de los ojos, 0.62 m ocupan unos 42° de la vista.")]
+    [SerializeField, Range(0.3f, 1.2f)] private float menuWidthMeters = 0.62f;
+    [Tooltip("La tecla M muestra u oculta el menú.")]
+    [SerializeField] private bool enableToggleKey = true;
 
     [Header("Actualización")]
     [SerializeField, Min(0.02f)] private float refreshIntervalSeconds = 0.1f;
@@ -27,37 +53,54 @@ public sealed class LocalSkyTestHud : MonoBehaviour
     private readonly List<LocationButton> locationButtons = new List<LocationButton>();
 
     private GameObject canvasObject;
+    private HudStyle style = HudStyle.Screen;
     private Text headingText;
     private Text locationText;
     private Text missionTitleText;
     private Text missionInstructionText;
     private Text missionStatusText;
-    private Text constellationModeText;
-    private Text constellationArtModeText;
-    private Text starZoomModeText;
-    private Text constellationDrawingModeText;
-    private Text constellationHintModeText;
     private Text constellationDrawingStatusText;
-    private Image starZoomModeBackground;
-    private Image constellationArtModeBackground;
-    private Image constellationDrawingModeBackground;
-    private Image constellationHintModeBackground;
     private Image missionProgressFill;
+    private Text missionNextLabel;
+    private ControlButton starZoomControl;
+    private ControlButton linesControl;
+    private ControlButton artControl;
+    private ControlButton drawingControl;
+    private ControlButton hintControl;
+    private ControlButton cultureControl;
+    private ControlButton atmosphereControl;
+    private ControlButton groundControl;
     private float nextRefreshTime;
+    private float nextReferenceSearchTime;
 
-    // Plain grey on purpose: this is a throwaway developer overlay, not the final XR interface.
+    // Last values written to the labels. Text only changes, and the canvas only rebuilds, when
+    // the state behind it changes; formatted strings are not rebuilt ten times a second.
+    private int shownHeadingUnits = int.MinValue;
+    private int shownAltitudeUnits = int.MinValue;
+    private bool shownHasLocation;
+    private GeoCoordinate shownLocation;
+    private string shownLinesMode = Unset;
+    private string shownLinesSuffix = Unset;
+    private string shownCultureName = Unset;
+    private string shownDrawingName = Unset;
+    private float shownProgress = -1f;
+
+    // Plain grey on purpose: this is a developer overlay, not the final XR interface.
     private static readonly Color PanelColor = new Color(0f, 0f, 0f, 0.6f);
+    private static readonly Color FloatingPanelColor = new Color(0.02f, 0.03f, 0.05f, 0.88f);
     private static readonly Color SubPanelColor = new Color(1f, 1f, 1f, 0.05f);
-    private static readonly Color TextColor = new Color(0.92f, 0.92f, 0.92f, 1f);
-    private static readonly Color MutedTextColor = new Color(0.66f, 0.66f, 0.66f, 1f);
-    private static readonly Color ActiveLocationColor = new Color(0.42f, 0.42f, 0.42f, 0.95f);
-    private static readonly Color InactiveLocationColor = new Color(0.2f, 0.2f, 0.2f, 0.9f);
-    private static readonly Color ProgressColor = new Color(0.78f, 0.78f, 0.78f, 1f);
+    private static readonly Color DividerColor = new Color(1f, 1f, 1f, 0.12f);
+    // Properties, not fields: the palette may change before the HUD is built.
+    private static Color TextColor => UiTheme.TextColor;
+    private static Color MutedTextColor => UiTheme.MutedColor;
+    private static Color ProgressColor => UiTheme.Accent;
 
-    private const float PanelPadding = 12f;
-    private const float ControlsWidth = 320f;
-    private const float RowHeight = 26f;
-    private const float RowStep = 30f;
+    private const float ReferenceSearchSeconds = 1f;
+    // Never a real label, so the first refresh always writes one.
+    private const string Unset = "\u0000";
+
+    /// <summary>False while the player has closed the menu.</summary>
+    public bool HudVisible => canvasObject != null && canvasObject.activeSelf;
 
     private void Awake()
     {
@@ -95,9 +138,36 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         refreshIntervalSeconds = Mathf.Max(0.02f, refreshIntervalSeconds);
     }
 
+    public void SetHudVisible(bool value)
+    {
+        if (canvasObject == null || canvasObject.activeSelf == value)
+        {
+            return;
+        }
+
+        canvasObject.SetActive(value);
+        if (value)
+        {
+            // Nothing is refreshed while hidden, so the labels catch up before the first frame.
+            EnsureReferences();
+            RefreshHud();
+        }
+    }
+
+    public void ToggleHud()
+    {
+        SetHudVisible(!HudVisible);
+    }
+
     private void Update()
     {
-        if (!Application.isPlaying || Time.unscaledTime < nextRefreshTime)
+        if (!Application.isPlaying)
+        {
+            return;
+        }
+
+        HandleToggleKey();
+        if (!HudVisible || Time.unscaledTime < nextRefreshTime)
         {
             return;
         }
@@ -107,6 +177,12 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         RefreshHud();
     }
 
+    private bool UsesFloatingMenu()
+    {
+        return presentation == TestHudPresentation.MenuFlotante
+               || presentation == TestHudPresentation.Automatica && VrRuntime.IsActive;
+    }
+
     private void BuildHud()
     {
         if (canvasObject != null)
@@ -114,7 +190,23 @@ public sealed class LocalSkyTestHud : MonoBehaviour
             return;
         }
 
+        bool floating = UsesFloatingMenu();
+        style = floating ? HudStyle.Floating : HudStyle.Screen;
         canvasObject = new GameObject("Local Sky Test HUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        if (floating)
+        {
+            BuildFloatingMenu();
+        }
+        else
+        {
+            BuildScreenPanels();
+        }
+    }
+
+    // ───────────────────────────── Screen layout (desktop) ─────────────────────────────
+
+    private void BuildScreenPanels()
+    {
         Canvas canvas = canvasObject.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 90;
@@ -125,12 +217,15 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
 
         BuildOrientationPanel(canvasObject.transform);
-        BuildLocationAndMissionPanel(canvasObject.transform);
+        BuildScreenControlsPanel(canvasObject.transform);
+        // Only reached in the headset when the screen layout was chosen explicitly.
+        VrRuntime.AdoptHud(canvasObject, targetCamera);
     }
 
     private void BuildOrientationPanel(Transform canvasTransform)
     {
         const float Width = 260f;
+        float padding = style.Padding;
         RectTransform panel = CreatePanel(
             "Observer Reference Panel",
             canvasTransform,
@@ -138,29 +233,33 @@ public sealed class LocalSkyTestHud : MonoBehaviour
             new Vector2(1f, 1f),
             new Vector2(1f, 1f),
             new Vector2(-16f, -16f),
-            new Vector2(Width + PanelPadding * 2f, 108f),
+            new Vector2(Width + padding * 2f, 108f),
             PanelColor
         );
+        UiTheme.StylePanel(panel.GetComponent<Image>(), style.PanelRadius);
 
-        Text title = CreateText("Title", panel, 15, FontStyle.Bold, TextAnchor.UpperLeft, TextColor);
-        SetTopRect(title.rectTransform, PanelPadding, 10f, Width, 22f);
+        Text title = CreateText("Title", panel, style.TitleSize, FontStyle.Bold, TextAnchor.UpperLeft, UiTheme.TitleColor);
+        SetTopRect(title.rectTransform, padding, 10f, Width, 22f);
         title.text = "Cámara";
 
-        headingText = CreateText("Heading", panel, 13, FontStyle.Normal, TextAnchor.UpperLeft, TextColor);
-        SetTopRect(headingText.rectTransform, PanelPadding, 34f, Width, 34f);
+        // The heading changes with every head movement; on its own canvas it does not make the
+        // rest of the HUD rebuild.
+        headingText = CreateText("Heading", CreateDynamicLayer(panel), style.TextSize, FontStyle.Normal, TextAnchor.UpperLeft, TextColor);
+        SetTopRect(headingText.rectTransform, padding, 34f, Width, 34f);
 
-        locationText = CreateText("Location", panel, 12, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
-        SetTopRect(locationText.rectTransform, PanelPadding, 70f, Width, 32f);
+        locationText = CreateText("Location", panel, style.SmallSize, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
+        SetTopRect(locationText.rectTransform, padding, 70f, Width, 32f);
     }
 
-    private void BuildLocationAndMissionPanel(Transform canvasTransform)
+    private void BuildScreenControlsPanel(Transform canvasTransform)
     {
-        const float MissionHeight = 206f;
-        const float ArtButtonWidth = 96f;
+        const float MissionHeight = 236f;
+        float padding = style.Padding;
+        float width = style.ColumnWidth;
         IReadOnlyList<BuiltInSkyLocationDefinition> locations = BuiltInSkyLocations.All;
         float locationsTop = 40f;
-        float controlsTop = locationsTop + locations.Count * RowStep + 8f;
-        float statusTop = controlsTop + 4f * RowStep;
+        float controlsTop = locationsTop + locations.Count * style.RowStep + 8f;
+        float statusTop = controlsTop + SkyControlCount(true) * style.RowStep;
         float missionTop = statusTop + 38f;
 
         RectTransform panel = CreatePanel(
@@ -170,109 +269,149 @@ public sealed class LocalSkyTestHud : MonoBehaviour
             new Vector2(0f, 1f),
             new Vector2(0f, 1f),
             new Vector2(16f, -16f),
-            new Vector2(ControlsWidth + PanelPadding * 2f, missionTop + MissionHeight + PanelPadding),
+            new Vector2(width + padding * 2f, missionTop + MissionHeight + padding),
             PanelColor
         );
+        UiTheme.StylePanel(panel.GetComponent<Image>(), style.PanelRadius);
 
-        Text title = CreateText("Title", panel, 15, FontStyle.Bold, TextAnchor.UpperLeft, TextColor);
-        SetTopRect(title.rectTransform, PanelPadding, 10f, ControlsWidth, 22f);
+        Text title = CreateText("Title", panel, style.TitleSize, FontStyle.Bold, TextAnchor.UpperLeft, UiTheme.TitleColor);
+        SetTopRect(title.rectTransform, padding, 10f, width - 40f, 22f);
         title.text = "UbicacionesTest";
 
-        for (int index = 0; index < locations.Count; index++)
-        {
-            BuiltInSkyLocationDefinition definition = locations[index];
-            Button button = CreateRowButton(definition.DisplayName, panel, locationsTop + index * RowStep, out Image background);
+        const float CloseSize = 26f;
+        CreateCloseButton("×", panel, padding + width - CloseSize, 8f, CloseSize, CloseSize);
 
-            BuiltInSkyLocation locationId = definition.Id;
-            button.onClick.AddListener(() => SelectLocation(locationId));
-            locationButtons.Add(new LocationButton(definition, background));
+        BuildLocationButtons(panel, padding, locationsTop, width);
+        BuildSkyControls(panel, padding, controlsTop, width, true);
+
+        RectTransform dynamicLayer = CreateDynamicLayer(panel);
+        constellationDrawingStatusText = CreateText("Constellation Drawing Status", dynamicLayer, style.SmallSize, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
+        SetTopRect(constellationDrawingStatusText.rectTransform, padding, statusTop, width, 32f);
+
+        RectTransform missionPanel = CreateTopPanel("Mission Panel", panel, padding, missionTop, width, MissionHeight, SubPanelColor);
+        UiTheme.StyleInset(missionPanel.GetComponent<Image>(), style.InsetRadius);
+        BuildMissionSection(
+            missionPanel,
+            width,
+            "C líneas, B dibujos, J zoom, H ayuda, V cielo, M menú\nEspacio/clic fija punto, Retroceso deshace\nPanel: T pestaña, G fijar, N escuchar");
+    }
+
+    // ───────────────────────────── Floating menu (headset) ─────────────────────────────
+
+    private static readonly string[] PageNames = { "Misión", "Cielo", "Lugar", "Controles" };
+    private readonly List<GameObject> pages = new List<GameObject>();
+    private readonly List<Button> pageTabs = new List<Button>();
+    private Text missionChapterText;
+
+    /// <summary>
+    /// One card, one thing at a time: a title with a big close button, four tabs (the mission,
+    /// the sky switches, the place, the controls) and the page of the chosen tab, with letters
+    /// large enough to read at arm's length in the headset.
+    /// </summary>
+    private void BuildFloatingMenu()
+    {
+        const float Width = 1240f;
+        const float HeaderHeight = 84f;
+        const float TabsHeight = 78f;
+        const float PageHeight = 470f;
+        float padding = style.Padding;
+        float tabsTop = padding + HeaderHeight + 14f;
+        float pageTop = tabsTop + TabsHeight + 26f;
+        float height = pageTop + PageHeight + padding;
+        float pageWidth = Width - padding * 2f;
+
+        Canvas canvas = canvasObject.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        canvas.sortingOrder = 90;
+        RectTransform root = (RectTransform)canvasObject.transform;
+        root.sizeDelta = new Vector2(Width, height);
+
+        RectTransform panel = CreatePanel(
+            "Floating Menu Panel",
+            root,
+            Vector2.zero,
+            Vector2.one,
+            new Vector2(0.5f, 0.5f),
+            Vector2.zero,
+            Vector2.zero,
+            FloatingPanelColor
+        );
+        UiTheme.StylePanel(panel.GetComponent<Image>(), style.PanelRadius);
+        // The whole panel stops the beam: a trigger press between two buttons must not select
+        // the star hidden behind the menu.
+        panel.GetComponent<Image>().raycastTarget = true;
+
+        Text title = CreateText("Title", panel, style.TitleSize, FontStyle.Bold, TextAnchor.MiddleLeft, UiTheme.TitleColor);
+        SetTopRect(title.rectTransform, padding + 8f, padding, 800f, HeaderHeight);
+        title.text = "Observatorio";
+
+        CreateCloseButton("×", panel, Width - padding - HeaderHeight, padding, HeaderHeight, HeaderHeight);
+
+        const float TabGap = 16f;
+        float tabWidth = (pageWidth - TabGap * (PageNames.Length - 1)) / PageNames.Length;
+        for (int index = 0; index < PageNames.Length; index++)
+        {
+            int page = index;
+            Button tab = CreateButton(PageNames[index], panel, padding + index * (tabWidth + TabGap), tabsTop, tabWidth, TabsHeight, TextAnchor.MiddleCenter);
+            tab.gameObject.name = $"Tab {PageNames[index]}";
+            tab.onClick.AddListener(() => ShowPage(page));
+            pageTabs.Add(tab);
         }
 
-        float top = controlsTop;
-        Button zoomButton = CreateRowButton("Zoom estrella", panel, top, out starZoomModeBackground);
-        starZoomModeText = zoomButton.GetComponentInChildren<Text>(true);
-        zoomButton.onClick.AddListener(ToggleStarZoom);
-        top += RowStep;
+        BuildFloatingMissionPage(CreatePage("Page Misión", panel, padding, pageTop, pageWidth, PageHeight), pageWidth, PageHeight);
+        BuildFloatingSkyPage(CreatePage("Page Cielo", panel, padding, pageTop, pageWidth, PageHeight), pageWidth, PageHeight);
+        BuildFloatingPlacePage(CreatePage("Page Lugar", panel, padding, pageTop, pageWidth, PageHeight), pageWidth);
+        BuildFloatingControlsPage(CreatePage("Page Controles", panel, padding, pageTop, pageWidth, PageHeight), pageWidth);
+        ShowPage(0);
 
-        Button constellationButton = CreateButton(
-            "Líneas",
-            panel,
-            new Vector2(PanelPadding, -top),
-            new Vector2(ControlsWidth - ArtButtonWidth - 4f, RowHeight),
-            InactiveLocationColor,
-            out _
-        );
-        constellationModeText = constellationButton.GetComponentInChildren<Text>(true);
-        constellationButton.onClick.AddListener(CycleConstellationMode);
+        VrFloatingMenu menu = canvasObject.AddComponent<VrFloatingMenu>();
+        menu.Initialize(targetCamera, menuWidthMeters);
+    }
 
-        Button constellationArtButton = CreateButton(
-            "Dibujos",
-            panel,
-            new Vector2(PanelPadding + ControlsWidth - ArtButtonWidth, -top),
-            new Vector2(ArtButtonWidth, RowHeight),
-            InactiveLocationColor,
-            out constellationArtModeBackground
-        );
-        constellationArtModeText = constellationArtButton.GetComponentInChildren<Text>(true);
-        constellationArtButton.onClick.AddListener(ToggleConstellationArt);
-        top += RowStep;
+    private RectTransform CreatePage(string name, RectTransform parent, float left, float top, float width, float height)
+    {
+        GameObject pageObject = new GameObject(name, typeof(RectTransform));
+        pageObject.transform.SetParent(parent, false);
+        RectTransform rect = pageObject.GetComponent<RectTransform>();
+        SetTopRect(rect, left, top, width, height);
+        pages.Add(pageObject);
+        return rect;
+    }
 
-        Button drawingButton = CreateRowButton("Dibujar", panel, top, out constellationDrawingModeBackground);
-        constellationDrawingModeText = drawingButton.GetComponentInChildren<Text>(true);
-        drawingButton.onClick.AddListener(ToggleConstellationDrawing);
-        top += RowStep;
+    private void ShowPage(int page)
+    {
+        for (int index = 0; index < pages.Count; index++)
+        {
+            pages[index].SetActive(index == page);
+        }
 
-        Button hintButton = CreateRowButton("Ayuda", panel, top, out constellationHintModeBackground);
-        constellationHintModeText = hintButton.GetComponentInChildren<Text>(true);
-        hintButton.onClick.AddListener(ToggleConstellationHardMode);
+        for (int index = 0; index < pageTabs.Count; index++)
+        {
+            SetButtonLook(pageTabs[index], index == page);
+        }
+    }
 
-        constellationDrawingStatusText = CreateText(
-            "Constellation Drawing Status",
-            panel,
-            12,
-            FontStyle.Normal,
-            TextAnchor.UpperLeft,
-            MutedTextColor
-        );
-        SetTopRect(constellationDrawingStatusText.rectTransform, PanelPadding, statusTop, ControlsWidth, 32f);
+    private void BuildFloatingMissionPage(RectTransform page, float width, float height)
+    {
+        RectTransform missionPanel = CreateTopPanel("Mission Panel", page, 0f, 0f, width, height, SubPanelColor);
+        UiTheme.StyleInset(missionPanel.GetComponent<Image>(), style.InsetRadius);
+        const float Inset = 34f;
+        float inner = width - Inset * 2f;
 
-        RectTransform missionPanel = CreatePanel(
-            "Mission Panel",
-            panel,
-            new Vector2(0f, 1f),
-            new Vector2(0f, 1f),
-            new Vector2(0f, 1f),
-            new Vector2(PanelPadding, -missionTop),
-            new Vector2(ControlsWidth, MissionHeight),
-            SubPanelColor
-        );
+        missionChapterText = CreateText("Mission Chapter", missionPanel, style.SmallSize, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
+        SetTopRect(missionChapterText.rectTransform, Inset, 24f, inner, 38f);
+        missionTitleText = CreateText("Mission Title", missionPanel, style.TitleSize - 4, FontStyle.Bold, TextAnchor.UpperLeft, UiTheme.Accent);
+        SetTopRect(missionTitleText.rectTransform, Inset, 62f, inner, 56f);
+        missionInstructionText = CreateText("Mission Instruction", missionPanel, style.TextSize, FontStyle.Normal, TextAnchor.UpperLeft, TextColor);
+        SetTopRect(missionInstructionText.rectTransform, Inset, 124f, inner, 128f);
 
-        const float Inset = 8f;
-        float innerWidth = ControlsWidth - Inset * 2f;
-
-        Text missionHeader = CreateText("Mission Header", missionPanel, 13, FontStyle.Bold, TextAnchor.UpperLeft, MutedTextColor);
-        SetTopRect(missionHeader.rectTransform, Inset, 8f, innerWidth, 18f);
-        missionHeader.text = "Misión";
-
-        missionTitleText = CreateText("Mission Title", missionPanel, 14, FontStyle.Bold, TextAnchor.UpperLeft, TextColor);
-        SetTopRect(missionTitleText.rectTransform, Inset, 28f, innerWidth, 20f);
-
-        missionInstructionText = CreateText("Mission Instruction", missionPanel, 12, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
-        SetTopRect(missionInstructionText.rectTransform, Inset, 50f, innerWidth, 44f);
-
-        missionStatusText = CreateText("Mission Status", missionPanel, 12, FontStyle.Normal, TextAnchor.UpperLeft, TextColor);
-        SetTopRect(missionStatusText.rectTransform, Inset, 96f, innerWidth, 32f);
-
-        RectTransform progressBackground = CreatePanel(
-            "Mission Progress Background",
-            missionPanel,
-            new Vector2(0f, 1f),
-            new Vector2(0f, 1f),
-            new Vector2(0f, 1f),
-            new Vector2(Inset, -132f),
-            new Vector2(innerWidth, 4f),
-            new Color(0f, 0f, 0f, 0.5f)
-        );
+        // Status and progress change while the player holds a star in view.
+        RectTransform dynamicLayer = CreateDynamicLayer(missionPanel);
+        missionStatusText = CreateText("Mission Status", dynamicLayer, style.SmallSize, FontStyle.Italic, TextAnchor.UpperLeft, MutedTextColor);
+        SetTopRect(missionStatusText.rectTransform, Inset, 256f, inner, 72f);
+        RectTransform progressBackground = CreateTopPanel("Mission Progress Background", dynamicLayer, Inset, 334f, inner, 14f, UiTheme.ProgressTrack);
+        UiTheme.MakeRounded(progressBackground.GetComponent<Image>(), 7f);
+        progressBackground.GetComponent<Image>().color = UiTheme.ButtonIdle;
         missionProgressFill = CreatePanel(
             "Mission Progress Fill",
             progressBackground,
@@ -283,48 +422,254 @@ public sealed class LocalSkyTestHud : MonoBehaviour
             Vector2.zero,
             ProgressColor
         ).GetComponent<Image>();
+        UiTheme.MakeRounded(missionProgressFill, 7f);
+
+        float halfWidth = (inner - 20f) * 0.5f;
+        float buttonsTop = height - Inset - style.RowHeight;
+        Button previousButton = CreateButton("Anterior", missionPanel, Inset, buttonsTop, halfWidth, style.RowHeight, TextAnchor.MiddleCenter);
+        previousButton.onClick.AddListener(SelectPreviousMission);
+        Button nextButton = CreateButton("Siguiente", missionPanel, Inset + halfWidth + 20f, buttonsTop, halfWidth, style.RowHeight, TextAnchor.MiddleCenter);
+        nextButton.onClick.AddListener(SelectNextMission);
+        missionNextLabel = nextButton.GetComponentInChildren<Text>(true);
+    }
+
+    /// <summary>The sky switches, two per row; the tracing game reports under them.</summary>
+    private void BuildFloatingSkyPage(RectTransform page, float width, float height)
+    {
+        const float Gap = 24f;
+        float column = (width - Gap) * 0.5f;
+        float right = column + Gap;
+        float step = style.RowStep;
+        linesControl = CreateControl("Líneas", page, 0f, 0f, column, CycleConstellationMode);
+        artControl = CreateControl("Dibujos", page, right, 0f, column, ToggleConstellationArt);
+        cultureControl = CreateControl("Cielo", page, 0f, step, column, CycleSkyCulture);
+        drawingControl = CreateControl("Dibujar", page, right, step, column, ToggleConstellationDrawing);
+        hintControl = CreateControl("Ayuda", page, 0f, step * 2f, column, ToggleConstellationHardMode);
+        starZoomControl = CreateControl("Zoom estrella", page, right, step * 2f, column, ToggleStarZoom);
+        atmosphereControl = CreateControl("Aire", page, 0f, step * 3f, column, ToggleAtmosphere);
+        groundControl = CreateControl("Suelo", page, right, step * 3f, column, ToggleGround);
+
+        float statusTop = step * 4f + 10f;
+        constellationDrawingStatusText = CreateText("Constellation Drawing Status", CreateDynamicLayer(page), style.SmallSize, FontStyle.Italic, TextAnchor.UpperLeft, MutedTextColor);
+        SetTopRect(constellationDrawingStatusText.rectTransform, 8f, statusTop, width - 16f, height - statusTop);
+    }
+
+    /// <summary>Where the sky is seen from, and the places to choose, two per row.</summary>
+    private void BuildFloatingPlacePage(RectTransform page, float width)
+    {
+        locationText = CreateText("Location", page, style.SmallSize, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
+        SetTopRect(locationText.rectTransform, 8f, 0f, width - 16f, 40f);
+        const float Gap = 24f;
+        float column = (width - Gap) * 0.5f;
+        IReadOnlyList<BuiltInSkyLocationDefinition> locations = BuiltInSkyLocations.All;
+        for (int index = 0; index < locations.Count; index++)
+        {
+            BuiltInSkyLocationDefinition definition = locations[index];
+            float left = index % 2 == 0 ? 0f : column + Gap;
+            float top = 50f + index / 2 * style.RowStep;
+            Button button = CreateButton(definition.DisplayName, page, left, top, column, style.RowHeight, TextAnchor.MiddleCenter);
+            BuiltInSkyLocation locationId = definition.Id;
+            button.onClick.AddListener(() => SelectLocation(locationId));
+            locationButtons.Add(new LocationButton(definition, button));
+        }
+    }
+
+    /// <summary>Each controller's buttons, one per line.</summary>
+    private void BuildFloatingControlsPage(RectTransform page, float width)
+    {
+        const float Gap = 40f;
+        float column = (width - Gap) * 0.5f;
+        CreateControlsColumn(page, VrRuntime.LeftControllerName, VrRuntime.LeftControllerLegend, 0f, column);
+        CreateControlsColumn(page, VrRuntime.RightControllerName, VrRuntime.RightControllerLegend, column + Gap, column);
+    }
+
+    private void CreateControlsColumn(RectTransform page, string controller, string[] legend, float left, float width)
+    {
+        Text header = CreateText(controller, page, style.TextSize, FontStyle.Bold, TextAnchor.UpperLeft, UiTheme.Accent);
+        SetTopRect(header.rectTransform, left + 8f, 0f, width, 46f);
+        header.text = controller;
+
+        System.Text.StringBuilder lines = new System.Text.StringBuilder();
+        foreach (string line in legend)
+        {
+            foreach (string item in line.Split('·'))
+            {
+                if (lines.Length > 0)
+                {
+                    lines.Append('\n');
+                }
+
+                lines.Append(item.Trim());
+            }
+        }
+
+        Text body = CreateText(controller + " Buttons", page, style.SmallSize, FontStyle.Normal, TextAnchor.UpperLeft, TextColor);
+        SetTopRect(body.rectTransform, left + 8f, 58f, width - 16f, 400f);
+        body.lineSpacing = 1.25f;
+        body.text = lines.ToString();
+    }
+
+    // ───────────────────────────── Shared sections ─────────────────────────────
+
+    private void BuildLocationButtons(RectTransform parent, float left, float top, float width)
+    {
+        IReadOnlyList<BuiltInSkyLocationDefinition> locations = BuiltInSkyLocations.All;
+        for (int index = 0; index < locations.Count; index++)
+        {
+            BuiltInSkyLocationDefinition definition = locations[index];
+            Button button = CreateButton(definition.DisplayName, parent, left, top + index * style.RowStep, width, style.RowHeight, TextAnchor.MiddleLeft);
+
+            BuiltInSkyLocation locationId = definition.Id;
+            button.onClick.AddListener(() => SelectLocation(locationId));
+            locationButtons.Add(new LocationButton(definition, button));
+        }
+    }
+
+    private static int SkyControlCount(bool pairShortControls)
+    {
+        return pairShortControls ? 6 : 8;
+    }
+
+    /// <summary>
+    /// The sky toggles. On the screen the short ones share a row (Líneas | Dibujos, Cielo | Aire);
+    /// in the headset every control gets a full row, which is easier to hit with the beam.
+    /// </summary>
+    private void BuildSkyControls(RectTransform parent, float left, float top, float width, bool pairShortControls)
+    {
+        const float PairedWidth = 96f;
+        float step = style.RowStep;
+        float height = style.RowHeight;
+        float wide = pairShortControls ? width - PairedWidth - 4f : width;
+        float pairedLeft = left + width - PairedWidth;
+
+        if (pairShortControls)
+        {
+            starZoomControl = CreateControl("Zoom estrella", parent, left, top, width, ToggleStarZoom);
+            top += step;
+        }
+
+        linesControl = CreateControl("Líneas", parent, left, top, wide, CycleConstellationMode);
+        if (pairShortControls)
+        {
+            artControl = CreateControl("Dibujos", parent, pairedLeft, top, PairedWidth, ToggleConstellationArt);
+        }
+        else
+        {
+            top += step;
+            artControl = CreateControl("Dibujos", parent, left, top, width, ToggleConstellationArt);
+        }
+
+        top += step;
+        if (pairShortControls)
+        {
+            drawingControl = CreateControl("Dibujar", parent, left, top, width, ToggleConstellationDrawing);
+            top += step;
+            hintControl = CreateControl("Ayuda", parent, left, top, width, ToggleConstellationHardMode);
+            top += step;
+        }
+
+        cultureControl = CreateControl("Cielo", parent, left, top, wide, CycleSkyCulture);
+        if (pairShortControls)
+        {
+            atmosphereControl = CreateControl("Aire", parent, pairedLeft, top, PairedWidth, ToggleAtmosphere);
+        }
+        else
+        {
+            top += step;
+            atmosphereControl = CreateControl("Aire", parent, left, top, width, ToggleAtmosphere);
+        }
+
+        top += step;
+        groundControl = CreateControl("Suelo", parent, left, top, width, ToggleGround);
+
+        if (!pairShortControls)
+        {
+            top += step;
+            starZoomControl = CreateControl("Zoom estrella", parent, left, top, width, ToggleStarZoom);
+            top += step;
+            drawingControl = CreateControl("Dibujar", parent, left, top, width, ToggleConstellationDrawing);
+            top += step;
+            hintControl = CreateControl("Ayuda", parent, left, top, width, ToggleConstellationHardMode);
+        }
+    }
+
+    /// <param name="controlsHint">Keyboard help at the bottom of the panel; null leaves room for the drawing status instead.</param>
+    private void BuildMissionSection(RectTransform missionPanel, float panelWidth, string controlsHint)
+    {
+        bool screen = controlsHint != null;
+        float inset = screen ? 8f : 18f;
+        float innerWidth = panelWidth - inset * 2f;
+        float scale = style.RowHeight / HudStyle.Screen.RowHeight;
+        float top = inset;
+
+        if (screen)
+        {
+            // In the headset the column's own "Misión" title stands above the panel instead.
+            Text missionHeader = CreateText("Mission Header", missionPanel, style.TextSize, FontStyle.Bold, TextAnchor.UpperLeft, MutedTextColor);
+            SetTopRect(missionHeader.rectTransform, inset, top, innerWidth, 18f);
+            missionHeader.text = "Misión";
+            top += 20f;
+        }
+
+        missionTitleText = CreateText("Mission Title", missionPanel, style.TextSize + 1, FontStyle.Bold, TextAnchor.UpperLeft, TextColor);
+        SetTopRect(missionTitleText.rectTransform, inset, top, innerWidth, 20f * scale);
+        top += 22f * scale;
+
+        missionInstructionText = CreateText("Mission Instruction", missionPanel, style.SmallSize, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
+        // A line for the chapter and the count, then the instruction.
+        float instructionHeight = screen ? 60f : 150f;
+        SetTopRect(missionInstructionText.rectTransform, inset, top, innerWidth, instructionHeight);
+        top += instructionHeight + 2f;
+
+        // Status and progress change while the player holds a star in view.
+        RectTransform dynamicLayer = CreateDynamicLayer(missionPanel);
+        missionStatusText = CreateText("Mission Status", dynamicLayer, style.SmallSize, FontStyle.Normal, TextAnchor.UpperLeft, TextColor);
+        float statusHeight = screen ? 32f : 64f;
+        SetTopRect(missionStatusText.rectTransform, inset, top, innerWidth, statusHeight);
+        top += statusHeight + 4f;
+
+        float barHeight = screen ? 5f : 12f;
+        RectTransform progressBackground = CreateTopPanel("Mission Progress Background", dynamicLayer, inset, top, innerWidth, barHeight, UiTheme.ProgressTrack);
+        UiTheme.MakeRounded(progressBackground.GetComponent<Image>(), barHeight * 0.5f);
+        missionProgressFill = CreatePanel(
+            "Mission Progress Fill",
+            progressBackground,
+            new Vector2(0f, 0f),
+            new Vector2(0f, 1f),
+            new Vector2(0f, 0.5f),
+            Vector2.zero,
+            Vector2.zero,
+            ProgressColor
+        ).GetComponent<Image>();
+        UiTheme.MakeRounded(missionProgressFill, barHeight * 0.5f);
+        top += barHeight + (screen ? 6f : 16f);
 
         float halfWidth = (innerWidth - 8f) * 0.5f;
-        Button previousButton = CreateButton(
-            "Anterior",
-            missionPanel,
-            new Vector2(Inset, -142f),
-            new Vector2(halfWidth, RowHeight),
-            InactiveLocationColor,
-            out _
-        );
+        Button previousButton = CreateButton("Anterior", missionPanel, inset, top, halfWidth, style.RowHeight, TextAnchor.MiddleLeft);
         previousButton.onClick.AddListener(SelectPreviousMission);
-
-        Button nextButton = CreateButton(
-            "Siguiente",
-            missionPanel,
-            new Vector2(Inset + halfWidth + 8f, -142f),
-            new Vector2(halfWidth, RowHeight),
-            InactiveLocationColor,
-            out _
-        );
+        Button nextButton = CreateButton("Siguiente", missionPanel, inset + halfWidth + 8f, top, halfWidth, style.RowHeight, TextAnchor.MiddleLeft);
         nextButton.onClick.AddListener(SelectNextMission);
+        missionNextLabel = nextButton.GetComponentInChildren<Text>(true);
+        top += style.RowHeight + (screen ? 6f : 22f);
 
-        Text controlsHint = CreateText("Controls Hint", missionPanel, 11, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
-        SetTopRect(controlsHint.rectTransform, Inset, 174f, innerWidth, 28f);
-        controlsHint.text = "C líneas, B dibujos, J zoom, H ayuda\nEspacio/clic fija punto, Retroceso deshace";
+        if (screen)
+        {
+            Text hint = CreateText("Controls Hint", missionPanel, style.HintSize, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
+            SetTopRect(hint.rectTransform, inset, top, innerWidth, 42f);
+            hint.text = controlsHint;
+            return;
+        }
+
+        // In the headset the tracing game reports here, under the mission it belongs to.
+        constellationDrawingStatusText = CreateText("Constellation Drawing Status", dynamicLayer, style.SmallSize, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
+        SetTopRect(constellationDrawingStatusText.rectTransform, inset, top, innerWidth, Mathf.Max(40f, missionPanel.sizeDelta.y - top - inset));
     }
 
-    private static Button CreateRowButton(string label, Transform parent, float top, out Image background)
-    {
-        return CreateButton(
-            label,
-            parent,
-            new Vector2(PanelPadding, -top),
-            new Vector2(ControlsWidth, RowHeight),
-            InactiveLocationColor,
-            out background
-        );
-    }
+    // ───────────────────────────── Refresh ─────────────────────────────
 
     private void RefreshHud()
     {
-        if (headingText == null || locationText == null)
+        if (locationText == null)
         {
             return;
         }
@@ -336,15 +681,53 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         RefreshConstellationArt();
         RefreshConstellationDrawing();
         RefreshConstellationHintMode();
+        RefreshSkyCulture();
+        RefreshAtmosphere();
+        RefreshGround();
         RefreshMission();
+    }
+
+    private void RefreshGround()
+    {
+        string label = skyBackgroundRenderer == null
+            ? "Suelo: -"
+            : skyBackgroundRenderer.GroundStyle == SkyGroundStyle.Oceano ? "Suelo: mar abierto" : "Suelo: tierra";
+        SetControl(groundControl, label, false);
+    }
+
+    private void RefreshSkyCulture()
+    {
+        if (cultureControl == null)
+        {
+            return;
+        }
+
+        string cultureName = skyCultureController != null ? skyCultureController.CultureDisplayName : null;
+        if (cultureName != shownCultureName)
+        {
+            shownCultureName = cultureName;
+            cultureControl.Label.text = cultureName != null ? $"Cielo: {cultureName}" : "Cielo: -";
+        }
+    }
+
+    private void RefreshAtmosphere()
+    {
+        bool enabled = skyBackgroundRenderer != null && skyBackgroundRenderer.AtmosphereEnabled;
+        SetControl(atmosphereControl, skyBackgroundRenderer == null ? "Aire: -" : enabled ? "Aire: sí" : "Aire: no", enabled);
     }
 
     private void RefreshOrientation()
     {
         if (targetCamera == null)
         {
-            headingText.text = "Sin cámara";
+            if (headingText != null)
+            {
+                headingText.text = "Sin cámara";
+            }
+
             locationText.text = string.Empty;
+            shownHeadingUnits = int.MinValue;
+            shownHasLocation = false;
             return;
         }
 
@@ -359,27 +742,42 @@ public sealed class LocalSkyTestHud : MonoBehaviour
             360f
         );
 
-        headingText.text = string.Format(
-            CultureInfo.InvariantCulture,
-            "Rumbo: {0:0.0}° {1}\nAltura: {2:+0.0;-0.0;0.0}°",
-            geographicHeadingDegrees,
-            CompassPoint(geographicHeadingDegrees),
-            altitudeDegrees
-        );
+        int headingUnits = Mathf.RoundToInt(geographicHeadingDegrees * style.HeadingUnitsPerDegree);
+        int altitudeUnits = Mathf.RoundToInt(altitudeDegrees * style.HeadingUnitsPerDegree);
+        if (headingText != null && (headingUnits != shownHeadingUnits || altitudeUnits != shownAltitudeUnits))
+        {
+            shownHeadingUnits = headingUnits;
+            shownAltitudeUnits = altitudeUnits;
+            headingText.text = string.Format(
+                CultureInfo.InvariantCulture,
+                style.HeadingFormat,
+                geographicHeadingDegrees,
+                CompassPoint(geographicHeadingDegrees),
+                altitudeDegrees
+            );
+        }
 
         if (localSkyController == null || !localSkyController.HasActiveLocation)
         {
             locationText.text = "Sin ubicación";
+            shownHasLocation = false;
             return;
         }
 
         GeoCoordinate location = localSkyController.ActiveLocation;
+        if (shownHasLocation && location == shownLocation)
+        {
+            return;
+        }
+
+        shownHasLocation = true;
+        shownLocation = location;
         string displayName = BuiltInSkyLocations.TryFindDefinition(location, out BuiltInSkyLocationDefinition definition)
             ? definition.DisplayName
             : "Manual";
         locationText.text = string.Format(
             CultureInfo.InvariantCulture,
-            "{0}\n{1}, {2}, {3:0} m",
+            style.LocationFormat,
             displayName,
             FormatLatitude(location.LatitudeDegrees),
             FormatLongitude(location.LongitudeDegrees),
@@ -398,9 +796,7 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         for (int index = 0; index < locationButtons.Count; index++)
         {
             LocationButton locationButton = locationButtons[index];
-            locationButton.Background.color = locationButton.Definition.Coordinate == activeLocation
-                ? ActiveLocationColor
-                : InactiveLocationColor;
+            SetButtonLook(locationButton.Button, locationButton.Definition.Coordinate == activeLocation);
         }
     }
 
@@ -421,117 +817,153 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         }
 
         CelestialMissionDefinition mission = missionController.ActiveMission;
-        missionTitleText.text = mission.title;
-        missionInstructionText.text = mission.instruction;
+        // Plain words: the built-in font has no check-mark glyph.
+        string done = missionController.IsActiveMissionCompleted ? " (lograda)" : string.Empty;
+        missionTitleText.text = mission.title + done;
+        string chapter = string.Format(
+            CultureInfo.InvariantCulture,
+            "{0}  ·  {1} de {2}",
+            missionController.ActiveChapterTitle,
+            missionController.ActiveMissionIndex + 1,
+            missionController.MissionCount);
+        if (missionChapterText != null)
+        {
+            missionChapterText.text = chapter;
+            missionInstructionText.text = mission.instruction;
+        }
+        else
+        {
+            missionInstructionText.text = chapter + "\n" + mission.instruction;
+        }
         missionStatusText.text = missionController.StatusMessage;
-        SetProgress(missionController.FocusProgress01, missionController.IsCompleted ? TextColor : ProgressColor);
+        SetProgress(missionController.Progress01, missionController.IsCompleted ? TextColor : ProgressColor);
+        if (missionNextLabel != null)
+        {
+            // Missions open one after another; one whose target is below the horizon can be skipped.
+            missionNextLabel.text = missionController.NextPassesOver
+                ? "Saltar"
+                : missionController.CanSelectNext ? "Siguiente" : "Bloqueada";
+        }
     }
 
     private void RefreshConstellationOverlay()
     {
-        if (constellationModeText == null)
+        if (linesControl == null)
         {
             return;
         }
 
-        if (constellationOverlayRenderer == null)
-        {
-            constellationModeText.text = "Líneas: -";
-            return;
-        }
-
-        string suffix = constellationOverlayRenderer.Mode == ConstellationOverlayMode.Mission
+        string mode = constellationOverlayRenderer != null ? constellationOverlayRenderer.ModeDisplayName : null;
+        string suffix = constellationOverlayRenderer != null && constellationOverlayRenderer.Mode == ConstellationOverlayMode.Mission
             ? constellationOverlayRenderer.ActiveConstellationDisplayName
             : string.Empty;
-        constellationModeText.text = string.IsNullOrWhiteSpace(suffix)
-            ? $"Líneas: {constellationOverlayRenderer.ModeDisplayName}"
-            : $"Líneas: {constellationOverlayRenderer.ModeDisplayName} ({suffix})";
+        if (mode == shownLinesMode && suffix == shownLinesSuffix)
+        {
+            return;
+        }
+
+        shownLinesMode = mode;
+        shownLinesSuffix = suffix;
+        linesControl.Label.text = constellationOverlayRenderer == null
+            ? "Líneas: -"
+            : string.IsNullOrWhiteSpace(suffix) ? $"Líneas: {mode}" : $"Líneas: {mode} ({suffix})";
     }
 
     private void RefreshConstellationArt()
     {
-        if (constellationArtModeText == null)
-        {
-            return;
-        }
-
         if (constellationArtRenderer == null)
         {
-            constellationArtModeText.text = "Dibujos: -";
+            SetControl(artControl, "Dibujos: -", false);
             return;
         }
 
         bool artEnabled = constellationArtRenderer.ArtEnabled;
-        constellationArtModeText.text = artEnabled ? "Dibujos: sí" : "Dibujos: no";
-
-        if (constellationArtModeBackground != null)
-        {
-            constellationArtModeBackground.color = artEnabled ? ActiveLocationColor : InactiveLocationColor;
-        }
+        SetControl(artControl, artEnabled ? "Dibujos: sí" : "Dibujos: no", artEnabled);
     }
 
     private void RefreshStarZoomMode()
     {
-        if (starZoomModeText == null)
-        {
-            return;
-        }
-
         bool zoomEnabled = starDetailController != null && starDetailController.ZoomEnabled;
-        starZoomModeText.text = zoomEnabled ? "Zoom estrella: sí" : "Zoom estrella: no";
-
-        if (starZoomModeBackground != null)
-        {
-            starZoomModeBackground.color = zoomEnabled ? ActiveLocationColor : InactiveLocationColor;
-        }
+        SetControl(starZoomControl, zoomEnabled ? "Zoom estrella: sí" : "Zoom estrella: no", zoomEnabled);
     }
 
     private void RefreshConstellationDrawing()
     {
-        if (constellationDrawingModeText == null || constellationDrawingStatusText == null)
+        if (drawingControl == null || constellationDrawingStatusText == null)
         {
             return;
         }
 
         if (constellationDrawingController == null)
         {
-            constellationDrawingModeText.text = "Dibujar: -";
+            SetControl(drawingControl, "Dibujar: -", false);
+            shownDrawingName = Unset;
             constellationDrawingStatusText.text = string.Empty;
             return;
         }
 
-        bool isEnabled = constellationDrawingController.IsDrawingEnabled;
-        constellationDrawingModeText.text = isEnabled
-            ? $"Dibujar: {constellationDrawingController.ActiveConstellationDisplayName}"
-            : "Dibujar: no";
+        if (constellationDrawingController.IsDrawingEnabled)
+        {
+            string drawingName = constellationDrawingController.ActiveConstellationDisplayName;
+            SetControl(drawingControl, drawingName != shownDrawingName ? $"Dibujar: {drawingName}" : null, true);
+            shownDrawingName = drawingName;
+        }
+        else
+        {
+            SetControl(drawingControl, "Dibujar: no", false);
+            shownDrawingName = Unset;
+        }
+
         constellationDrawingStatusText.text = constellationDrawingController.StatusMessage;
         // Failures and completions only get brighter text, no hue.
         constellationDrawingStatusText.color = constellationDrawingController.IsShowingFailure
                                                || constellationDrawingController.IsCompleted
             ? TextColor
             : MutedTextColor;
-
-        if (constellationDrawingModeBackground != null)
-        {
-            constellationDrawingModeBackground.color = isEnabled ? ActiveLocationColor : InactiveLocationColor;
-        }
     }
 
     private void RefreshConstellationHintMode()
     {
-        if (constellationHintModeText == null)
+        bool hardMode = constellationDrawingController != null && constellationDrawingController.HardMode;
+        SetControl(hintControl, hardMode ? "Ayuda: no" : "Ayuda: sí", !hardMode);
+    }
+
+    private void SetControl(ControlButton control, string label, bool active)
+    {
+        if (control == null)
         {
             return;
         }
 
-        bool hardMode = constellationDrawingController != null && constellationDrawingController.HardMode;
-        constellationHintModeText.text = hardMode ? "Ayuda: no" : "Ayuda: sí";
-
-        if (constellationHintModeBackground != null)
+        if (label != null)
         {
-            constellationHintModeBackground.color = hardMode ? InactiveLocationColor : ActiveLocationColor;
+            // Text ignores an identical string, so an unchanged label does not dirty the canvas.
+            control.Label.text = label;
         }
+
+        SetButtonLook(control.Button, active);
     }
+
+    /// <summary>
+    /// The button's image stays white and the colour block carries the state: idle, active,
+    /// hovered by the mouse or the beam, and pressed. Unchanged colours are a no-op.
+    /// </summary>
+    private void SetButtonLook(Button button, bool active)
+    {
+        // Glass when off, gold with dark letters when on (UiTheme); a pressed button stays
+        // "selected" in the EventSystem and keeps its state colour.
+        UiTheme.SetButtonState(button, active, button.GetComponentInChildren<Text>(true));
+    }
+
+    private static void StyleDivider(RectTransform divider)
+    {
+        Image line = divider.GetComponent<Image>();
+        line.sprite = UiTheme.DividerSprite;
+        line.color = new Color(UiTheme.Gold.r, UiTheme.Gold.g, UiTheme.Gold.b, 0.5f);
+        line.raycastTarget = false;
+    }
+
+    // ───────────────────────────── Actions ─────────────────────────────
 
     private void SelectLocation(BuiltInSkyLocation location)
     {
@@ -585,6 +1017,34 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         RefreshHud();
     }
 
+    private void CycleSkyCulture()
+    {
+        skyCultureController?.CycleCulture();
+        RefreshHud();
+    }
+
+    private void ToggleGround()
+    {
+        if (skyBackgroundRenderer != null)
+        {
+            skyBackgroundRenderer.SetGroundStyle(skyBackgroundRenderer.GroundStyle == SkyGroundStyle.Oceano
+                ? SkyGroundStyle.Tierra
+                : SkyGroundStyle.Oceano);
+        }
+
+        RefreshHud();
+    }
+
+    private void ToggleAtmosphere()
+    {
+        if (skyBackgroundRenderer != null)
+        {
+            skyBackgroundRenderer.SetAtmosphereEnabled(!skyBackgroundRenderer.AtmosphereEnabled);
+        }
+
+        RefreshHud();
+    }
+
     private void ToggleConstellationHardMode()
     {
         if (constellationDrawingController != null)
@@ -595,11 +1055,48 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         RefreshHud();
     }
 
+    private void HandleToggleKey()
+    {
+        if (!enableToggleKey)
+        {
+            return;
+        }
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+        bool readInputSystem = false;
+#endif
+#if ENABLE_INPUT_SYSTEM
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard != null)
+        {
+#if ENABLE_LEGACY_INPUT_MANAGER
+            readInputSystem = true;
+#endif
+            if (keyboard.mKey.wasPressedThisFrame)
+            {
+                ToggleHud();
+            }
+        }
+#endif
+#if ENABLE_LEGACY_INPUT_MANAGER
+        if (!readInputSystem && Input.GetKeyDown(KeyCode.M))
+        {
+            ToggleHud();
+        }
+#endif
+    }
+
     private void SetProgress(float progress, Color color)
     {
-        RectTransform fillRect = missionProgressFill.rectTransform;
-        fillRect.anchorMax = new Vector2(Mathf.Clamp01(progress), 1f);
+        progress = Mathf.Clamp01(progress);
         missionProgressFill.color = color;
+        if (Mathf.Abs(progress - shownProgress) < 0.002f)
+        {
+            return;
+        }
+
+        shownProgress = progress;
+        missionProgressFill.rectTransform.anchorMax = new Vector2(progress, 1f);
     }
 
     private void EnsureReferences()
@@ -614,14 +1111,33 @@ public sealed class LocalSkyTestHud : MonoBehaviour
             targetCamera = Camera.main;
         }
 
-        if (localSkyController == null)
-        {
-            localSkyController = FindFirstObjectByType<LocalSkyController>();
-        }
-
         if (missionController == null)
         {
             missionController = GetComponent<CelestialMissionController>();
+        }
+
+        if (starDetailController == null)
+        {
+            starDetailController = GetComponent<StarDetailController>();
+        }
+
+        if (constellationDrawingController == null)
+        {
+            constellationDrawingController = GetComponent<ConstellationDrawingController>();
+        }
+
+        // Scene-wide searches walk every object; a missing component is looked for once a
+        // second instead of on every refresh.
+        if (Application.isPlaying && Time.unscaledTime < nextReferenceSearchTime)
+        {
+            return;
+        }
+
+        nextReferenceSearchTime = Time.unscaledTime + ReferenceSearchSeconds;
+
+        if (localSkyController == null)
+        {
+            localSkyController = FindFirstObjectByType<LocalSkyController>();
         }
 
         if (constellationOverlayRenderer == null)
@@ -634,15 +1150,74 @@ public sealed class LocalSkyTestHud : MonoBehaviour
             constellationArtRenderer = FindFirstObjectByType<ConstellationArtRenderer>();
         }
 
-        if (starDetailController == null)
+        if (skyCultureController == null)
         {
-            starDetailController = GetComponent<StarDetailController>();
+            skyCultureController = FindAnyObjectByType<SkyCultureController>();
         }
 
-        if (constellationDrawingController == null)
+        if (skyBackgroundRenderer == null)
         {
-            constellationDrawingController = GetComponent<ConstellationDrawingController>();
+            skyBackgroundRenderer = FindAnyObjectByType<SkyBackgroundRenderer>();
         }
+    }
+
+    // ───────────────────────────── Builders ─────────────────────────────
+
+    /// <summary>
+    /// A nested canvas covering <paramref name="parent"/>. Text that changes several times a
+    /// second goes here, so only this small batch is rebuilt instead of the whole HUD.
+    /// </summary>
+    private static RectTransform CreateDynamicLayer(RectTransform parent)
+    {
+        GameObject layerObject = new GameObject("Dynamic Text", typeof(RectTransform), typeof(Canvas));
+        layerObject.transform.SetParent(parent, false);
+        RectTransform rect = layerObject.GetComponent<RectTransform>();
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.pivot = new Vector2(0f, 1f);
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+        return rect;
+    }
+
+    private void CreateCloseButton(string label, RectTransform parent, float left, float top, float width, float height)
+    {
+        Button button = CreateButton(label, parent, left, top, width, height, TextAnchor.MiddleCenter);
+        button.gameObject.name = "Close Button";
+        button.onClick.AddListener(() => SetHudVisible(false));
+
+        // Centred without the side insets: in the 26-unit screen button they leave no room
+        // for the glyph and the text wraps out of sight.
+        Text text = button.GetComponentInChildren<Text>(true);
+        text.rectTransform.offsetMin = Vector2.zero;
+        text.rectTransform.offsetMax = Vector2.zero;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        if (width <= height)
+        {
+            // A square icon button: the lone × reads better a little larger than the labels.
+            text.fontSize = style.TitleSize + 3;
+        }
+    }
+
+    private ControlButton CreateControl(string label, RectTransform parent, float left, float top, float width, UnityEngine.Events.UnityAction action)
+    {
+        Button button = CreateButton(label, parent, left, top, width, style.RowHeight, TextAnchor.MiddleLeft);
+        button.onClick.AddListener(action);
+        return new ControlButton(button, button.GetComponentInChildren<Text>(true));
+    }
+
+    private static RectTransform CreateTopPanel(string name, RectTransform parent, float left, float top, float width, float height, Color color)
+    {
+        return CreatePanel(
+            name,
+            parent,
+            new Vector2(0f, 1f),
+            new Vector2(0f, 1f),
+            new Vector2(0f, 1f),
+            new Vector2(left, -top),
+            new Vector2(width, height),
+            color
+        );
     }
 
     private static RectTransform CreatePanel(
@@ -671,45 +1246,31 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         return rectTransform;
     }
 
-    private static Button CreateButton(
-        string label,
-        Transform parent,
-        Vector2 anchoredPosition,
-        Vector2 size,
-        Color backgroundColor,
-        out Image background)
+    private Button CreateButton(string label, Transform parent, float left, float top, float width, float height, TextAnchor alignment)
     {
         GameObject buttonObject = new GameObject(label, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
         buttonObject.transform.SetParent(parent, false);
+        SetTopRect(buttonObject.GetComponent<RectTransform>(), left, top, width, height);
 
-        RectTransform rectTransform = buttonObject.GetComponent<RectTransform>();
-        rectTransform.anchorMin = new Vector2(0f, 1f);
-        rectTransform.anchorMax = new Vector2(0f, 1f);
-        rectTransform.pivot = new Vector2(0f, 1f);
-        rectTransform.anchoredPosition = anchoredPosition;
-        rectTransform.sizeDelta = size;
-
-        background = buttonObject.GetComponent<Image>();
-        background.color = backgroundColor;
+        // White, so the button's colour block alone decides the colour (see SetButtonLook).
+        Image background = buttonObject.GetComponent<Image>();
+        background.color = Color.white;
 
         Button button = buttonObject.GetComponent<Button>();
         button.targetGraphic = background;
         button.transition = Selectable.Transition.ColorTint;
-        ColorBlock colors = button.colors;
-        colors.normalColor = Color.white;
-        colors.highlightedColor = new Color(1.12f, 1.12f, 1.12f, 1f);
-        colors.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
-        colors.selectedColor = Color.white;
-        colors.disabledColor = new Color(1f, 1f, 1f, 0.35f);
-        colors.colorMultiplier = 1f;
-        button.colors = colors;
+        // Neither the beam nor the mouse navigates by direction; this skips the neighbour search.
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        // Rounded glass with a fine edge, drawn before the label.
+        UiTheme.StyleButton(button, Mathf.Min(style.ButtonRadius, height * 0.5f));
 
-        Text text = CreateText("Label", rectTransform, 13, FontStyle.Normal, TextAnchor.MiddleLeft, TextColor);
+        Text text = CreateText("Label", buttonObject.transform, style.ButtonSize, FontStyle.Normal, alignment, TextColor);
         text.text = label;
+        float inset = style.ButtonTextInset;
         text.rectTransform.anchorMin = Vector2.zero;
         text.rectTransform.anchorMax = Vector2.one;
-        text.rectTransform.offsetMin = new Vector2(10f, 0f);
-        text.rectTransform.offsetMax = new Vector2(-10f, 0f);
+        text.rectTransform.offsetMin = new Vector2(inset, 0f);
+        text.rectTransform.offsetMax = new Vector2(-inset, 0f);
         return button;
     }
 
@@ -725,13 +1286,7 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         textObject.transform.SetParent(parent, false);
 
         Text text = textObject.GetComponent<Text>();
-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (font == null)
-        {
-            font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-        }
-
-        text.font = font;
+        text.font = LoadBuiltinFont();
         text.fontSize = fontSize;
         text.fontStyle = fontStyle;
         text.color = color;
@@ -740,6 +1295,22 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         text.verticalOverflow = VerticalWrapMode.Truncate;
         text.raycastTarget = false;
         return text;
+    }
+
+    private static Font cachedFont;
+
+    private static Font LoadBuiltinFont()
+    {
+        if (cachedFont == null)
+        {
+            cachedFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (cachedFont == null)
+            {
+                cachedFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            }
+        }
+
+        return cachedFont;
     }
 
     private static void SetTopRect(RectTransform rectTransform, float left, float top, float width, float height)
@@ -751,11 +1322,12 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         rectTransform.sizeDelta = new Vector2(width, height);
     }
 
+    private static readonly string[] CompassPoints = { "N", "NE", "E", "SE", "S", "SO", "O", "NO" };
+
     private static string CompassPoint(float headingDegrees)
     {
-        string[] points = { "N", "NE", "E", "SE", "S", "SO", "O", "NO" };
-        int index = Mathf.RoundToInt(Mathf.Repeat(headingDegrees, 360f) / 45f) % points.Length;
-        return points[index];
+        int index = Mathf.RoundToInt(Mathf.Repeat(headingDegrees, 360f) / 45f) % CompassPoints.Length;
+        return CompassPoints[index];
     }
 
     private static string FormatLatitude(double latitudeDegrees)
@@ -778,15 +1350,98 @@ public sealed class LocalSkyTestHud : MonoBehaviour
         );
     }
 
+    /// <summary>
+    /// Sizes in canvas units. The screen layout keeps the original 1920×1080 metrics; the
+    /// floating menu is about half a millimetre per unit, so a 26-unit font is ~13 mm tall at
+    /// 0.8 m (≈ 0.9°) and a 52-unit button ≈ 2°, a comfortable target for the beam.
+    /// </summary>
+    private sealed class HudStyle
+    {
+        public static readonly HudStyle Screen = new HudStyle
+        {
+            TitleSize = 15,
+            TextSize = 13,
+            SmallSize = 12,
+            ButtonSize = 13,
+            HintSize = 11,
+            RowHeight = 26f,
+            RowStep = 30f,
+            Padding = 12f,
+            ColumnWidth = 320f,
+            ColumnGap = 0f,
+            ButtonTextInset = 10f,
+            PanelRadius = 12f,
+            InsetRadius = 8f,
+            ButtonRadius = 7f,
+            HeadingUnitsPerDegree = 10f,
+            HeadingFormat = "Rumbo: {0:0.0}° {1}\nAltura: {2:+0.0;-0.0;0.0}°",
+            LocationFormat = "{0}\n{1}, {2}, {3:0} m",
+            BeamHover = false
+        };
+
+        public static readonly HudStyle Floating = new HudStyle
+        {
+            TitleSize = 48,
+            TextSize = 33,
+            SmallSize = 29,
+            ButtonSize = 33,
+            HintSize = 28,
+            RowHeight = 74f,
+            RowStep = 86f,
+            Padding = 40f,
+            ColumnWidth = 380f,
+            ColumnGap = 24f,
+            ButtonTextInset = 26f,
+            PanelRadius = 48f,
+            InsetRadius = 30f,
+            ButtonRadius = 37f,
+            HeadingUnitsPerDegree = 1f,
+            HeadingFormat = "Rumbo {0:0}° {1}\nAltura {2:+0;-0;0}°",
+            LocationFormat = "Estás en {0}",
+            BeamHover = true
+        };
+
+        public int TitleSize;
+        public int TextSize;
+        public int SmallSize;
+        public int ButtonSize;
+        public int HintSize;
+        public float RowHeight;
+        public float RowStep;
+        public float Padding;
+        public float ColumnWidth;
+        public float ColumnGap;
+        public float ButtonTextInset;
+        public float PanelRadius;
+        public float InsetRadius;
+        public float ButtonRadius;
+        public float HeadingUnitsPerDegree;
+        public string HeadingFormat;
+        public string LocationFormat;
+        public bool BeamHover;
+    }
+
+    private sealed class ControlButton
+    {
+        public Button Button { get; }
+        public Text Label { get; }
+
+        public ControlButton(Button button, Text label)
+        {
+            Button = button;
+            Label = label;
+        }
+    }
+
     private sealed class LocationButton
     {
         public BuiltInSkyLocationDefinition Definition { get; }
-        public Image Background { get; }
+        public Button Button { get; }
 
-        public LocationButton(BuiltInSkyLocationDefinition definition, Image background)
+        public LocationButton(BuiltInSkyLocationDefinition definition, Button button)
         {
             Definition = definition;
-            Background = background;
+            Button = button;
         }
     }
 }

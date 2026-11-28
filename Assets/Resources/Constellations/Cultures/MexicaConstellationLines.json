@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "sourceName": "Figuras mexicas trazadas por SAMAZ a partir de las identificaciones publicadas (Sahagún, Códice Florentino, libro VII; Tezozómoc; A. Aveni, Skywatchers, 2001). Las líneas son una ayuda visual: las fuentes nombran las estrellas, no su trazo. Las Pléyades se marcan con un círculo, como el mercado que pintaban los códices.",
+  "sourceRepository": "",
+  "sourceCommit": "",
+  "sourceLicense": "CC BY-SA 4.0 (Colotl reutiliza el trazo de Escorpio de Stellarium modern, CC BY-SA 4.0)",
+  "sourceFileSha256": "",
+  "figures": [
+    {
+      "code": "Mex-Tianquiztli",
+      "displayName": "Tianquiztli",
+      "polylines": [],
+      "rings": [
+        {
+          "hipIds": [
+            17702,
+            17847,
+            17499,
+            17573,
+            17608,
+            17531,
+            17489
+          ],
+          "radiusDegrees": 1.0
+        }
+      ]
+    },
+    {
+      "code": "Mex-Mamalhuaztli",
+      "displayName": "Mamalhuaztli",
+      "polylines": [
+        {
+          "hipIds": [
+            25930,
+            26311,
+            26727
+          ]
+        },
+        {
+          "hipIds": [
+            26311,
+            26237,
+            26220,
+            26241
+          ]
+        }
+      ]
+    },
+    {
+      "code": "Mex-Citlaltlachtli",
+      "displayName": "Citlaltlachtli",
+      "polylines": [
+        {
+          "hipIds": [
+            36850,
+            32246,
+            30343
+          ]
+        },
+        {
+          "hipIds": [
+            37826,
+            35550,
+            31681
+          ]
+        },
+        {
+          "hipIds": [
+            36850,
+            37826
+          ]
+        },
+        {
+          "hipIds": [
+            30343,
+            31681
+          ]
+        }
+      ]
+    },
+    {
+      "code": "Mex-Colotl",
+      "displayName": "Colotl",
+      "polylines": [
+        {
+          "hipIds": [
+            85927,
+            86670,
+            87073,
+            86228,
+            84143,
+            82671,
+            82514,
+            82396,
+            81266,
+            80763,
+            78401
+          ]
+        },
+        {
+          "hipIds": [
+            80763,
+            78265
+          ]
+        },
+        {
+          "hipIds": [
+            80763,
+            78820
+          ]
+        }
+      ]
+    },
+    {
+      "code": "Mex-Xonecuilli",
+      "displayName": "Xonecuilli",
+      "polylines": [
+        {
+          "hipIds": [
+            11767,
+            85822,
+            82080,
+            77055,
+            72607,
+            75097,
+            79822
+          ]
+        }
+      ]
+    }
+  ]
+}

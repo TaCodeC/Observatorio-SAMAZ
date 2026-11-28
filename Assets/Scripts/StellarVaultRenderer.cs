@@ -27,7 +27,13 @@ public sealed class StellarVaultRenderer : MonoBehaviour
     private static readonly int StarColorId = Shader.PropertyToID("_StarColor");
     private static readonly int StarTwinkleId = Shader.PropertyToID("_StarTwinkle");
     private static readonly int GlobalIntensityId = Shader.PropertyToID("_GlobalIntensity");
-    private static readonly int PointSoftnessId = Shader.PropertyToID("_PointSoftness");
+    private static readonly int FaintStarIntensityId = Shader.PropertyToID("_FaintStarIntensity");
+    private static readonly int SaturationBrightnessId = Shader.PropertyToID("_SaturationBrightness");
+    private static readonly int CoreSigmaDegreesId = Shader.PropertyToID("_CoreSigmaDegrees");
+    private static readonly int GlareThresholdId = Shader.PropertyToID("_GlareThreshold");
+    private static readonly int GlareStrengthId = Shader.PropertyToID("_GlareStrength");
+    private static readonly int GlareRadiusDegreesId = Shader.PropertyToID("_GlareRadiusDegrees");
+    private static readonly int PerceptualExponentId = Shader.PropertyToID("_PerceptualExponent");
     private static readonly int TwinkleStrengthId = Shader.PropertyToID("_TwinkleStrength");
     private static readonly int TwinkleSpeedId = Shader.PropertyToID("_TwinkleSpeed");
     private static readonly int SizeMultiplierId = Shader.PropertyToID("_SizeMultiplier");
@@ -77,19 +83,41 @@ public sealed class StellarVaultRenderer : MonoBehaviour
     [SerializeField] private float yawOffsetDegrees;
     [Tooltip("Ancla opcional que mantiene el cielo centrado en el observador para evitar paralaje de traslación.")]
     [SerializeField] private Transform skyCenterAnchor;
-    [SerializeField, Min(0.001f)] private float minStarSize = 0.025f;
-    [SerializeField, Min(0.001f)] private float maxStarSize = 0.28f;
 
     [Header("Render")]
     [SerializeField] private Material starMaterial;
     [SerializeField] private bool preferWebCompatibleMeshFallback = true;
+    [Tooltip("En Quest (Android) dibuja las estrellas como mallas combinadas en J2000 y gira el cielo con una sola matriz. El resultado es idéntico al de GPU instancing, sin subir ~9 000 matrices por fotograma ni recalcularlas cada vez que avanza el reloj.")]
+    [SerializeField] private bool preferCombinedMeshOnMobile = true;
     [SerializeField, Min(0f)] private float globalIntensity = 1.35f;
-    [SerializeField, Range(0.25f, 8f)] private float pointSoftness = 1.9f;
-    [SerializeField, Range(0f, 1f)] private float twinkleStrength = 0.18f;
+    [Tooltip("Centelleo en el cenit. Crece con la masa de aire, como el real, cuando hay atmósfera.")]
+    [SerializeField, Range(0f, 1f)] private float zenithTwinkleStrength = 0.06f;
     [SerializeField, Min(0f)] private float twinkleSpeed = 1.1f;
     [SerializeField, Range(0.25f, 8f)] private float starSizeMultiplier = 1.25f;
     [SerializeField] private bool setDarkCameraBackground = true;
     [SerializeField] private Color darkSkyColor = new Color(0.002f, 0.0035f, 0.009f, 1f);
+
+    // The flux of every star is 10^(-0.4 m). A display cannot show the 3,000:1 range between
+    // Sirius and a magnitude-7 star, so brightness is compressed with a power law and the excess
+    // of very bright stars widens their image. The exponent sits between linear flux (what the
+    // eye integrates for point sources) and Stevens' 0.33-0.5 for perceived brightness, because
+    // the viewer's eye applies its own compression to the display. Ordering, flux ratios in log
+    // space and colours stay those of the catalogue.
+    [Header("Fotometría")]
+    [Tooltip("Magnitud que recibe el brillo percibido 1 (la estrella más tenue del catálogo).")]
+    [SerializeField, Range(4f, 9f)] private float referenceMagnitude = 7f;
+    [Tooltip("Compresión del flujo real: 1 = lineal; 0.62 conserva la jerarquía de brillos en pantalla.")]
+    [SerializeField, Range(0.2f, 1f)] private float perceptualExponent = 0.62f;
+    [Tooltip("Intensidad en pantalla de una estrella de brillo percibido 1.")]
+    [SerializeField, Min(0.001f)] private float faintStarIntensity = 0.09f;
+    [Tooltip("Brillo percibido a partir del cual el núcleo crece más en tamaño que en intensidad.")]
+    [SerializeField, Min(1f)] private float saturationBrightness = 5f;
+    [Tooltip("Anchura a media altura del núcleo de una estrella tenue, en grados (≈2 píxeles en Quest 3).")]
+    [SerializeField, Range(0.01f, 0.3f)] private float coreFwhmDegrees = 0.06f;
+    [Tooltip("Brillo percibido desde el que aparece el halo de deslumbramiento (≈ magnitud 1.7).")]
+    [SerializeField, Min(1f)] private float glareThreshold = 20f;
+    [SerializeField, Range(0f, 1f)] private float glareStrength = 0.04f;
+    [SerializeField, Range(0.01f, 1f)] private float glareRadiusDegrees = 0.14f;
 
     [Header("Controles de prueba")]
     [SerializeField] private bool enableRuntimeVisibilityKeys = true;
@@ -107,6 +135,8 @@ public sealed class StellarVaultRenderer : MonoBehaviour
     // Keeping this index next to the render cache avoids a second catalogue and prevents
     // line endpoints from ever drifting away from the star positions being drawn.
     private readonly Dictionary<int, int> hipIndex = new Dictionary<int, int>();
+    // Indices of visibleStars from brightest to faintest; the order never changes with the frame.
+    private int[] brightnessOrder = Array.Empty<int>();
 
     private Mesh starMesh;
     private Material runtimeMaterial;
@@ -145,6 +175,61 @@ public sealed class StellarVaultRenderer : MonoBehaviour
     public float VaultRadius => vaultRadius;
     public bool HorizonClippingEnabled => horizonClippingEnabled;
     public float HorizonClipRelativeHeight => GetHorizonClipHeight();
+    public float HorizonAltitudeDegrees => horizonClippingEnabled ? minimumHorizonAltitudeDegrees : -90f;
+
+    /// <summary>
+    /// Maps the yaw-free J2000 unit vector (x = cos δ sin α, y = sin δ, z = cos δ cos α) to the
+    /// world directions used for the stars, including <see cref="yawOffsetDegrees"/>. Sky maps
+    /// such as the Milky Way background use it to stay locked to the catalogue.
+    /// </summary>
+    public Matrix4x4 RaDecToWorld => equatorialJ2000ToWorld * Matrix4x4.Rotate(Quaternion.Euler(0f, yawOffsetDegrees, 0f));
+
+    /// <summary>
+    /// Fills <paramref name="results"/> with up to <paramref name="maxCount"/> of the brightest
+    /// catalogue stars currently above the horizon (all of them without a horizon).
+    /// </summary>
+    public int GetBrightestStarsAboveHorizon(int maxCount, List<StarInfo> results)
+    {
+        results.Clear();
+        if (!catalogReady)
+        {
+            return 0;
+        }
+
+        for (int order = 0; order < brightnessOrder.Length && results.Count < maxCount; order++)
+        {
+            StarInfo candidate = visibleStars[brightnessOrder[order]];
+            if (!horizonClippingEnabled || candidate.IsAboveHorizon)
+            {
+                results.Add(candidate);
+            }
+        }
+
+        return results.Count;
+    }
+
+    /// <summary>Counts catalogue members of a constellation down to a magnitude.</summary>
+    public int CountStarsInConstellation(string constellationCode, float faintestMagnitude, bool requireAboveHorizon)
+    {
+        if (!catalogReady || string.IsNullOrWhiteSpace(constellationCode))
+        {
+            return 0;
+        }
+
+        int count = 0;
+        for (int index = 0; index < visibleStars.Count; index++)
+        {
+            StarInfo candidate = visibleStars[index];
+            if (candidate.Magnitude <= faintestMagnitude
+                && IsConstellationMatch(candidate, constellationCode)
+                && (!requireAboveHorizon || !horizonClippingEnabled || candidate.IsAboveHorizon))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
 
     /// <summary>
     /// Applies one shared J2000-to-local-world frame to the complete star catalogue.
@@ -302,6 +387,41 @@ public sealed class StellarVaultRenderer : MonoBehaviour
             constellationCode,
             out starInfo
         );
+    }
+
+    /// <summary>
+    /// Same as <see cref="TryFindStarWithHipIdInView(Camera, int, float, out StarInfo)"/> for any
+    /// world-space ray, such as a Touch controller's beam.
+    /// </summary>
+    public bool TryFindStarWithHipIdAlongRay(Vector3 rayOrigin, Vector3 rayDirection, int hipId, float maxAngleDegrees, out StarInfo starInfo)
+    {
+        if (hipId <= 0)
+        {
+            starInfo = default;
+            return false;
+        }
+
+        return TryFindMatchingStarInView(rayOrigin, rayDirection, maxAngleDegrees, hipId, null, out starInfo);
+    }
+
+    /// <summary>
+    /// Same as <see cref="TryFindStarInConstellationInView(Camera, string, float, out StarInfo)"/>
+    /// for any world-space ray, such as a Touch controller's beam.
+    /// </summary>
+    public bool TryFindStarInConstellationAlongRay(
+        Vector3 rayOrigin,
+        Vector3 rayDirection,
+        string constellationCode,
+        float maxAngleDegrees,
+        out StarInfo starInfo)
+    {
+        if (string.IsNullOrWhiteSpace(constellationCode))
+        {
+            starInfo = default;
+            return false;
+        }
+
+        return TryFindMatchingStarInView(rayOrigin, rayDirection, maxAngleDegrees, 0, constellationCode, out starInfo);
     }
 
     public bool TryGetStarByHipId(int hipId, out StarInfo starInfo)
@@ -647,6 +767,13 @@ public sealed class StellarVaultRenderer : MonoBehaviour
         }
 
         BuildFallbackMeshes();
+        brightnessOrder = new int[visibleStars.Count];
+        for (int index = 0; index < brightnessOrder.Length; index++)
+        {
+            brightnessOrder[index] = index;
+        }
+
+        Array.Sort(brightnessOrder, (first, second) => visibleStars[first].Magnitude.CompareTo(visibleStars[second].Magnitude));
         catalogReady = renderedStarCount > 0;
         celestialFrameRevision++;
         loggedRenderSummary = false;
@@ -713,15 +840,17 @@ public sealed class StellarVaultRenderer : MonoBehaviour
         Vector3 equatorialJ2000Direction = SphericalToUnityDirection(rightAscensionRad, declinationRad);
         Vector3 direction = TransformEquatorialJ2000Direction(equatorialJ2000Direction);
         Quaternion rotation = Quaternion.LookRotation(-direction, PickStableUp(direction));
-        float size = CalculateStarSize(magnitude);
+        float perceivedBrightness = CalculatePerceivedBrightness(magnitude);
+        float halfAngleDegrees = CalculateQuadHalfAngleDegrees(perceivedBrightness);
+        float size = QuadWorldSize(halfAngleDegrees);
         float twinkleSeed = Mathf.Repeat(renderedStarCount * 0.6180339f, 1f);
         string properName = string.Empty;
         bool hasProperName = (flags & 1u) != 0u && hipId > 0 && starNames.TryGetValue(hipId, out properName);
         string displayName = hasProperName ? properName : hipId > 0 ? $"HIP {hipId}" : "Estrella sin HIP";
 
         matrixBatches[batchIndex][indexInBatch] = Matrix4x4.TRS(direction * vaultRadius, rotation, Vector3.one * size);
-        colorBatches[batchIndex][indexInBatch] = CalculateStarColor(magnitude, colorIndex);
-        twinkleBatches[batchIndex][indexInBatch] = new Vector4(twinkleSeed, 0f, 0f, 0f);
+        colorBatches[batchIndex][indexInBatch] = CalculateStarColor(perceivedBrightness, colorIndex);
+        twinkleBatches[batchIndex][indexInBatch] = new Vector4(twinkleSeed, halfAngleDegrees, 0f, 0f);
         visibleStars.Add(new StarInfo
         {
             HipId = hipId,
@@ -828,8 +957,14 @@ public sealed class StellarVaultRenderer : MonoBehaviour
         }
 
         runtimeMaterial.SetFloat(GlobalIntensityId, globalIntensity);
-        runtimeMaterial.SetFloat(PointSoftnessId, pointSoftness);
-        runtimeMaterial.SetFloat(TwinkleStrengthId, twinkleStrength);
+        runtimeMaterial.SetFloat(FaintStarIntensityId, faintStarIntensity);
+        runtimeMaterial.SetFloat(SaturationBrightnessId, saturationBrightness);
+        runtimeMaterial.SetFloat(CoreSigmaDegreesId, CoreSigmaDegrees);
+        runtimeMaterial.SetFloat(GlareThresholdId, glareThreshold);
+        runtimeMaterial.SetFloat(GlareStrengthId, glareStrength);
+        runtimeMaterial.SetFloat(GlareRadiusDegreesId, glareRadiusDegrees);
+        runtimeMaterial.SetFloat(PerceptualExponentId, perceptualExponent);
+        runtimeMaterial.SetFloat(TwinkleStrengthId, zenithTwinkleStrength);
         runtimeMaterial.SetFloat(TwinkleSpeedId, twinkleSpeed);
         runtimeMaterial.SetFloat(SizeMultiplierId, starSizeMultiplier);
         runtimeMaterial.SetVector(SkyCenterId, GetSkyCenter());
@@ -840,6 +975,11 @@ public sealed class StellarVaultRenderer : MonoBehaviour
     private bool ShouldUseMeshFallback()
     {
         if (!SystemInfo.supportsInstancing)
+        {
+            return true;
+        }
+
+        if (preferCombinedMeshOnMobile && Application.platform == RuntimePlatform.Android)
         {
             return true;
         }
@@ -867,6 +1007,7 @@ public sealed class StellarVaultRenderer : MonoBehaviour
         batchCounts.Clear();
         visibleStars.Clear();
         hipIndex.Clear();
+        brightnessOrder = Array.Empty<int>();
         DestroyFallbackMeshes();
         renderedStarCount = 0;
     }
@@ -906,11 +1047,13 @@ public sealed class StellarVaultRenderer : MonoBehaviour
             StarInfo star = visibleStars[startIndex + i];
             Vector3 direction = star.EquatorialJ2000Direction;
             Vector3 center = direction * vaultRadius;
-            float halfSize = CalculateStarSize(star.Magnitude) * 0.5f;
+            float perceivedBrightness = CalculatePerceivedBrightness(star.Magnitude);
+            float halfAngleDegrees = CalculateQuadHalfAngleDegrees(perceivedBrightness);
+            float halfSize = QuadWorldSize(halfAngleDegrees) * 0.5f;
             Vector3 right = Vector3.Cross(PickStableUp(direction), direction).normalized * halfSize;
             Vector3 up = Vector3.Cross(direction, right).normalized * halfSize;
-            Color color = CalculateStarColor(star.Magnitude, star.ColorIndex);
-            Vector2 twinkle = new Vector2(star.TwinkleSeed, 0f);
+            Color color = CalculateStarColor(perceivedBrightness, star.ColorIndex);
+            Vector2 twinkle = new Vector2(star.TwinkleSeed, halfAngleDegrees);
 
             int vertexIndex = i * 4;
             vertices[vertexIndex] = center - right - up;
@@ -987,18 +1130,25 @@ public sealed class StellarVaultRenderer : MonoBehaviour
 
     private void RefreshStarWorldState()
     {
+        // The combined meshes live in J2000 and are rotated by one matrix at draw time, so the
+        // per-instance matrices are only needed when GPU instancing is the active path.
+        bool instancedPath = !ShouldUseMeshFallback();
         for (int starIndex = 0; starIndex < visibleStars.Count; starIndex++)
         {
             StarInfo star = visibleStars[starIndex];
             Vector3 direction = TransformEquatorialJ2000Direction(star.EquatorialJ2000Direction);
-            Quaternion rotation = Quaternion.LookRotation(-direction, PickStableUp(direction));
-            float size = CalculateStarSize(star.Magnitude);
 
             star.Direction = direction;
             star.WorldPosition = direction * vaultRadius;
             star.IsAboveHorizon = IsAboveHorizon(direction);
             visibleStars[starIndex] = star;
+            if (!instancedPath)
+            {
+                continue;
+            }
 
+            Quaternion rotation = Quaternion.LookRotation(-direction, PickStableUp(direction));
+            float size = QuadWorldSize(CalculateQuadHalfAngleDegrees(CalculatePerceivedBrightness(star.Magnitude)));
             int batchIndex = starIndex / InstancesPerBatch;
             int indexInBatch = starIndex % InstancesPerBatch;
             matrixBatches[batchIndex][indexInBatch] = Matrix4x4.TRS(
@@ -1041,11 +1191,16 @@ public sealed class StellarVaultRenderer : MonoBehaviour
     {
         magnitudeLimit = Mathf.Clamp(magnitudeLimit, -2f, 8f);
         vaultRadius = Mathf.Max(1f, vaultRadius);
-        minStarSize = Mathf.Max(0.001f, minStarSize);
-        maxStarSize = Mathf.Max(minStarSize, maxStarSize);
         globalIntensity = Mathf.Max(0f, globalIntensity);
-        pointSoftness = Mathf.Clamp(pointSoftness, 0.25f, 8f);
-        twinkleStrength = Mathf.Clamp01(twinkleStrength);
+        referenceMagnitude = Mathf.Clamp(referenceMagnitude, 4f, 9f);
+        perceptualExponent = Mathf.Clamp(perceptualExponent, 0.2f, 1f);
+        faintStarIntensity = Mathf.Max(0.001f, faintStarIntensity);
+        saturationBrightness = Mathf.Max(1f, saturationBrightness);
+        coreFwhmDegrees = Mathf.Clamp(coreFwhmDegrees, 0.01f, 0.3f);
+        glareThreshold = Mathf.Max(1f, glareThreshold);
+        glareStrength = Mathf.Clamp01(glareStrength);
+        glareRadiusDegrees = Mathf.Clamp(glareRadiusDegrees, 0.01f, 1f);
+        zenithTwinkleStrength = Mathf.Clamp01(zenithTwinkleStrength);
         twinkleSpeed = Mathf.Max(0f, twinkleSpeed);
         starSizeMultiplier = Mathf.Clamp(starSizeMultiplier, 0.25f, 8f);
         visibilityStep = Mathf.Max(0.01f, visibilityStep);
@@ -1232,22 +1387,54 @@ public sealed class StellarVaultRenderer : MonoBehaviour
         ).normalized;
     }
 
-    private float CalculateStarSize(float magnitude)
+    private float CoreSigmaDegrees => coreFwhmDegrees / 2.3548f;
+
+    /// <summary>
+    /// Perceived brightness relative to a <see cref="referenceMagnitude"/> star: the real flux
+    /// ratio 10^(0.4 Δm) raised to <see cref="perceptualExponent"/>.
+    /// </summary>
+    private float CalculatePerceivedBrightness(float magnitude)
     {
-        float bright01 = Mathf.InverseLerp(magnitudeLimit, -1.5f, magnitude);
-        bright01 = Mathf.Pow(Mathf.Clamp01(bright01), 1.75f);
-        return Mathf.Lerp(minStarSize, maxStarSize, bright01);
+        if (!HasValidFloat(magnitude))
+        {
+            return 1f;
+        }
+
+        return Mathf.Pow(10f, 0.4f * perceptualExponent * (referenceMagnitude - magnitude));
     }
 
-    private Vector4 CalculateStarColor(float magnitude, float colorIndex)
+    /// <summary>
+    /// Half-size of the billboard in degrees: large enough for the widened core and for the glare
+    /// halo to fade out, so no star is ever cut by its quad. Matches StarBillboardURP.shader.
+    /// </summary>
+    private float CalculateQuadHalfAngleDegrees(float perceivedBrightness)
     {
-        Color color = ColorFromColorIndex(colorIndex);
-        float bright01 = Mathf.InverseLerp(magnitudeLimit, -1.5f, magnitude);
-        bright01 = Mathf.Pow(Mathf.Clamp01(bright01), 1.45f);
+        float sigma = CoreSigmaDegrees * Mathf.Pow(Mathf.Max(1f, perceivedBrightness / saturationBrightness), 0.375f);
+        float halfAngle = 3.2f * sigma;
+        float glareAmplitude = glareStrength * faintStarIntensity * Mathf.Max(0f, perceivedBrightness - glareThreshold);
+        const float VisibleGlareFloor = 0.0015f;
+        if (glareAmplitude > VisibleGlareFloor)
+        {
+            float glareExtent = glareRadiusDegrees * Mathf.Sqrt(Mathf.Pow(glareAmplitude / VisibleGlareFloor, 2f / 3f) - 1f);
+            halfAngle = Mathf.Max(halfAngle, glareExtent);
+        }
 
-        float brightness = Mathf.Lerp(0.08f, 2.35f, bright01);
-        float alpha = Mathf.Lerp(0.25f, 1f, bright01);
-        return new Vector4(color.r * brightness, color.g * brightness, color.b * brightness, alpha);
+        return Mathf.Min(halfAngle, 4f);
+    }
+
+    private float QuadWorldSize(float halfAngleDegrees)
+    {
+        return 2f * vaultRadius * Mathf.Tan(halfAngleDegrees * Mathf.Deg2Rad);
+    }
+
+    private static Vector4 CalculateStarColor(float perceivedBrightness, float colorIndex)
+    {
+        // V magnitudes measure luminance, so the B-V tint is scaled to unit luminance: a red and
+        // a blue star of the same magnitude look equally bright, as they do in the sky.
+        Color color = ColorFromColorIndex(colorIndex);
+        float luminance = 0.2126f * color.r + 0.7152f * color.g + 0.0722f * color.b;
+        float scale = luminance > 0.0001f ? 1f / luminance : 1f;
+        return new Vector4(color.r * scale, color.g * scale, color.b * scale, perceivedBrightness);
     }
 
     private static Color ColorFromColorIndex(float colorIndex)

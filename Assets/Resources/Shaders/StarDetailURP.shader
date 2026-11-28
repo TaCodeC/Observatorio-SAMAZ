@@ -2,20 +2,28 @@ Shader "Observatorio/StarDetailURP"
 {
     Properties
     {
-        _BaseColor ("Photosphere Color", Color) = (1, 0.78, 0.42, 1)
-        _CellColor ("Intergranular Lane Color", Color) = (0.82, 0.32, 0.08, 1)
-        _RimColor ("Chromosphere Color", Color) = (1, 0.12, 0.03, 1)
-        _EmissionStrength ("Emission Strength", Float) = 4
-        _GranulationScale ("Granulation Scale", Float) = 3.7
-        _GranulationSpeed ("Granulation Speed", Float) = 0.075
+        _BaseColor ("Photosphere Color", Color) = (1, 0.93, 0.85, 1)
+        _EmissionStrength ("Disk Centre Brightness", Float) = 2.2
+        _LimbDarkening ("Limb Darkening (green)", Range(0, 1)) = 0.76
+        _GranulationScale ("Granulation Cells per Radius", Float) = 34
+        _ConvectionContrast ("Granulation Contrast", Range(0, 0.5)) = 0.12
+        _GranulationSpeed ("Granulation Evolution Speed", Float) = 0.15
         _SurfaceMotion ("Surface Motion", Range(0, 2)) = 1
-        _SolarStyle ("Solar Surface Profile", Range(0, 1)) = 0
-        _Activity ("Activity", Range(0, 1)) = 0.7
-        _ConvectionContrast ("Convection Contrast", Range(0, 1)) = 0.72
-        _SpotStrength ("Sunspot Strength", Range(0, 1)) = 0.18
-        _FaculaStrength ("Facula Strength", Range(0, 1)) = 0.12
-        _LimbDarkening ("Limb Darkening", Range(0, 1)) = 0.95
-        _ChromosphereStrength ("Chromosphere Strength", Range(0, 1)) = 0.07
+        _Activity ("Activity", Range(0, 1)) = 0.5
+        _SpotStrength ("Starspot Strength", Range(0, 1)) = 0.5
+        _FaculaStrength ("Facula Strength", Range(0, 1)) = 0.3
+        _FlareStrength ("Flare Strength", Range(0, 1)) = 0
+        _EruptionStrength ("Prominence Strength", Range(0, 1)) = 0
+        _ChromosphereColor ("Chromosphere Color", Color) = (1, 0.32, 0.38, 1)
+        _ProminenceSize ("Prominence Size", Range(0.25, 3)) = 1
+        _StrandThickness ("Strand Thickness", Range(0.25, 4)) = 1
+        _StrandContrast ("Strand Contrast", Range(0, 1)) = 0.6
+        _EruptionRate ("Eruption Rate", Range(0, 1)) = 0.45
+        _ProminenceSiteCount ("Prominence Sites", Range(0, 24)) = 12
+        _ActivitySpeed ("Activity Speed", Range(0.1, 4)) = 1
+        _ProminenceBrightness ("Prominence Brightness", Range(0, 4)) = 1
+        _FlareBrightness ("Flare Brightness", Range(0, 4)) = 1
+        _FilamentDarkness ("Filament Darkness", Range(0, 1)) = 0.3
         _TimeSeed ("Time Seed", Float) = 0
     }
 
@@ -46,76 +54,53 @@ Shader "Observatorio/StarDetailURP"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
-            // Visual approach inspired by "Sun" by Johannes Jendersie (CC BY 3.0):
-            // https://www.shadertoy.com/view/4ldSWN
-            // Reimplemented for URP/mobile VR. The original's ray-marched storm pass is
-            // intentionally not ported; this shader has a bounded per-pixel cost instead.
+            // The mesh is only a proxy for the star: it is inflated so its facets enclose the true
+            // sphere, and every pixel traces the exact sphere inside it. The limb is then perfectly
+            // round at any size, from the approach animation's first pixel to a star filling the view.
+            #define MESH_INFLATION 1.04
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
-                half4 _CellColor;
-                half4 _RimColor;
                 float _EmissionStrength;
+                float _LimbDarkening;
                 float _GranulationScale;
+                float _ConvectionContrast;
                 float _GranulationSpeed;
                 float _SurfaceMotion;
-                float _SolarStyle;
                 float _Activity;
-                float _ConvectionContrast;
                 float _SpotStrength;
                 float _FaculaStrength;
-                float _LimbDarkening;
-                float _ChromosphereStrength;
+                float _FlareStrength;
+                float _EruptionStrength;
+                half4 _ChromosphereColor;
+                float _ProminenceSize;
+                float _StrandThickness;
+                float _StrandContrast;
+                float _EruptionRate;
+                float _ProminenceSiteCount;
+                float _ActivitySpeed;
+                float _ProminenceBrightness;
+                float _FlareBrightness;
+                float _FilamentDarkness;
                 float _TimeSeed;
             CBUFFER_END
+
+            // After the material properties: the activity code reads _TimeSeed.
+            #include "StarActivity.hlsl"
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
-                float3 normalOS : NORMAL;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
             {
                 float4 positionHCS : SV_POSITION;
-                float3 positionOS : TEXCOORD0;
-                float3 normalWS : TEXCOORD1;
-                float3 positionWS : TEXCOORD2;
+                float3 positionWS : TEXCOORD0;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
-
-            float Hash(float3 samplePoint)
-            {
-                samplePoint = frac(samplePoint * 0.3183099 + 0.1);
-                samplePoint *= 17.0;
-                return frac(samplePoint.x * samplePoint.y * samplePoint.z * (samplePoint.x + samplePoint.y + samplePoint.z));
-            }
-
-            float ValueNoise(float3 samplePoint)
-            {
-                float3 cell = floor(samplePoint);
-                float3 fractionalPosition = frac(samplePoint);
-                fractionalPosition = fractionalPosition * fractionalPosition * (3.0 - 2.0 * fractionalPosition);
-
-                float n000 = Hash(cell + float3(0, 0, 0));
-                float n100 = Hash(cell + float3(1, 0, 0));
-                float n010 = Hash(cell + float3(0, 1, 0));
-                float n110 = Hash(cell + float3(1, 1, 0));
-                float n001 = Hash(cell + float3(0, 0, 1));
-                float n101 = Hash(cell + float3(1, 0, 1));
-                float n011 = Hash(cell + float3(0, 1, 1));
-                float n111 = Hash(cell + float3(1, 1, 1));
-
-                float nx00 = lerp(n000, n100, fractionalPosition.x);
-                float nx10 = lerp(n010, n110, fractionalPosition.x);
-                float nx01 = lerp(n001, n101, fractionalPosition.x);
-                float nx11 = lerp(n011, n111, fractionalPosition.x);
-                float nxy0 = lerp(nx00, nx10, fractionalPosition.y);
-                float nxy1 = lerp(nx01, nx11, fractionalPosition.y);
-                return lerp(nxy0, nxy1, fractionalPosition.z);
-            }
 
             float3 Hash33(float3 samplePoint)
             {
@@ -124,131 +109,135 @@ Shader "Observatorio/StarDetailURP"
                 return frac((samplePoint.xxy + samplePoint.yzz) * samplePoint.zyx);
             }
 
-            // Three samples replace the previous eight-value-noise path. Their advection is
-            // intentionally pronounced enough to read as a living, boiling photosphere when
-            // the inspected star fills the view, rather than as a frozen procedural texture.
-            float SolarGranulation(
-                float3 solarDirection,
-                float phase,
-                out float darkLane,
-                out float hotFilament,
-                out float turbulentCell)
+            float ValueNoise(float3 samplePoint)
             {
-                float motion = 0.35 + _SurfaceMotion * 0.65;
-                float3 flow = float3(
-                    phase * (0.070 + _SurfaceMotion * 0.055),
-                    sin(phase * 0.61 + solarDirection.z * 4.0) * (0.16 + _SurfaceMotion * 0.12),
-                    phase * (0.048 + _SurfaceMotion * 0.043)
-                ) * motion;
-                float coarse = ValueNoise(solarDirection * (_GranulationScale * 1.15) + flow);
-                float warp = coarse * 2.0 - 1.0;
-                float medium = ValueNoise(
-                    solarDirection * (_GranulationScale * 4.3)
-                    + flow * 4.0
-                    + float3(warp * 1.10, -warp * 0.70, warp * 0.85)
-                );
-                float micro = ValueNoise(
-                    solarDirection * (_GranulationScale * 11.5)
-                    - flow * 10.0
-                    + float3(medium * 0.38, -medium * 0.24, medium * 0.31)
-                );
-
-                float brightCell = smoothstep(0.36, 0.70, medium);
-                float ridge = 1.0 - abs(medium * 2.0 - 1.0);
-                darkLane = saturate(
-                    smoothstep(0.52, 0.88, ridge) * (0.72 + 0.28 * (1.0 - micro))
-                );
-                // A lightweight sphere-space equivalent of the supplied fBm reference's
-                // turbulence: broad warped cells roll beneath the smaller hot filaments.
-                float turbulence = 1.0 - abs(coarse * 2.0 - 1.0);
-                turbulence *= turbulence;
-                float rollingWave = sin(
-                    dot(solarDirection, float3(7.3, -4.1, 5.7))
-                    + phase * (0.48 + _SurfaceMotion * 0.36)
-                ) * 0.5 + 0.5;
-                turbulentCell = saturate(turbulence * (0.58 + rollingWave * 0.42)
-                    + (medium - 0.5) * 0.30);
-                float filamentPhase = medium * 8.0 + micro * 5.0
-                    + dot(solarDirection, float3(3.7, -2.1, 4.9))
-                    + phase * (0.72 + _SurfaceMotion * 0.46);
-                hotFilament = pow(saturate(sin(filamentPhase) * 0.5 + 0.5), 5.0)
-                    * (1.0 - darkLane) * smoothstep(0.32, 0.84, medium);
-                return saturate(brightCell - darkLane * (0.38 + _ConvectionContrast * 0.42));
+                float3 cell = floor(samplePoint);
+                float3 f = frac(samplePoint);
+                f = f * f * (3.0 - 2.0 * f);
+                float n000 = Hash33(cell).x;
+                float n100 = Hash33(cell + float3(1, 0, 0)).x;
+                float n010 = Hash33(cell + float3(0, 1, 0)).x;
+                float n110 = Hash33(cell + float3(1, 1, 0)).x;
+                float n001 = Hash33(cell + float3(0, 0, 1)).x;
+                float n101 = Hash33(cell + float3(1, 0, 1)).x;
+                float n011 = Hash33(cell + float3(0, 1, 1)).x;
+                float n111 = Hash33(cell + float3(1, 1, 1)).x;
+                return lerp(
+                    lerp(lerp(n000, n100, f.x), lerp(n010, n110, f.x), f.y),
+                    lerp(lerp(n001, n101, f.x), lerp(n011, n111, f.x), f.y),
+                    f.z);
             }
 
-            // Stable paired spots look more like magnetic active regions than thresholded
-            // noise. Their centres stay inside observed low/mid-latitude activity belts.
-            void SolarActiveRegions(
-                float3 solarDirection,
-                out float penumbra,
-                out float umbra,
-                out float facularArea)
+            // Granulation: hot plasma rises in the middle of each convection cell and sinks back in
+            // narrow, darker lanes between them, which is exactly the geometry of a Voronoi diagram.
+            // Every cell centre wanders inside its own lattice cell, so the 3x3x3 search stays exact
+            // while the pattern slowly boils without ever sliding across the surface.
+            float2 Granules(float3 samplePoint, float time, out float cellBrightness)
             {
-                penumbra = 0.0;
-                umbra = 0.0;
-                facularArea = 0.0;
+                float3 cell = floor(samplePoint);
+                float3 local = samplePoint - cell;
+                float nearest = 8.0;
+                float second = 8.0;
+                cellBrightness = 0.5;
 
                 [unroll]
-                for (int regionIndex = 0; regionIndex < 4; regionIndex++)
+                for (int z = -1; z <= 1; z++)
                 {
-                    float3 random = Hash33(float3(
-                        _TimeSeed * 17.0 + regionIndex * 13.17,
-                        regionIndex * 7.71 + 2.41,
-                        regionIndex * 19.37 + 5.93
-                    ));
-                    float latitude = lerp(0.12, 0.42, random.y) * (random.z < 0.5 ? -1.0 : 1.0);
-                    float2 longitude = normalize(random.xy * 2.0 - 1.0 + float2(0.013, 0.021));
-                    float equatorialRadius = sqrt(saturate(1.0 - latitude * latitude));
-                    float3 regionCenter = float3(
-                        longitude.x * equatorialRadius,
-                        latitude,
-                        longitude.y * equatorialRadius
-                    );
-                    float3 east = normalize(float3(-regionCenter.z, 0.0, regionCenter.x));
-                    float regionRadius = lerp(0.018, 0.050, random.x) * (0.75 + _Activity * 0.35);
-                    float pairOffset = regionRadius * 1.05;
-                    float3 firstSpot = normalize(regionCenter + east * pairOffset);
-                    float3 secondSpot = normalize(regionCenter - east * pairOffset);
-                    float firstDistance = sqrt(saturate(0.5 * (1.0 - dot(solarDirection, firstSpot))));
-                    float secondDistance = sqrt(saturate(0.5 * (1.0 - dot(solarDirection, secondSpot))));
-                    float spotDistance = min(firstDistance, secondDistance);
-                    float active = saturate((_Activity - (0.12 + random.y * 0.48)) * 2.5);
-                    float regionPenumbra = 1.0 - smoothstep(
-                        regionRadius * 0.82,
-                        regionRadius * 1.65,
-                        spotDistance
-                    );
-                    float regionUmbra = 1.0 - smoothstep(
-                        regionRadius * 0.20,
-                        regionRadius * 0.70,
-                        spotDistance
-                    );
-                    float surroundingFacula = 1.0 - smoothstep(
-                        regionRadius * 1.15,
-                        regionRadius * 2.75,
-                        spotDistance
-                    );
-
-                    penumbra = max(penumbra, regionPenumbra * active);
-                    umbra = max(umbra, regionUmbra * active);
-                    facularArea = max(facularArea, (surroundingFacula - regionPenumbra) * active);
+                    [unroll]
+                    for (int y = -1; y <= 1; y++)
+                    {
+                        [unroll]
+                        for (int x = -1; x <= 1; x++)
+                        {
+                            float3 offset = float3(x, y, z);
+                            float3 random = Hash33(cell + offset);
+                            float3 wander = sin(time * (0.6 + random.zxy * 0.8) + random.yzx * 6.2831853) * 0.18;
+                            float3 delta = offset + 0.5 + (random - 0.5) * 0.64 + wander - local;
+                            float distanceSquared = dot(delta, delta);
+                            cellBrightness = distanceSquared < nearest ? random.x : cellBrightness;
+                            second = min(second, max(nearest, distanceSquared));
+                            nearest = min(nearest, distanceSquared);
+                        }
+                    }
                 }
 
-                penumbra = saturate(penumbra);
-                umbra = saturate(umbra);
-                facularArea = saturate(facularArea);
+                return sqrt(float2(nearest, second));
             }
 
-            float3 RotateAroundY(float3 direction, float angle)
+            // Active regions (StarActivityState): each umbra wrapped in a filamentary penumbra, with
+            // bright faculae around them. Returns the brightness factor the regions apply to the
+            // photosphere, and the light of any flare going off in them. Work whose result is exactly
+            // nothing (an inactive region, a flare that is not lit, a pixel beyond a spot's faculae)
+            // is skipped.
+            float3 ActiveRegions(float3 starDirection, float mu, out float flare)
             {
-                float sine;
-                float cosine;
-                sincos(angle, sine, cosine);
-                return float3(
-                    direction.x * cosine - direction.z * sine,
-                    direction.y,
-                    direction.x * sine + direction.z * cosine
-                );
+                float3 factor = 1.0;
+                float facula = 0.0;
+                flare = 0.0;
+
+                [unroll]
+                for (int regionIndex = 0; regionIndex < ACTIVE_REGION_COUNT; regionIndex++)
+                {
+                    DiskRegion region = LoadDiskRegion(regionIndex);
+                    // Only the hemisphere around the region: the antipode projects onto the same
+                    // tangent point and would otherwise grow a ghost of every spot.
+                    float active = region.active * step(0.0, dot(starDirection, region.center));
+                    if (active <= 0.0)
+                    {
+                        continue;
+                    }
+
+                    float spotRadius = region.spotRadius;
+                    float3 fromRegion = starDirection - region.center * dot(starDirection, region.center);
+                    // Flares: when the loop over the region erupts or flares, two ribbons light up
+                    // along the line between its opposite polarities and drift apart as it fades.
+                    if (region.flare > 0.0)
+                    {
+                        float acrossLine = dot(fromRegion, region.east);
+                        float alongLine = dot(fromRegion, region.north);
+                        float separation = spotRadius * (0.3 + saturate((region.phase - 0.6) / 0.3) * 2.5);
+                        float ribbons = exp(-pow((abs(acrossLine) - separation) / (spotRadius * 0.45), 2.0))
+                            * exp(-pow(alongLine / (spotRadius * 1.6), 2.0));
+                        // The ribbons break into bright kernels along their length, and the whole
+                        // region glows while the flare lasts.
+                        float kernels = 0.6 + 0.4 * sin(alongLine / spotRadius * 9.0 + regionIndex * 2.3);
+                        float regionGlow = exp(-dot(fromRegion, fromRegion) / (spotRadius * spotRadius * 9.0)) * 0.35;
+                        flare += (ribbons * kernels + regionGlow) * region.flare * active;
+                    }
+
+                    [unroll]
+                    for (int spotIndex = 0; spotIndex < 2; spotIndex++)
+                    {
+                        // The following spot of a pair is smaller than the leading one.
+                        float radius = spotRadius * (spotIndex == 0 ? 1.0 : 0.7);
+                        float3 spotCenter = SpotCenter(region, spotIndex);
+                        float3 tangent = starDirection - spotCenter * dot(starDirection, spotCenter);
+                        float distanceToSpot = length(tangent);
+                        // Beyond 3.6 radii neither the spot nor its faculae change anything.
+                        if (distanceToSpot >= radius * 3.6)
+                        {
+                            continue;
+                        }
+
+                        if (distanceToSpot < radius * 1.25)
+                        {
+                            float angle = atan2(dot(tangent, region.north), dot(tangent, region.east));
+                            // Penumbral filaments radiate from the umbra like the spokes of a wheel.
+                            float filaments = 0.5 + 0.5 * sin(angle * 31.0 + sin(angle * 7.0 + region.randomZ * 6.28) * 2.0);
+                            float penumbra = (1.0 - smoothstep(radius * 0.95, radius * 1.25, distanceToSpot)) * active;
+                            float umbra = (1.0 - smoothstep(radius * 0.38, radius * 0.52, distanceToSpot)) * active;
+                            float3 penumbraFactor = lerp(1.0, float3(0.74, 0.66, 0.58) * lerp(0.88, 1.08, filaments), penumbra * _SpotStrength);
+                            float3 umbraFactor = lerp(1.0, float3(0.26, 0.17, 0.11), umbra * _SpotStrength);
+                            factor *= penumbraFactor * umbraFactor;
+                        }
+
+                        facula = max(facula, (1.0 - smoothstep(radius * 1.3, radius * 3.6, distanceToSpot)) * active);
+                    }
+                }
+
+                // Faculae stand out towards the limb, where they look past the darker photosphere.
+                float faculaVisibility = 1.0 - smoothstep(0.2, 0.75, mu);
+                return factor * (1.0 + facula * faculaVisibility * _FaculaStrength * 0.6);
             }
 
             Varyings Vert(Attributes input)
@@ -257,11 +246,9 @@ Shader "Observatorio/StarDetailURP"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-                VertexPositionInputs positionInputs = GetVertexPositionInputs(input.positionOS.xyz);
-                output.positionHCS = positionInputs.positionCS;
-                output.positionWS = positionInputs.positionWS;
-                output.positionOS = input.positionOS.xyz;
-                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz * MESH_INFLATION);
+                output.positionHCS = TransformWorldToHClip(positionWS);
+                output.positionWS = positionWS;
                 return output;
             }
 
@@ -269,89 +256,116 @@ Shader "Observatorio/StarDetailURP"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                float3 surfaceDirection = normalize(input.positionOS);
-                // The detail view is intentionally a short time-lapse: ordinary solar rotation
-                // is too slow to read in an inspection session. Convection remains faster than
-                // the active-region drift, preserving the layered movement of the reference.
-                float granulationPhase = _Time.y * (0.36 + _GranulationSpeed * 5.2)
-                    + _TimeSeed * 6.2831853;
-                float latitudeSquared = surfaceDirection.y * surfaceDirection.y;
-                float differentialRotation = _Time.y * (0.035 + _GranulationSpeed * 0.42)
-                    * (1.0 - latitudeSquared * 0.30) * (0.45 + _SurfaceMotion * 0.55)
-                    + _TimeSeed * 1.71;
-                float3 solarDirection = RotateAroundY(surfaceDirection, differentialRotation);
-                float darkLane;
-                float hotFilament;
-                float turbulentCell;
-                float granulation = SolarGranulation(
-                    solarDirection,
-                    granulationPhase,
-                    darkLane,
-                    hotFilament,
-                    turbulentCell
-                );
-                float penumbra;
-                float umbra;
-                float facularArea;
-                SolarActiveRegions(solarDirection, penumbra, umbra, facularArea);
 
-                // Intergranular lanes are only moderately cooler than the photosphere. Keeping
-                // this range subtle prevents the red "lava" appearance of the earlier version.
-                // Detail view deliberately uses a time-lapse contrast, closer to the reference
-                // than a scientific continuum image. Bloom then turns the hottest features into
-                // the animated plasma impression without another post-process.
-                float convectiveContrast = 0.18 + _ConvectionContrast * 0.25;
-                half3 laneColor = lerp(_BaseColor.rgb * 0.64, _CellColor.rgb, 0.42);
-                half3 photosphere = _BaseColor.rgb * lerp(
-                    1.0 - convectiveContrast,
-                    1.0 + convectiveContrast * 0.55,
-                    granulation
-                );
-                photosphere = lerp(photosphere, laneColor, darkLane * 0.70);
-                // The solar profile borrows the warm/dark turbulent contrast of the supplied
-                // fBm reference, evaluated from the 3D sphere direction so it stays continuous
-                // as the globe rotates instead of behaving like a screen-space quad.
-                half3 solarLane = half3(0.16, 0.008, 0.001);
-                half3 solarFire = half3(1.0, 0.46, 0.045);
-                photosphere = lerp(photosphere, solarLane, darkLane * _SolarStyle * 0.34);
-                photosphere = lerp(
-                    photosphere,
-                    solarFire,
-                    saturate(hotFilament * 0.60 + turbulentCell * 0.30) * _SolarStyle * 0.58
-                );
-                // Fast, small hot filaments make the flow perceptible without the full-screen
-                // raymarch used by the visual reference.
-                photosphere += _BaseColor.rgb * hotFilament
-                    * (0.075 + _Activity * 0.095) * _SurfaceMotion;
-                float penumbraOpacity = penumbra * (0.42 + _SpotStrength * 0.58);
-                float umbraOpacity = umbra * (0.65 + _SpotStrength * 0.35);
-                photosphere = lerp(photosphere, photosphere * 0.48, penumbraOpacity);
-                photosphere = lerp(photosphere, _BaseColor.rgb * 0.11, umbraOpacity);
-                float3 viewDirection = SafeNormalize(GetWorldSpaceViewDir(input.positionWS));
-                float mu = saturate(dot(normalize(input.normalWS), viewDirection));
-                float oneMinusMu = 1.0 - mu;
-                // Quadratic limb law for the HMI visible-continuum band. The observed solar
-                // coefficients are u=0.836 and v=-0.204; the property lets other star types
-                // soften the effect while keeping the Sun near the measured curve.
-                float limbU = 0.836 * _LimbDarkening;
-                float limbV = -0.204 * _LimbDarkening;
-                float limb = max(0.24, 1.0 - limbU - limbV + limbU * mu + limbV * mu * mu);
-                // Faculae brighten most clearly off-centre, rather than forming a uniform rim.
-                float faculaVisibility = smoothstep(0.20, 0.55, oneMinusMu)
-                    * (1.0 - smoothstep(0.78, 0.98, oneMinusMu));
-                float faculae = facularArea * _FaculaStrength * faculaVisibility;
-                float chromosphere = pow(oneMinusMu, 14.0) * _ChromosphereStrength
-                    * (0.55 + _Activity * 0.45);
+                // Exact sphere: the object's origin and its uniform scale (a unit-diameter mesh).
+                float4x4 objectToWorld = GetObjectToWorldMatrix();
+                float3 center = objectToWorld._m03_m13_m23;
+                float radius = 0.5 * length(objectToWorld._m00_m10_m20);
+                float3 rayOrigin = GetCameraPositionWS();
+                float3 rayDirection = normalize(input.positionWS - rayOrigin);
+                float3 toCenter = center - rayOrigin;
+                float along = dot(toCenter, rayDirection);
+                float3 miss = toCenter - rayDirection * along;
+                float inside = radius * radius - dot(miss, miss);
+                clip(inside);
+                float3 hit = rayOrigin + rayDirection * (along - sqrt(max(inside, 0.0)));
+                float3 normalWS = (hit - center) / radius;
+                float mu = saturate(-dot(normalWS, rayDirection));
+                // Limb darkening averaged over the pixel: on a small disk the edge pixels would
+                // otherwise sample only the darkest sliver of the limb and form a dotted ring.
+                float impact = length(miss) / radius;
+                float innerImpact = max(impact - 0.5 * fwidth(impact), 0.0);
+                float pixelMu = sqrt(saturate(1.0 - innerImpact * innerImpact));
 
-                half3 emittedColor = photosphere * limb;
-                half3 plasmaColor = lerp(_BaseColor.rgb, half3(1.0, 0.18, 0.025), 0.62);
-                plasmaColor = lerp(plasmaColor, half3(1.0, 0.26, 0.012), _SolarStyle);
-                emittedColor += plasmaColor * hotFilament
-                    * (0.18 + _Activity * 0.34) * limb * _SurfaceMotion
-                    * (1.0 + _SolarStyle * 0.72);
-                emittedColor += _BaseColor.rgb * (faculae * limb * 0.18);
-                emittedColor += _RimColor.rgb * chromosphere;
-                return half4(emittedColor * _EmissionStrength, 1.0);
+                // A short time-lapse: the star turns once every ten minutes or so, and its granules
+                // live for seconds instead of the Sun's ten minutes.
+                float time = _Time.y * _SurfaceMotion;
+                float3 surfaceDirection = normalize(mul((float3x3)GetWorldToObjectMatrix(), normalWS));
+                float spin = StarSpin(time, _TimeSeed);
+                float3 starDirection = SpinAroundPole(surfaceDirection, spin);
+
+                // Convection. Cells finer than the pixels showing them fade to their average, so the
+                // surface never shimmers while the star is small (approach, or the Sun in the sky).
+                float3 granulePoint = starDirection * _GranulationScale + _TimeSeed * 37.0;
+                float cellsPerPixel = length(fwidth(granulePoint));
+                float resolved = 1.0 - smoothstep(0.3, 0.7, cellsPerPixel);
+                // A gentle warp bends the lanes and varies the cell sizes, as real convection does;
+                // an unwarped Voronoi diagram reads as a tiled, cracked glaze.
+                float3 warpedPoint = granulePoint
+                    + sin(granulePoint.yzx * 0.9 + time * 0.02) * 0.45
+                    + sin(granulePoint.zxy * 2.3 + 1.7) * 0.18;
+                // Few, huge cells (red supergiants) have broad, fuzzy lanes; the Sun's are narrow.
+                float giantCells = 1.0 - saturate((_GranulationScale - 4.0) / 16.0);
+                // Soft lanes and domed cells, as a telescope resolves them. The terms average to
+                // zero, so fading unresolved cells keeps the mean brightness; cells too small to
+                // show at all (the approach, the Sun in the sky) skip the cell search.
+                float convection = 0.0;
+                if (resolved > 0.0)
+                {
+                    float cellBrightness;
+                    float2 granule = Granules(warpedPoint, time * _GranulationSpeed * 6.2831853, cellBrightness);
+                    float lane = 1.0 - smoothstep(0.0, lerp(0.22, 0.38, giantCells), granule.y - granule.x);
+                    float dome = 1.0 - smoothstep(0.0, 0.85, granule.x);
+                    convection = dome * 0.9 + (cellBrightness - 0.5) * 0.6 - lane * 0.7 - 0.1;
+                }
+                // Mesogranulation: a slower, broader brightening that keeps the cells from tiling,
+                // and on supergiants the blotchy structure of their few giant cells.
+                float mottle = ValueNoise(granulePoint * 0.23 + time * 0.004) - 0.5;
+                // Seen edge-on near the limb the cells lose contrast and crowd together.
+                float contrast = _ConvectionContrast * lerp(0.35, 1.0, smoothstep(0.05, 0.5, mu));
+                float surface = 1.0 + (convection * resolved * lerp(1.0, 0.75, giantCells) + mottle * lerp(0.5, 1.2, giantCells)) * contrast;
+                // The facular network: bright magnetic lanes around supergranules, which only stand
+                // out towards the limb.
+                float network = pow(1.0 - abs(ValueNoise(granulePoint * 0.06 + 7.0) * 2.0 - 1.0), 6.0);
+                surface += network * (1.0 - mu) * (1.0 - mu) * _FaculaStrength * 0.25;
+
+                // Temperature fluctuations shift the colour too: rising cells are hotter and bluer,
+                // the lanes cooler and redder.
+                float3 surfaceColor = pow(max(surface, 0.05), float3(0.85, 1.0, 1.2));
+                // Activity keeps its own clock, so its pace can be tuned without changing the rotation.
+                float activityTime = time * _ActivitySpeed;
+                float flare;
+                surfaceColor *= ActiveRegions(starDirection, mu, flare);
+
+                // Limb darkening with a power law (Hestroffer 1997). At the limb the light escapes
+                // from higher, cooler layers, so it dims most in blue and the rim turns red-orange.
+                float3 limbCoefficient = min(_LimbDarkening * float3(0.86, 1.0, 1.12), 0.97);
+                float3 limb = 1.0 - limbCoefficient * (1.0 - pow(pixelMu, 0.6));
+
+                half3 emitted = _BaseColor.rgb * _EmissionStrength * limb * surfaceColor;
+                // Flare ribbons are chromospheric plasma far hotter than the photosphere: white light
+                // added on top, bright enough to bloom.
+                emitted += half3(1.0, 0.93, 0.8) * (flare * _FlareStrength * _FlareBrightness * _EmissionStrength * 2.5);
+
+                // Prominences and loops standing between the viewer and the disk, traced in 3D up
+                // to the surface. In white light they would vanish against the photosphere; shown
+                // as H-alpha shows them, dark filaments with a faint glow, they can be followed as
+                // they rotate from the disk to the limb, where StarCoronaURP lights them up.
+                float pixel = max(fwidth(impact), 1e-4);
+                if (_EruptionStrength > 0.001)
+                {
+                    float3x3 worldToObject = (float3x3)GetWorldToObjectMatrix();
+                    float3 origin = SpinAroundPole(mul(worldToObject, rayOrigin - center) * 2.0, spin);
+                    float3 direction = normalize(SpinAroundPole(mul(worldToObject, rayDirection), spin));
+                    float surfaceDistance = (along - sqrt(max(inside, 0.0))) / radius;
+                    float plasma = 0.0;
+                    float core = 0.0;
+                    float loopFlare = 0.0;
+                    float ejecta = 0.0;
+                    // Against the disk the threads merge into one soft filament; drawn one by one
+                    // they read as scratches on the photosphere.
+                    ActivityLook look = MakeActivityLook(_ProminenceSize, _StrandThickness, 0.0, _EruptionRate, _ProminenceSiteCount);
+                    AccumulateStarActivity(origin, direction, surfaceDistance, pixel, saturate(1.5 - pixel * 80.0),
+                        activityTime, look, plasma, core, loopFlare, ejecta);
+                    // Flares show on the disk only as the ribbons above: a thin loop flashing in
+                    // front of the photosphere reads as a scratch, not as plasma. The absorption
+                    // saturates, so the densest filament is never darker than _FilamentDarkness.
+                    float filament = 1.0 - exp(-plasma * _EruptionStrength);
+                    emitted *= 1.0 - filament * _FilamentDarkness;
+                    emitted += _ChromosphereColor.rgb * (filament * _ProminenceBrightness * 0.06);
+                }
+
+                return half4(emitted, 1.0);
             }
             ENDHLSL
         }
