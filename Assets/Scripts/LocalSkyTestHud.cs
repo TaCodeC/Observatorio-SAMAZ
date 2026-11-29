@@ -567,8 +567,8 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         float inner = width - inset * 2f;
         const float HeaderTop = 20f;
         const float HeaderHeight = 64f;
-        const float BackWidth = 250f;
-        const float RestartWidth = 330f;
+        const float BackWidth = 220f;
+        const float RestartWidth = 390f;
         Text title = CreateText("Acts Title", view, style.TitleSize - 4, FontStyle.Bold, TextAnchor.MiddleLeft, UiTheme.Accent);
         SetTopRect(title.rectTransform, inset, HeaderTop, inner - BackWidth - RestartWidth - 40f, HeaderHeight);
         title.text = "Elige un acto";
@@ -760,7 +760,8 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
 
             if (countText != null)
             {
-                countText.text = done >= total ? "¡Completo!" : $"{done} de {total} misiones";
+                // Short: the cells are narrow and the letters stay big.
+                countText.text = done >= total ? "¡Completo!" : $"{done} de {total}";
                 countText.color = open ? UiTheme.TextOnGold : MutedTextColor;
             }
         }
