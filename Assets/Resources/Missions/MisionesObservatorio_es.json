@@ -1,12 +1,20 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "language": "es-MX",
-  "reviewStatus": "Borrador para revisión: textos para niñas y niños de unos 10 años.",
-  "finalMessage": "¡Completaste todas las misiones del observatorio! Ya sabes leer el cielo como una gran exploradora o un gran explorador.",
-  "chapters": [
+  "reviewStatus": "Borrador para revisión: textos para niñas y niños de unos 10 años. Cada acto ocurre en una noche del año en que se ven sus figuras.",
+  "finalMessage": "¡Completaste todos los actos del observatorio! Ya conoces el cielo de los griegos, de los mexicas y de los mayas, y a quienes lo estudian hoy en México.",
+  "acts": [
     {
       "id": "primeros-pasos",
       "title": "Primeros pasos",
+      "group": "general",
+      "summary": "Aprende a buscar, a acercarte, a leer las tarjetas y a mover el reloj del cielo.",
+      "sky": {
+        "month": 2,
+        "day": 15,
+        "hour": 21,
+        "minute": 0
+      },
       "missions": [
         {
           "id": "polaris",
@@ -32,12 +40,27 @@
           "title": "¿Qué figura es?",
           "instruction": "Apunta a una constelación hasta que aparezca su tarjeta. Léela o escúchala.",
           "success": "Hay ochenta y ocho constelaciones en todo el cielo."
+        },
+        {
+          "id": "gira-el-cielo",
+          "kind": "time",
+          "title": "El cielo gira",
+          "instruction": "Abre la página «Hora» del menú y aprieta «Avanzar». Deja correr el reloj dos horas y mira cómo se mueven las estrellas.",
+          "success": "¡Así se mueve el cielo! En realidad es la Tierra la que gira. Solo la Estrella Polar se queda casi quieta."
         }
       ]
     },
     {
-      "id": "figuras",
-      "title": "Figuras del cielo",
+      "id": "gran-cazador",
+      "title": "El gran cazador",
+      "group": "general",
+      "summary": "Orión, sus perros y la liebre: las historias griegas del cielo de invierno.",
+      "sky": {
+        "month": 2,
+        "day": 15,
+        "hour": 21,
+        "minute": 0
+      },
       "missions": [
         {
           "id": "orion",
@@ -56,35 +79,14 @@
           "success": "¡Dibujaste a Orión! Ahora ves al cazador completo."
         },
         {
-          "id": "osa-mayor",
-          "kind": "constellation",
-          "code": "UMa",
-          "title": "La Osa Mayor",
-          "instruction": "Busca la Osa Mayor. Siete de sus estrellas forman un cazo, como una cuchara grande.",
-          "success": "Si sigues el borde del cazo llegas a la Estrella Polar."
+          "id": "mito-orion",
+          "kind": "learn",
+          "code": "Ori",
+          "tab": "griega",
+          "title": "El cazador presumido",
+          "instruction": "Apunta a Orión hasta que aparezca su tarjeta y abre la pestaña «Griegos». Lee o escucha su historia.",
+          "success": "Orión y el Escorpión nunca están juntos en el cielo: cuando uno sale, el otro se esconde."
         },
-        {
-          "id": "traza-casiopea",
-          "kind": "trace",
-          "code": "Cas",
-          "title": "Dibuja a Casiopea",
-          "instruction": "Casiopea es una reina. Sus cinco estrellas forman una W. ¡Únelas!",
-          "success": "¡Excelente trazo! Casiopea gira alrededor de la Estrella Polar."
-        },
-        {
-          "id": "sirio",
-          "kind": "star",
-          "hip": 32349,
-          "title": "La más brillante",
-          "instruction": "Busca a Sirio, la estrella más brillante de la noche. Está en el Can Mayor.",
-          "success": "Sirio brilla tanto porque está muy cerca de nosotros."
-        }
-      ]
-    },
-    {
-      "id": "colores",
-      "title": "Estrellas de colores",
-      "missions": [
         {
           "id": "betelgeuse",
           "kind": "zoom",
@@ -102,18 +104,403 @@
           "success": "Las estrellas azules son las más calientes de todas."
         },
         {
+          "id": "sirio",
+          "kind": "star",
+          "hip": 32349,
+          "title": "La más brillante",
+          "instruction": "Busca a Sirio, la estrella más brillante de la noche. Está en el Can Mayor.",
+          "success": "Sirio brilla tanto porque está muy cerca de nosotros."
+        },
+        {
+          "id": "can-mayor",
+          "kind": "constellation",
+          "code": "CMa",
+          "title": "El perro grande",
+          "instruction": "Sirio es el ojo del Can Mayor, uno de los perros de Orión. Sigue la guía y dibuja al perro.",
+          "success": "El Can Mayor corre detrás de la Liebre, a los pies de Orión."
+        },
+        {
+          "id": "procion",
+          "kind": "star",
+          "hip": 37279,
+          "title": "Antes del perro",
+          "instruction": "Busca a Proción, la estrella más brillante del Can Menor. Su nombre quiere decir «antes del perro», porque sale un poco antes que Sirio.",
+          "success": "Proción, Sirio y Betelgeuse forman un gran triángulo: el Triángulo de Invierno."
+        },
+        {
+          "id": "liebre",
+          "kind": "constellation",
+          "code": "Lep",
+          "title": "La liebre",
+          "instruction": "Debajo de los pies de Orión se esconde la Liebre. Sigue la guía para dibujarla.",
+          "success": "Su estrella Arneb quiere decir «liebre» en árabe."
+        }
+      ]
+    },
+    {
+      "id": "toro-y-gemelos",
+      "title": "El toro y los gemelos",
+      "group": "general",
+      "summary": "Un toro que nada en el mar, dos gemelos inseparables y un cochero con su cabrita.",
+      "sky": {
+        "month": 1,
+        "day": 20,
+        "hour": 21,
+        "minute": 0
+      },
+      "missions": [
+        {
           "id": "aldebaran",
           "kind": "zoom",
           "hip": 21421,
           "title": "El ojo del Toro",
           "instruction": "Acércate a Aldebarán, el ojo naranja de Tauro.",
           "success": "El color de una estrella nos dice qué tan caliente está."
+        },
+        {
+          "id": "tauro",
+          "kind": "constellation",
+          "code": "Tau",
+          "title": "El toro",
+          "instruction": "Sigue la guía para dibujar a Tauro. Aldebarán es su ojo rojo.",
+          "success": "Los griegos solo dibujaban la mitad delantera del toro."
+        },
+        {
+          "id": "mito-tauro",
+          "kind": "learn",
+          "code": "Tau",
+          "tab": "griega",
+          "title": "Zeus convertido en toro",
+          "instruction": "Apunta a Tauro hasta que aparezca su tarjeta y abre la pestaña «Griegos». Lee o escucha su historia.",
+          "success": "En el mito, la otra mitad del toro va bajo el agua."
+        },
+        {
+          "id": "pleyades",
+          "kind": "star",
+          "hip": 17702,
+          "title": "Las siete hermanas",
+          "instruction": "Busca las Pléyades, en el lomo del toro: un grupito de estrellas muy juntas. Apunta a Alcíone, la más brillante.",
+          "success": "Las Pléyades tienen más de mil estrellas; a simple vista se ven seis o siete."
+        },
+        {
+          "id": "geminis",
+          "kind": "constellation",
+          "code": "Gem",
+          "title": "Los gemelos",
+          "instruction": "Busca a Géminis: dos filas de estrellas, como dos hermanos tomados de la mano. Sigue la guía.",
+          "success": "Las cabezas de los gemelos son Cástor y Pólux."
+        },
+        {
+          "id": "polux",
+          "kind": "star",
+          "hip": 37826,
+          "title": "El gemelo inmortal",
+          "instruction": "Busca a Pólux, la más brillante de las dos cabezas de Géminis.",
+          "success": "Pólux es una gigante naranja."
+        },
+        {
+          "id": "mito-geminis",
+          "kind": "learn",
+          "code": "Gem",
+          "tab": "griega",
+          "title": "Hermanos para siempre",
+          "instruction": "Apunta a Géminis hasta que aparezca su tarjeta y abre la pestaña «Griegos». Lee o escucha su historia.",
+          "success": "Por cariño a su hermano, Pólux compartió con él su inmortalidad."
+        },
+        {
+          "id": "cochero",
+          "kind": "constellation",
+          "code": "Aur",
+          "title": "El cochero",
+          "instruction": "Busca al Cochero, un pentágono de estrellas arriba de Orión. Su estrella más brillante es Capella. Sigue la guía.",
+          "success": "Capella quiere decir «la cabrita». ¡Parece una sola estrella, pero son cuatro!"
         }
       ]
     },
     {
-      "id": "mexica",
+      "id": "familia-andromeda",
+      "title": "La familia de Andrómeda",
+      "group": "general",
+      "summary": "Una reina presumida, una princesa, un héroe, un caballo con alas y un monstruo marino.",
+      "sky": {
+        "month": 11,
+        "day": 15,
+        "hour": 21,
+        "minute": 0
+      },
+      "missions": [
+        {
+          "id": "traza-casiopea",
+          "kind": "trace",
+          "code": "Cas",
+          "title": "Dibuja a Casiopea",
+          "instruction": "Casiopea es una reina. Sus cinco estrellas forman una W. ¡Únelas!",
+          "success": "¡Excelente trazo! Casiopea gira alrededor de la Estrella Polar."
+        },
+        {
+          "id": "mito-casiopea",
+          "kind": "learn",
+          "code": "Cas",
+          "tab": "griega",
+          "title": "La reina de cabeza",
+          "instruction": "Apunta a Casiopea hasta que aparezca su tarjeta y abre la pestaña «Griegos». Lee o escucha su historia.",
+          "success": "Casiopea da vueltas alrededor de la Estrella Polar: a veces está de cabeza."
+        },
+        {
+          "id": "cefeo",
+          "kind": "constellation",
+          "code": "Cep",
+          "title": "El rey Cefeo",
+          "instruction": "Junto a Casiopea está su esposo, el rey Cefeo. Su figura parece una casita. Sigue la guía.",
+          "success": "Cefeo levanta los brazos, pidiendo ayuda para su hija."
+        },
+        {
+          "id": "andromeda",
+          "kind": "constellation",
+          "code": "And",
+          "title": "La princesa",
+          "instruction": "Busca a Andrómeda, la hija de Cefeo y Casiopea. Sigue la guía para dibujarla.",
+          "success": "Andrómeda empieza en una esquina del gran cuadrado de Pegaso."
+        },
+        {
+          "id": "mito-andromeda",
+          "kind": "learn",
+          "code": "And",
+          "tab": "griega",
+          "title": "La princesa y el monstruo",
+          "instruction": "Apunta a Andrómeda hasta que aparezca su tarjeta y abre la pestaña «Griegos». Lee o escucha su historia.",
+          "success": "Perseo venció al monstruo y salvó a Andrómeda."
+        },
+        {
+          "id": "perseo",
+          "kind": "constellation",
+          "code": "Per",
+          "title": "El héroe",
+          "instruction": "Busca a Perseo, el héroe que salvó a Andrómeda. Sigue la guía.",
+          "success": "Perseo está en el cielo junto a la princesa que rescató."
+        },
+        {
+          "id": "algol",
+          "kind": "star",
+          "hip": 14576,
+          "title": "La estrella que parpadea",
+          "instruction": "Busca a Algol, en Perseo. Cada casi tres días se apaga un poco y vuelve a brillar.",
+          "success": "Algol baja de brillo porque una estrella compañera pasa delante de ella."
+        },
+        {
+          "id": "pegaso",
+          "kind": "constellation",
+          "code": "Peg",
+          "title": "El caballo con alas",
+          "instruction": "Busca el gran cuadrado de Pegaso: cuatro estrellas que forman el cuerpo del caballo. Sigue la guía.",
+          "success": "Según el mito, Pegaso nació de Medusa cuando Perseo la venció."
+        },
+        {
+          "id": "mito-pegaso",
+          "kind": "learn",
+          "code": "Peg",
+          "tab": "griega",
+          "title": "El caballo de Belerofonte",
+          "instruction": "Apunta a Pegaso hasta que aparezca su tarjeta y abre la pestaña «Griegos». Lee o escucha su historia.",
+          "success": "De una patada, Pegaso hizo brotar un manantial en el monte Helicón."
+        },
+        {
+          "id": "ballena",
+          "kind": "constellation",
+          "code": "Cet",
+          "title": "El monstruo marino",
+          "instruction": "Abajo, hacia el sur, nada la Ballena: el monstruo del mito. Sigue la guía.",
+          "success": "¡Ya conoces a toda la familia de Andrómeda!"
+        }
+      ]
+    },
+    {
+      "id": "noches-de-verano",
+      "title": "Noches de verano",
+      "group": "general",
+      "summary": "La lira de Orfeo, un cisne, el águila de Zeus, Hércules y el alacrán que venció a Orión.",
+      "sky": {
+        "month": 8,
+        "day": 15,
+        "hour": 21,
+        "minute": 0
+      },
+      "missions": [
+        {
+          "id": "vega",
+          "kind": "star",
+          "hip": 91262,
+          "title": "La estrella de la lira",
+          "instruction": "Busca a Vega, una estrella blanca muy brillante, casi encima de tu cabeza.",
+          "success": "Vega está a unos 25 años luz. ¡Dentro de unos 12 mil años será la estrella polar!"
+        },
+        {
+          "id": "lira",
+          "kind": "constellation",
+          "code": "Lyr",
+          "title": "La lira de Orfeo",
+          "instruction": "Sigue la guía para dibujar la Lira, un instrumento de cuerdas.",
+          "success": "Es pequeña, pero tiene una de las estrellas más brillantes del cielo."
+        },
+        {
+          "id": "mito-lira",
+          "kind": "learn",
+          "code": "Lyr",
+          "tab": "griega",
+          "title": "La música de Orfeo",
+          "instruction": "Apunta a la Lira hasta que aparezca su tarjeta y abre la pestaña «Griegos». Lee o escucha su historia.",
+          "success": "La música de Orfeo era tan bonita que hasta las piedras la escuchaban."
+        },
+        {
+          "id": "cisne",
+          "kind": "constellation",
+          "code": "Cyg",
+          "title": "El cisne",
+          "instruction": "Busca al Cisne volando sobre la Vía Láctea: parece una gran cruz. Sigue la guía.",
+          "success": "En su cola brilla Deneb, que quiere decir «cola»."
+        },
+        {
+          "id": "aguila",
+          "kind": "constellation",
+          "code": "Aql",
+          "title": "El águila de Zeus",
+          "instruction": "Busca al Águila. Su estrella más brillante es Altair. Sigue la guía.",
+          "success": "Vega, Deneb y Altair forman el Triángulo de Verano."
+        },
+        {
+          "id": "hercules",
+          "kind": "constellation",
+          "code": "Her",
+          "title": "El héroe arrodillado",
+          "instruction": "Entre Vega y la Corona Boreal está Hércules, el héroe más fuerte. Sigue la guía.",
+          "success": "Hércules está arrodillado sobre el Dragón."
+        },
+        {
+          "id": "escorpion",
+          "kind": "constellation",
+          "code": "Sco",
+          "title": "El alacrán",
+          "instruction": "Abajo, hacia el sur, busca al Escorpión: tiene tenazas, cuerpo y una cola curva. Sigue la guía.",
+          "success": "¡Escorpio sí se parece a lo que es: un alacrán!"
+        },
+        {
+          "id": "antares",
+          "kind": "zoom",
+          "hip": 80763,
+          "title": "El corazón del alacrán",
+          "instruction": "Acércate a Antares, el corazón rojo del Escorpión.",
+          "success": "Antares es una supergigante roja: en el lugar del Sol, llegaría hasta los asteroides."
+        },
+        {
+          "id": "mito-escorpion",
+          "kind": "learn",
+          "code": "Sco",
+          "tab": "griega",
+          "title": "El alacrán y el cazador",
+          "instruction": "Apunta al Escorpión hasta que aparezca su tarjeta y abre la pestaña «Griegos». Lee o escucha su historia.",
+          "success": "Cuando el Escorpión sale, Orión se esconde."
+        }
+      ]
+    },
+    {
+      "id": "osos-y-dragon",
+      "title": "Osos, dragón y león",
+      "group": "general",
+      "summary": "Dos osas que giran alrededor del polo, el dragón de las manzanas de oro, un león y una corona.",
+      "sky": {
+        "month": 4,
+        "day": 15,
+        "hour": 22,
+        "minute": 0
+      },
+      "missions": [
+        {
+          "id": "osa-mayor",
+          "kind": "constellation",
+          "code": "UMa",
+          "title": "La Osa Mayor",
+          "instruction": "Busca la Osa Mayor. Siete de sus estrellas forman un cazo, como una cuchara grande.",
+          "success": "Si sigues el borde del cazo llegas a la Estrella Polar."
+        },
+        {
+          "id": "mito-osa-mayor",
+          "kind": "learn",
+          "code": "UMa",
+          "tab": "griega",
+          "title": "Calisto, la osa",
+          "instruction": "Apunta a la Osa Mayor hasta que aparezca su tarjeta y abre la pestaña «Griegos». Lee o escucha su historia.",
+          "success": "Calisto y su hijo Arcas están juntos en el cielo."
+        },
+        {
+          "id": "osa-menor",
+          "kind": "constellation",
+          "code": "UMi",
+          "title": "La osa pequeña",
+          "instruction": "Busca la Osa Menor: la Estrella Polar está en la punta de su cola. Sigue la guía.",
+          "success": "Los marineros fenicios se guiaban con la Osa Menor."
+        },
+        {
+          "id": "dragon",
+          "kind": "constellation",
+          "code": "Dra",
+          "title": "El dragón",
+          "instruction": "Entre las dos osas se enrosca el Dragón. Es largo y tenue: sigue la guía con paciencia.",
+          "success": "Su estrella Thuban fue la estrella polar hace unos cinco mil años."
+        },
+        {
+          "id": "arturo",
+          "kind": "star",
+          "hip": 69673,
+          "title": "El guardián de la osa",
+          "instruction": "Sigue la curva del mango de la Osa Mayor hasta una estrella naranja muy brillante: Arturo.",
+          "success": "Arturo es la estrella más brillante de la mitad norte del cielo."
+        },
+        {
+          "id": "boyero",
+          "kind": "constellation",
+          "code": "Boo",
+          "title": "El boyero",
+          "instruction": "Arturo es parte del Boyero, que parece un papalote. Sigue la guía.",
+          "success": "El Boyero sigue a la Osa Mayor alrededor del polo."
+        },
+        {
+          "id": "corona",
+          "kind": "constellation",
+          "code": "CrB",
+          "title": "La corona de Ariadna",
+          "instruction": "Junto al Boyero hay un semicírculo de estrellas: la Corona Boreal. Sigue la guía.",
+          "success": "Su estrella más brillante se llama Gema, que quiere decir «joya»."
+        },
+        {
+          "id": "leon",
+          "kind": "constellation",
+          "code": "Leo",
+          "title": "El león",
+          "instruction": "Busca a Leo: su cabeza parece un signo de interrogación al revés. Sigue la guía.",
+          "success": "El corazón del león es Régulo, «el pequeño rey»."
+        },
+        {
+          "id": "mito-leon",
+          "kind": "learn",
+          "code": "Leo",
+          "tab": "griega",
+          "title": "El león de Nemea",
+          "instruction": "Apunta a Leo hasta que aparezca su tarjeta y abre la pestaña «Griegos». Lee o escucha su historia.",
+          "success": "Vencer al león de Nemea fue el primero de los doce trabajos de Hércules."
+        }
+      ]
+    },
+    {
+      "id": "cielo-mexica",
       "title": "El cielo de los mexicas",
+      "group": "mexicano",
+      "summary": "El mercado, los palos del fuego, el juego de pelota y el pan torcido.",
+      "sky": {
+        "month": 2,
+        "day": 15,
+        "hour": 21,
+        "minute": 0
+      },
       "missions": [
         {
           "id": "cielo-mexica",
@@ -155,12 +542,37 @@
           "title": "El juego de pelota",
           "instruction": "Busca Citlaltlachtli, la cancha del juego de pelota de las estrellas. Se cree que estaba en Géminis.",
           "success": "Los mexicas imaginaban un juego de pelota entre las estrellas."
+        },
+        {
+          "id": "xonecuilli",
+          "kind": "figure",
+          "code": "Mex-Xonecuilli",
+          "title": "El pan torcido",
+          "instruction": "Busca Xonecuilli: siete estrellas en forma de S, como un pan torcido. Muchos creen que es la Osa Menor.",
+          "success": "Todavía se discute qué estrellas eran: ¡el cielo también guarda misterios!"
+        },
+        {
+          "id": "lee-xonecuilli",
+          "kind": "learn",
+          "code": "Mex-Xonecuilli",
+          "tab": "mexica",
+          "title": "¿Osa Menor o Cruz del Sur?",
+          "instruction": "Apunta a Xonecuilli y lee o escucha lo que cuentan los cronistas.",
+          "success": "¡Muy bien! Ya conoces el cielo de los mexicas."
         }
       ]
     },
     {
-      "id": "maya",
+      "id": "cielo-maya",
       "title": "El cielo de los mayas",
+      "group": "mexicano",
+      "summary": "La tortuga, las tres piedras del fogón, Siete Guacamaya y el cascabel.",
+      "sky": {
+        "month": 2,
+        "day": 15,
+        "hour": 22,
+        "minute": 0
+      },
       "missions": [
         {
           "id": "cielo-maya",
@@ -179,6 +591,23 @@
           "success": "Esa tortuga está pintada en los murales de Bonampak, en Chiapas."
         },
         {
+          "id": "lee-tortuga",
+          "kind": "learn",
+          "code": "Maya-Ak",
+          "tab": "maya",
+          "title": "La tortuga de Bonampak",
+          "instruction": "Apunta a Áak y lee o escucha su historia en la pestaña «Mayas».",
+          "success": "En muchas cocinas mayas todavía se cocina sobre tres piedras."
+        },
+        {
+          "id": "oxib-xkub",
+          "kind": "figure",
+          "code": "Maya-OxibXkub",
+          "title": "Las tres piedras del fogón",
+          "instruction": "Busca Oxib' Xk'ub', las tres piedras del fogón: un triángulo de estrellas junto al Cinturón de Orión.",
+          "success": "En medio del fogón está la Nebulosa de Orión: sería el humo del fuego."
+        },
+        {
           "id": "traza-wuqub-kaqix",
           "kind": "trace",
           "code": "Maya-WuqubKaqix",
@@ -193,6 +622,121 @@
           "title": "El cascabel",
           "instruction": "Busca Tzab, el cascabel de la víbora: son las mismas estrellas que el mercado mexica.",
           "success": "¡Completaste el cielo maya!"
+        }
+      ]
+    },
+    {
+      "id": "verano-mesoamericano",
+      "title": "El alacrán y el camino blanco",
+      "group": "mexicano",
+      "summary": "El alacrán de estrellas de mexicas y mayas, el camino al inframundo y una foto del centro de la galaxia.",
+      "sky": {
+        "month": 8,
+        "day": 15,
+        "hour": 21,
+        "minute": 0
+      },
+      "missions": [
+        {
+          "id": "colotl",
+          "kind": "figure",
+          "code": "Mex-Colotl",
+          "title": "Citlalcolotl, el alacrán",
+          "instruction": "Busca Colotl, el alacrán de estrellas de los mexicas, hacia el sur.",
+          "success": "¡Mexicas y griegos vieron un alacrán en las mismas estrellas!"
+        },
+        {
+          "id": "lee-colotl",
+          "kind": "learn",
+          "code": "Mex-Colotl",
+          "tab": "mexica",
+          "title": "La cara del alacrán",
+          "instruction": "Apunta a Colotl y lee o escucha lo que contaron los informantes de Sahagún.",
+          "success": "Citlalcolotl quiere decir «alacrán de estrellas»."
+        },
+        {
+          "id": "sinaan-ek",
+          "kind": "figure",
+          "code": "Maya-SinaanEk",
+          "title": "Sinaan Ek', la estrella alacrán",
+          "instruction": "Ahora mira el mismo alacrán con ojos mayas: busca Sinaan Ek'.",
+          "success": "En el Códice de París aparece un alacrán colgado de la banda del cielo."
+        },
+        {
+          "id": "camino-xibalba",
+          "kind": "learn",
+          "code": "Sgr",
+          "tab": "maya",
+          "title": "El camino al inframundo",
+          "instruction": "Apunta a Sagitario, donde la Vía Láctea se parte en dos, y abre la pestaña «Mayas».",
+          "success": "Para los mayas esa grieta oscura podía ser el camino a Xibalbá."
+        },
+        {
+          "id": "hoyo-negro",
+          "kind": "learn",
+          "code": "Sgr",
+          "tab": "mexico-hoy",
+          "title": "Una foto desde Puebla",
+          "instruction": "Apunta a Sagitario hasta que aparezca su tarjeta y abre la pestaña «México hoy».",
+          "success": "Un telescopio mexicano ayudó a tomar la primera imagen del agujero negro de nuestra galaxia."
+        }
+      ]
+    },
+    {
+      "id": "mexico-hoy",
+      "title": "México bajo las estrellas",
+      "group": "mexicano",
+      "summary": "Lo que se descubrió desde Tonantzintla y las estrellas que hoy llevan nombres de México.",
+      "sky": {
+        "month": 1,
+        "day": 20,
+        "hour": 21,
+        "minute": 0
+      },
+      "missions": [
+        {
+          "id": "haro-orion",
+          "kind": "learn",
+          "code": "Ori",
+          "tab": "mexico-hoy",
+          "title": "Chorros de estrellas nacientes",
+          "instruction": "Apunta a Orión hasta que aparezca su tarjeta y abre la pestaña «México hoy».",
+          "success": "Los objetos Herbig-Haro llevan el apellido de un astrónomo mexicano: Guillermo Haro."
+        },
+        {
+          "id": "estrellas-rafaga",
+          "kind": "learn",
+          "code": "Tau",
+          "tab": "mexico-hoy",
+          "title": "Estrellas que estornudan luz",
+          "instruction": "Apunta a Tauro hasta que aparezca su tarjeta y abre la pestaña «México hoy».",
+          "success": "Guillermo Haro las estudió desde Tonantzintla, en Puebla."
+        },
+        {
+          "id": "tonatiuh",
+          "kind": "star",
+          "hip": 58952,
+          "title": "Una estrella llamada Tonatiuh",
+          "instruction": "Busca Tonatiuh, una estrella tenue hacia el norte, no muy lejos de la Estrella Polar. Tiene un planeta gigante llamado Meztli.",
+          "success": "Una sociedad astronómica de Morelos propuso su nombre."
+        },
+        {
+          "id": "tonatiuh-meztli",
+          "kind": "learn",
+          "code": "Cam",
+          "tab": "mexico-hoy",
+          "title": "Tonatiuh y Meztli",
+          "instruction": "Apunta a la Jirafa hasta que aparezca su tarjeta y abre la pestaña «México hoy».",
+          "success": "Tonatiuh y Meztli se llaman como el Sol y la Luna de los mexicas."
+        },
+        {
+          "id": "axolotl",
+          "kind": "learn",
+          "code": "Cet",
+          "tab": "mexico-hoy",
+          "title": "Una estrella llamada Axólotl",
+          "instruction": "Apunta a la Ballena hasta que aparezca su tarjeta y abre la pestaña «México hoy».",
+          "success": "Axólotl y Xólotl son nombres propuestos desde México."
         }
       ]
     }

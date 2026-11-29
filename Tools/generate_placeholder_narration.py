@@ -58,7 +58,7 @@ EXTRA_ITEMS = {
 
 def mission_items(document):
     """Yields (clip id, text). Must match MissionCatalogLoader.StartClipId / SuccessClipId / FinalClipId."""
-    for chapter in document.get("chapters", []):
+    for chapter in document.get("acts") or document.get("chapters", []):
         for mission in chapter.get("missions", []):
             yield f"mision_{mission['id']}", f"{mission['title']}. {mission['instruction']}"
             if mission.get("success", "").strip():

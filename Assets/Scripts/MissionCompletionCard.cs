@@ -107,7 +107,10 @@ public sealed class MissionCompletionCard : MonoBehaviour
 
         Build();
         bool last = missions.ActiveMissionIndex >= missions.MissionCount - 1;
-        titleText.text = last && missions.IsRouteFinished ? "¡Ruta completa!" : "¡Misión lograda!";
+        bool lastOfAct = missions.ActiveMissionNumberInAct >= missions.ActiveActMissionCount;
+        titleText.text = missions.IsRouteFinished && missions.CompletionMessage == missions.FinalMessage
+            ? "¡Completaste todos los actos!"
+            : lastOfAct && missions.IsActFinished(missions.ActiveActIndex) ? "¡Acto completo!" : "¡Misión lograda!";
         missionText.text = mission.title;
         Describe(mission, vault, out string info, out string figureCode, out int highlightHipId, out narrationClip);
         string success = missions.CompletionMessage;
@@ -116,7 +119,7 @@ public sealed class MissionCompletionCard : MonoBehaviour
             : $"<b>{success}</b>\n\n{info}";
         bool hasPicture = picture.Show(figureCode, vault, highlightHipId);
         pictureFrame.SetActive(hasPicture);
-        nextLabel.text = last ? "Terminar" : "Siguiente misión";
+        nextLabel.text = last ? "Terminar" : lastOfAct ? "Siguiente acto" : "Siguiente misión";
         listenButton.gameObject.SetActive(ConstellationNarrator.FindClip(narrationClip) != null
                                           || ConstellationNarrator.FindClip(MissionCatalogLoader.SuccessClipId(mission.id)) != null);
         Layout(hasPicture);

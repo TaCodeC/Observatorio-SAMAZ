@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "language": "es-MX",
-  "reviewStatus": "Borrador para niños de 10 a 12 años, escrito a partir de las fuentes citadas en cada sección. Antes de publicarse debe revisarlo una persona especialista en arqueoastronomía (INAH, UNAM o INAOE).",
+  "reviewStatus": "Borrador para niños de 10 a 12 años, escrito a partir de las fuentes citadas en cada sección. Antes de publicarse debe revisarlo una persona especialista en arqueoastronomía (INAH, UNAM o INAOE); las historias griegas, una persona especialista en mitología clásica.",
   "entries": [
     {
       "id": "And",
@@ -12,7 +12,19 @@
       "name": "Andrómeda",
       "subtitle": "",
       "meaning": "Una princesa de los mitos griegos, encadenada junto al mar.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "La princesa y el monstruo",
+          "text": "Por la presunción de su mamá, Poseidón mandó un monstruo marino a atacar el reino. Un oráculo dijo que la única salida era entregarle a la princesa Andrómeda, y la encadenaron a una roca junto al mar. El héroe Perseo llegó, venció al monstruo y la liberó. Después se casaron, y la diosa Atenea puso a Andrómeda en el cielo.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Andromeda (constellation)», sección «History and mythology» (consultada el 28 de noviembre de 2026)",
+            "Ovidio, Metamorfosis, libro IV (versión citada por Wikipedia)"
+          ]
+        }
+      ]
     },
     {
       "id": "Ant",
@@ -45,7 +57,30 @@
       "name": "Águila",
       "subtitle": "",
       "meaning": "El águila que, en los mitos griegos, cargaba los rayos de Zeus. Su estrella más brillante es Altair.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "El Águila y Altair",
+          "text": "Altair, la estrella más brillante del Águila, está muy cerca: a unos 17 años luz. Gira tan rápido, casi 300 kilómetros por segundo en su ecuador, que si girara un poco más rápido empezaría a deshacerse. Su nombre viene del árabe y quiere decir «el águila que vuela».",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Altair» (consultada el 28 de noviembre de 2026)",
+            "Wikipedia en inglés, «Aquila (constellation)», sección «Mythology» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "El águila de Zeus",
+          "text": "Es el águila que le llevaba sus rayos a Zeus. Zeus la mandó a buscar a Ganímedes, un joven pastor, y el águila lo llevó volando hasta el monte Olimpo, la casa de los dioses. Su estrella más brillante, Altair, quiere decir «el águila que vuela». ¡Altair gira tan rápido que da una vuelta completa en menos de ocho horas!",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Aquila (constellation)», sección «Mythology» (consultada el 28 de noviembre de 2026)",
+            "Wikipedia en inglés, «Altair» (consultada el 28 de noviembre de 2026)"
+          ]
+        }
+      ]
     },
     {
       "id": "Aqr",
@@ -89,7 +124,29 @@
       "name": "Cochero",
       "subtitle": "",
       "meaning": "Un conductor de carros de caballos. Su estrella Capella es amarilla, como el Sol.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "El Cochero y Capella",
+          "text": "El Cochero forma un pentágono de estrellas arriba de Orión. Su estrella Capella, a unos 43 años luz, parece una sola, pero son cuatro estrellas: dos parejas. Las dos más grandes son estrellas gigantes que se dan una vuelta cada 104 días.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Capella» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "El cochero y la cabrita",
+          "text": "Los griegos veían aquí a Erictonio, un rey de Atenas criado por la diosa Atenea, que inventó el carro tirado por cuatro caballos. Zeus lo puso en el cielo para recordar su invento. En su hombro brilla Capella, «la cabrita» en latín: según el mito, es la cabra Amaltea, que alimentó con su leche a Zeus cuando era bebé.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Auriga», sección «History and mythology» (consultada el 28 de noviembre de 2026)",
+            "Wikipedia en inglés, «Capella» (consultada el 28 de noviembre de 2026)"
+          ]
+        }
+      ]
     },
     {
       "id": "Boo",
@@ -100,7 +157,29 @@
       "name": "Boyero",
       "subtitle": "",
       "meaning": "Un pastor de bueyes que persigue a la Osa Mayor. Aquí brilla Arturo, una gigante naranja.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "El Boyero y Arturo",
+          "text": "El Boyero parece un papalote. En su punta brilla Arturo, la estrella más brillante de la mitad norte del cielo, a unos 37 años luz. Es una gigante roja: tiene más o menos la misma masa que el Sol, pero es unas 25 veces más grande y brilla como 170 soles.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Arcturus» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "El guardián de la osa",
+          "text": "Su nombre griego antiguo era Arctofílax, «el que cuida a la osa». Muchos lo veían como Arcas, el hijo de Calisto, que sigue a la Osa Mayor alrededor del polo. Otros lo veían como un campesino que conduce a los bueyes. Su estrella Arturo quiere decir «guardián de la osa», y es la más brillante de la mitad norte del cielo.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Boötes», sección «History and mythology» (consultada el 28 de noviembre de 2026)",
+            "Wikipedia en inglés, «Arcturus» (consultada el 28 de noviembre de 2026)"
+          ]
+        }
+      ]
     },
     {
       "id": "CMa",
@@ -111,7 +190,29 @@
       "name": "Can Mayor",
       "subtitle": "",
       "meaning": "El perro grande del cazador Orión. Aquí está Sirio, la estrella más brillante de la noche.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "El Can Mayor y Sirio",
+          "text": "En el Can Mayor está Sirio, la estrella más brillante de toda la noche. Su nombre viene del griego y quiere decir «abrasador». También le dicen la estrella del Perro, porque es el ojo de este perro de estrellas.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Canis Major», sección «History and mythology» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "El perro de Orión",
+          "text": "Para los griegos esta figura era uno de los perros de caza de Orión, que corre detrás de la Liebre; así lo nombraban los poetas Homero, Hesíodo y Arato. Otra historia dice que es Lélape, un perro tan veloz que ninguna presa se le escapaba. Lo mandaron a atrapar a una zorra que nadie podía atrapar: ¡una carrera sin fin! Zeus convirtió a los dos en piedra y los puso en el cielo.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Canis Major», sección «History and mythology» (consultada el 28 de noviembre de 2026)",
+            "Wikipedia en inglés, «Canis Minor», sección «History and mythology» (consultada el 28 de noviembre de 2026)"
+          ]
+        }
+      ]
     },
     {
       "id": "CMi",
@@ -122,7 +223,29 @@
       "name": "Can Menor",
       "subtitle": "",
       "meaning": "El perro pequeño de Orión. Su estrella Proción está muy cerca de nosotros: a 11 años luz.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "El Can Menor y Proción",
+          "text": "El Can Menor tiene solo dos estrellas fáciles de ver. La más brillante, Proción, es de nuestras vecinas: está a unos 11 años luz. A su alrededor gira una enana blanca, lo que queda de una estrella que ya se apagó, que da una vuelta cada 40 años. Proción, Sirio y Betelgeuse forman el Triángulo de Invierno.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Procyon» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "El perrito fiel",
+          "text": "Eratóstenes, un sabio griego, veía aquí al perro más pequeño de Orión. El romano Higino contaba otra historia: es Mera, la perrita de Icario, que se quedó con su dueño hasta el final. Como premio a su lealtad, la pusieron en el cielo junto a la Vía Láctea. Su estrella Proción quiere decir «antes del perro», porque sale un poco antes que Sirio.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Canis Minor», sección «History and mythology» (consultada el 28 de noviembre de 2026)",
+            "Wikipedia en inglés, «Procyon» (consultada el 28 de noviembre de 2026)"
+          ]
+        }
+      ]
     },
     {
       "id": "CVn",
@@ -199,7 +322,28 @@
       "name": "Casiopea",
       "subtitle": "",
       "meaning": "Una reina sentada en su trono. Sus cinco estrellas forman una W.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "Casiopea, la W del cielo",
+          "text": "Las cinco estrellas más brillantes de Casiopea forman una W, o una M cuando la figura está de cabeza. Su estrella más brillante se llama Schedar, del árabe «el pecho». Casiopea está del lado opuesto de la Estrella Polar que la Osa Mayor.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Cassiopeia (constellation)» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "La reina de cabeza",
+          "text": "Casiopea era la reina de Etiopía y era muy presumida: decía que su hija Andrómeda era más bonita que las ninfas del mar. Poseidón, el dios del mar, se enojó y la castigó: la puso en el cielo sentada en su trono, dando vueltas alrededor del polo. La mitad del tiempo está de cabeza y tiene que agarrarse para no caerse.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Cassiopeia (constellation)», sección «Mythology» (consultada el 28 de noviembre de 2026)"
+          ]
+        }
+      ]
     },
     {
       "id": "Cen",
@@ -221,7 +365,19 @@
       "name": "Cefeo",
       "subtitle": "",
       "meaning": "Un rey, esposo de Casiopea.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "El rey Cefeo",
+          "text": "Cefeo era el rey de Etiopía, esposo de Casiopea y papá de Andrómeda. Se le dibuja con los brazos levantados, pidiendo a los dioses que salvaran a su hija. Toda su familia está junta en esta parte del cielo: Casiopea, Andrómeda, Perseo, el caballo Pegaso y el monstruo marino, la Ballena.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Cepheus (constellation)», sección «History» (consultada el 28 de noviembre de 2026)",
+            "Wikipedia en inglés, «Perseus (constellation)», sección «History and mythology» (consultada el 28 de noviembre de 2026)"
+          ]
+        }
+      ]
     },
     {
       "id": "Cet",
@@ -240,6 +396,16 @@
           "text": "Cetus es un monstruo marino de los mitos griegos. Aquí está Mira, «la maravillosa»: una estrella que cambia de brillo. Durante unos meses se ve a simple vista y luego desaparece, y vuelve a aparecer casi cada once meses.",
           "certainty": "",
           "sources": []
+        },
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "El monstruo marino",
+          "text": "La Ballena es en realidad el monstruo marino que Poseidón mandó contra el reino de Cefeo y Casiopea. Perseo lo venció para salvar a la princesa Andrómeda. En el cielo nada debajo de toda la familia de Andrómeda. Una de sus estrellas se llama Deneb Kaitos, «la cola de la ballena».",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Cetus (constellation)», sección «History and mythology» (consultada el 28 de noviembre de 2026)"
+          ]
         },
         {
           "tab": "mexico-hoy",
@@ -328,7 +494,29 @@
       "name": "Corona Boreal",
       "subtitle": "",
       "meaning": "Una corona del norte: siete estrellas en forma de medio círculo.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "La Corona Boreal",
+          "text": "La Corona Boreal es un semicírculo de estrellas, como una corona o un collar. Su estrella más brillante se llama Alphecca o Gema, y está a unos 75 años luz. En realidad son dos estrellas que se dan una vuelta cada 17 días.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Alpha Coronae Borealis» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "La corona de Ariadna",
+          "text": "Es la corona de Ariadna, la princesa de Creta que ayudó a Teseo a salir del laberinto del Minotauro. Teseo la abandonó en una isla, pero el dios Dioniso la encontró, se casó con ella y le regaló una corona; después la puso en el cielo. Su estrella más brillante se llama Gema, que quiere decir «joya».",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Corona Borealis», sección «Mythology» (consultada el 28 de noviembre de 2026)",
+            "Wikipedia en inglés, «Alpha Coronae Borealis» (consultada el 28 de noviembre de 2026)"
+          ]
+        }
+      ]
     },
     {
       "id": "Crt",
@@ -374,9 +562,11 @@
           "tab": "mexico-hoy",
           "hasData": true,
           "title": "Desde México sí se ve",
-          "text": "Desde Europa nunca se ve la Cruz del Sur, pero desde México sí. Entre marzo y mayo, por la noche, aparece bajita sobre el horizonte sur. Mientras más al sur vivas, más alta se ve: en Chiapas se levanta bastante más que en Mazatlán, donde apenas se asoma.",
+          "text": "Desde Europa nunca se ve la Cruz del Sur, pero desde el sur de México sí. Se ve completa desde los lugares que están al sur de la latitud 20 norte, como la Ciudad de México o Chiapas, y se ve mejor alrededor de las nueve de la noche en mayo, bajita sobre el horizonte sur. En Mazatlán apenas se asoma.",
           "certainty": "",
-          "sources": []
+          "sources": [
+            "Wikipedia en inglés, «Crux» (consultada el 28 de noviembre de 2026)"
+          ]
         }
       ]
     },
@@ -400,7 +590,29 @@
       "name": "Cisne",
       "subtitle": "",
       "meaning": "Un cisne que vuela a lo largo de la Vía Láctea. Su cola es Deneb, una supergigante.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "El Cisne y Deneb",
+          "text": "El Cisne vuela sobre la Vía Láctea y parece una gran cruz. En su cola está Deneb, una de las estrellas más luminosas que conocemos: brilla como 120 mil soles juntos. Está a unos 2,000 años luz, así que la luz que ves hoy salió de ella hace dos mil años. Deneb, Vega y Altair forman el Triángulo de Verano.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Deneb» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "El cisne que buscaba a su amigo",
+          "text": "Los griegos contaban varias historias de cisnes. En una, Cigno buscó a su amigo Faetón en el fondo de un río, después de que Faetón se cayó del carro del Sol. Los dioses lo convirtieron en cisne y lo pusieron entre las estrellas. Otra historia dice que es Zeus disfrazado de cisne. En su cola brilla Deneb, que quiere decir «cola».",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Cygnus (constellation)», sección «History and mythology» (consultada el 28 de noviembre de 2026)",
+            "Wikipedia en inglés, «Deneb» (consultada el 28 de noviembre de 2026)"
+          ]
+        }
+      ]
     },
     {
       "id": "Del",
@@ -433,7 +645,29 @@
       "name": "Dragón",
       "subtitle": "",
       "meaning": "Un dragón enroscado alrededor del polo norte del cielo.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "El Dragón y la antigua estrella polar",
+          "text": "El Dragón se enrosca entre la Osa Mayor y la Osa Menor. Su estrella Thuban fue la estrella polar del norte hace unos 4 a 6 mil años: el polo del cielo se mueve muy despacio con los siglos. Thuban está a unos 300 años luz.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Thuban» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "El guardián de las manzanas de oro",
+          "text": "El Dragón cuidaba el árbol de las manzanas de oro de la diosa Hera, en el jardín de las Hespérides. Hércules lo venció, y Hera lo puso en el cielo para recordarlo. Otra versión dice que la diosa Atenea lo atrapó en una batalla y lo lanzó al polo del cielo, y por eso quedó todo retorcido. Su estrella Thuban, «la serpiente grande», fue la estrella polar hace unos cinco mil años.",
+          "certainty": "",
+          "sources": [
+            "Higino, Astronomía poética, libro II, cap. 3 (La Serpiente) (trad. inglesa de Mary Grant, theoi.com)",
+            "Wikipedia en inglés, «Thuban» (consultada el 28 de noviembre de 2026)"
+          ]
+        }
+      ]
     },
     {
       "id": "Equ",
@@ -487,6 +721,16 @@
           "sources": []
         },
         {
+          "tab": "griega",
+          "hasData": true,
+          "title": "Hermanos para siempre",
+          "text": "Cástor y Pólux eran gemelos, pero distintos: Pólux era hijo de Zeus y no podía morir, y Cástor era hijo de un rey y sí era mortal. Cuando Cástor murió, Pólux le pidió a Zeus compartir su inmortalidad con su hermano. Zeus los juntó para siempre en el cielo, uno al lado del otro.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Gemini (constellation)», sección «History and mythology» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
           "tab": "mexica",
           "hasData": true,
           "title": "Citlaltlachtli, el juego de pelota de las estrellas",
@@ -519,7 +763,19 @@
       "name": "Hércules",
       "subtitle": "",
       "meaning": "Un héroe muy fuerte de los mitos griegos.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "El héroe arrodillado",
+          "text": "Hércules era el héroe más fuerte de los mitos griegos, famoso por sus doce trabajos. En el cielo está arrodillado sobre el Dragón que cuidaba las manzanas de oro. El poeta Arato, hace más de 2,200 años, no le daba nombre: lo llamaba «el Arrodillado». Su estrella Kornephoros quiere decir «el que lleva el mazo».",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Hercules (constellation)», sección «History» (consultada el 28 de noviembre de 2026)",
+            "Higino, Astronomía poética, libro II, cap. 3 (La Serpiente) (trad. inglesa de Mary Grant, theoi.com)"
+          ]
+        }
+      ]
     },
     {
       "id": "Hor",
@@ -596,7 +852,29 @@
       "name": "Leo",
       "subtitle": "",
       "meaning": "Un león. Su estrella más brillante es Régulo.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "Leo y Régulo",
+          "text": "La cabeza del león es un arco de estrellas que parece un signo de interrogación al revés, llamado la Hoz. Al final está Régulo, a unos 79 años luz. Parece una sola estrella, pero son cuatro estrellas que giran en dos parejas.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Regulus» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "El león de Nemea",
+          "text": "Es el León de Nemea, una fiera cuya piel ninguna flecha ni espada podía atravesar. Vencerlo fue el primero de los doce trabajos de Hércules, que lo enfrentó con sus propias manos. Zeus lo puso en el cielo para recordar esa hazaña. Su corazón es Régulo, «el pequeño rey».",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Leo (constellation)», sección «History and mythology» (consultada el 28 de noviembre de 2026)",
+            "Wikipedia en inglés, «Regulus» (consultada el 28 de noviembre de 2026)"
+          ]
+        }
+      ]
     },
     {
       "id": "Lep",
@@ -607,7 +885,28 @@
       "name": "Liebre",
       "subtitle": "",
       "meaning": "Una liebre escondida a los pies de Orión.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "La Liebre",
+          "text": "La Liebre está justo debajo de los pies de Orión. Es una constelación muy antigua: ya estaba en la lista de 48 constelaciones del astrónomo Ptolomeo, hace casi 1,900 años.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Lepus (constellation)», sección «History and mythology» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "La liebre del cazador",
+          "text": "La Liebre no tiene una historia propia en los mitos griegos. Se dibuja como la presa que Orión y sus perros persiguen por el cielo: está justo a los pies del cazador. Su estrella más brillante se llama Arneb, que en árabe quiere decir «liebre».",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Lepus (constellation)», sección «History and mythology» (consultada el 28 de noviembre de 2026)"
+          ]
+        }
+      ]
     },
     {
       "id": "Lib",
@@ -651,7 +950,29 @@
       "name": "Lira",
       "subtitle": "",
       "meaning": "Un instrumento musical de cuerdas. Aquí está Vega, una estrella blanca muy brillante.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "La Lira y Vega",
+          "text": "La Lira es pequeña, pero tiene a Vega, la quinta estrella más brillante de la noche, a unos 25 años luz. Vega gira muy rápido: a 236 kilómetros por segundo en su ecuador. Hace unos 14 mil años fue la estrella polar, y lo volverá a ser dentro de unos 12 mil años, porque el eje de la Tierra se bambolea muy despacio, como un trompo.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Vega» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "La lira de Orfeo",
+          "text": "Es la lira de Orfeo, un músico cuya música era tan bonita que hasta las piedras lo escuchaban. Cuando su esposa Eurídice murió, Orfeo bajó al mundo de los muertos y con su música convenció a Hades de dejarla ir, con una condición: no voltear a verla hasta salir. Orfeo volteó antes de tiempo y la perdió. Cuando Orfeo murió, Zeus puso su lira en el cielo.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Lyra» (consultada el 28 de noviembre de 2026)",
+            "Eratóstenes, Catasterismos, y Ovidio, Metamorfosis (versiones citadas por Wikipedia)"
+          ]
+        }
+      ]
     },
     {
       "id": "Men",
@@ -749,6 +1070,17 @@
           "sources": []
         },
         {
+          "tab": "griega",
+          "hasData": true,
+          "title": "Orión, el cazador presumido",
+          "text": "Los griegos contaban que Orión era un cazador gigante, hijo de Poseidón, el dios del mar. Un día presumió que cazaría a todos los animales de la Tierra. Para detenerlo, mandaron un alacrán gigante que lo picó. Zeus subió a los dos al cielo, pero lejos uno del otro: por eso Orión brilla en las noches de invierno y se esconde cuando el Escorpión sale en verano.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Orion (constellation)», sección «History and mythology» (consultada el 28 de noviembre de 2026)",
+            "Wikipedia en inglés, «Scorpius», sección «History and mythology» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
           "tab": "mexica",
           "hasData": true,
           "title": "Mamalhuaztli, los palos del fuego",
@@ -778,7 +1110,8 @@
           "text": "En la Nebulosa de Orión hay chorros de gas que salen disparados de estrellas recién nacidas. Se llaman objetos Herbig-Haro en honor al estadounidense George Herbig y al mexicano Guillermo Haro, que los estudiaron cada uno por su lado alrededor de 1950.",
           "certainty": "",
           "sources": [
-            "G. Haro (1952) y G. Herbig (1951), Astrophysical Journal"
+            "G. Haro (1952) y G. Herbig (1951), Astrophysical Journal",
+            "INAOE, «¿Quiénes somos?» (inaoep.mx/quienes-somos, actualizada el 7 de septiembre de 2022)"
           ]
         }
       ]
@@ -803,7 +1136,18 @@
       "name": "Pegaso",
       "subtitle": "",
       "meaning": "Un caballo con alas. Cuatro de sus estrellas forman un gran cuadrado.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "El caballo con alas",
+          "text": "Pegaso es un caballo con alas, hijo de Poseidón y de Medusa. El romano Higino cuenta que, de una patada en una roca del monte Helicón, hizo brotar un manantial. El héroe Belerofonte lo montó para vencer a la Quimera, un monstruo. Cuando Belerofonte quiso volar hasta el cielo de los dioses, se cayó, pero Zeus guardó a Pegaso entre las estrellas.",
+          "certainty": "",
+          "sources": [
+            "Higino, Astronomía poética, libro II, cap. 18 (El Caballo) (trad. inglesa de Mary Grant, theoi.com)"
+          ]
+        }
+      ]
     },
     {
       "id": "Per",
@@ -814,7 +1158,28 @@
       "name": "Perseo",
       "subtitle": "",
       "meaning": "El héroe que salvó a Andrómeda. Aquí está Algol, una estrella que parpadea cada tres días.",
-      "sections": []
+      "sections": [
+        {
+          "tab": "que-es",
+          "hasData": true,
+          "title": "Perseo y Algol",
+          "text": "En Perseo está Algol, una estrella que parpadea. Casi siempre brilla igual, pero cada 2 días y 21 horas se apaga un poco durante unas horas, porque una estrella compañera pasa delante de ella. Su nombre viene del árabe y quiere decir «cabeza del demonio».",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Algol» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "Perseo y Medusa",
+          "text": "Perseo era hijo de Dánae. Un rey le encargó algo casi imposible: traer la cabeza de Medusa, una gorgona que convertía en piedra a quien la mirara. Perseo la venció mientras dormía, y de ella salió Pegaso, el caballo con alas. De regreso salvó a Andrómeda del monstruo marino. Su estrella más brillante es Mirfak, que en árabe quiere decir «codo».",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Perseus (constellation)», sección «History and mythology» (consultada el 28 de noviembre de 2026)"
+          ]
+        }
+      ]
     },
     {
       "id": "Phe",
@@ -923,6 +1288,16 @@
           "sources": []
         },
         {
+          "tab": "griega",
+          "hasData": true,
+          "title": "El alacrán y el cazador",
+          "text": "Este es el alacrán que venció al cazador Orión. Orión presumió frente a las diosas Artemisa y Leto que cazaría a todos los animales, y ellas mandaron un alacrán gigante para detenerlo. Zeus subió a los dos al cielo para recordar que no hay que ser presumido. Por eso, cuando el Escorpión sale en las noches de verano, Orión se esconde.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Scorpius», sección «History and mythology» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
           "tab": "mexica",
           "hasData": true,
           "title": "Colotl, el alacrán",
@@ -1005,9 +1380,11 @@
           "tab": "que-es",
           "hasData": true,
           "title": "Sagitario y el centro de la galaxia",
-          "text": "Sagitario es un arquero, aunque muchas personas ven en sus estrellas una tetera. Si miras hacia él, miras hacia el centro de nuestra galaxia, a unos 26 mil años luz. Ahí hay un agujero negro gigante, Sagitario A*, con tanta masa como cuatro millones de soles.",
+          "text": "Sagitario es un arquero, aunque muchas personas ven en sus estrellas una tetera. Si miras hacia él, miras hacia el centro de nuestra galaxia, a unos 27 mil años luz. Ahí hay un agujero negro gigante, Sagitario A*, con tanta masa como cuatro millones de soles.",
           "certainty": "",
-          "sources": []
+          "sources": [
+            "ESO, comunicado eso2208: «Astronomers reveal first image of the black hole at the heart of our galaxy» (12 de mayo de 2022)"
+          ]
         },
         {
           "tab": "maya",
@@ -1018,6 +1395,17 @@
           "sources": [
             "Popol Vuh, traducción de Dennis Tedlock (Simon & Schuster, 1996)",
             "Linda Schele, David Freidel y Joy Parker, Maya Cosmos (1993)"
+          ]
+        },
+        {
+          "tab": "mexico-hoy",
+          "hasData": true,
+          "title": "Una foto desde Puebla",
+          "text": "El 12 de mayo de 2022 se mostró la primera imagen de Sagitario A*, el agujero negro gigante del centro de nuestra galaxia, a unos 27 mil años luz. Para tomarla se unieron radiotelescopios de todo el mundo, como si fueran uno del tamaño de la Tierra. Uno de ellos es mexicano: el Gran Telescopio Milimétrico Alfonso Serrano, en la cima del volcán Sierra Negra, en Puebla, que opera el INAOE junto con la Universidad de Massachusetts.",
+          "certainty": "",
+          "sources": [
+            "ESO, comunicado eso2208: «Astronomers reveal first image of the black hole at the heart of our galaxy» (12 de mayo de 2022)",
+            "Wikipedia en inglés, «Large Millimeter Telescope» (consultada el 28 de noviembre de 2026)"
           ]
         }
       ]
@@ -1038,7 +1426,20 @@
           "title": "Tauro y las Pléyades",
           "text": "Tauro es un toro. Su ojo rojo es Aldebarán, una estrella gigante que está a unos 65 años luz. En su lomo brilla un grupito de estrellas: las Pléyades. Son hermanas: nacieron juntas hace unos 100 millones de años y están a unos 440 años luz. A simple vista se ven seis o siete, pero con binoculares puedes contar decenas.",
           "certainty": "",
-          "sources": []
+          "sources": [
+            "Wikipedia en inglés, «Pleiades» (consultada el 28 de noviembre de 2026)"
+          ]
+        },
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "Zeus convertido en toro",
+          "text": "Los griegos contaban que Zeus, el rey de los dioses, se convirtió en un toro blanco y muy manso para acercarse a Europa, una princesa. Ella se subió a su lomo y el toro se la llevó nadando por el mar. Por eso en el cielo solo se dibuja la mitad delantera del toro: ¡la otra mitad va bajo el agua! Su ojo es Aldebarán, que en árabe quiere decir «el que sigue», porque va detrás de las Pléyades.",
+          "certainty": "",
+          "sources": [
+            "Wikipedia en inglés, «Taurus (constellation)», sección «History and mythology» (consultada el 28 de noviembre de 2026)",
+            "Wikipedia en inglés, «Taurus (constellation)», sección «Characteristics» (consultada el 28 de noviembre de 2026)"
+          ]
         },
         {
           "tab": "mexica",
@@ -1069,7 +1470,8 @@
           "text": "Desde el observatorio de Tonantzintla, en Puebla, el astrónomo mexicano Guillermo Haro estudió las Pléyades en los años cincuenta y sesenta. Descubrió que muchas de sus estrellas jóvenes tienen ráfagas: de pronto brillan mucho más durante unos minutos, como si estornudaran luz. Hoy se les llama estrellas ráfaga.",
           "certainty": "",
           "sources": [
-            "Guillermo Haro y Enrique Chavira, estudios de estrellas ráfaga en las Pléyades (Tonantzintla)"
+            "Guillermo Haro y Enrique Chavira, estudios de estrellas ráfaga en las Pléyades (Tonantzintla)",
+            "INAOE, «¿Quiénes somos?» (inaoep.mx/quienes-somos, actualizada el 7 de septiembre de 2022)"
           ]
         }
       ]
@@ -1137,6 +1539,16 @@
           "sources": []
         },
         {
+          "tab": "griega",
+          "hasData": true,
+          "title": "Calisto, la osa",
+          "text": "El romano Higino cuenta que la Osa Mayor era Calisto, una cazadora de Arcadia, compañera de la diosa Ártemis. Calisto fue convertida en osa y tuvo un hijo, Arcas. Zeus los puso a los dos en el cielo: a ella como la Gran Osa y a su hijo como el Boyero, que la cuida. Decía el mito que la diosa del mar no la dejaba bañarse en el océano, y por eso nunca se mete bajo el horizonte. Desde México sí se esconde un rato, porque estamos más al sur que Grecia.",
+          "certainty": "",
+          "sources": [
+            "Higino, Astronomía poética, libro II, cap. 1 (La Osa Mayor) (trad. inglesa de Mary Grant, theoi.com)"
+          ]
+        },
+        {
           "tab": "maya",
           "hasData": true,
           "title": "Wuqub' Kaqix, Siete Guacamaya",
@@ -1165,6 +1577,16 @@
           "text": "La Osa Menor tiene la Estrella Polar en la punta de la cola. Casi no se mueve: todas las demás estrellas giran a su alrededor. Su altura sobre el horizonte norte es igual a la latitud de tu ciudad: unos 23 grados en Mazatlán y unos 21 en Guanajuato.",
           "certainty": "",
           "sources": []
+        },
+        {
+          "tab": "griega",
+          "hasData": true,
+          "title": "Cinosura, la que cuidó a Zeus",
+          "text": "Higino cuenta que la Osa Menor era Cinosura, una de las ninfas que cuidaron a Zeus cuando era pequeño. Los marineros fenicios se guiaban con ella para navegar de noche, porque casi no se mueve. Hoy su estrella más famosa es la Estrella Polar, en la punta de su cola.",
+          "certainty": "",
+          "sources": [
+            "Higino, Astronomía poética, libro II, cap. 2 (La Osa Menor) (trad. inglesa de Mary Grant, theoi.com)"
+          ]
         },
         {
           "tab": "mexica",
@@ -1270,10 +1692,13 @@
         {
           "tab": "mexico-hoy",
           "hasData": true,
-          "title": "Cielos oscuros",
-          "text": "Para ver la Vía Láctea necesitas un cielo muy oscuro, lejos de las luces de la ciudad. Uno de los cielos más oscuros de México está en la Sierra de San Pedro Mártir, en Baja California, donde está el Observatorio Astronómico Nacional de la UNAM.",
+          "title": "Cielos oscuros y una astrónoma pionera",
+          "text": "Para ver la Vía Láctea necesitas un cielo muy oscuro. Por eso el Observatorio Astronómico Nacional de la UNAM se llevó a la Sierra de San Pedro Mártir, en Baja California, a 2,800 metros de altura: en Puebla ya había demasiadas luces. Paris Pişmiş, la primera astrónoma profesional de México, trabajó más de cincuenta años en la UNAM estudiando cúmulos de estrellas y nubes de gas de nuestra galaxia.",
           "certainty": "",
-          "sources": []
+          "sources": [
+            "Wikipedia en inglés, «National Astronomical Observatory (Mexico)» (consultada el 28 de noviembre de 2026)",
+            "Wikipedia en español, «Paris Pişmiş» (consultada el 28 de noviembre de 2026)"
+          ]
         }
       ]
     },
@@ -1319,9 +1744,12 @@
           "tab": "mexico-hoy",
           "hasData": true,
           "title": "El día sin sombra",
-          "text": "En los lugares al sur del Trópico de Cáncer, como Guanajuato, la Ciudad de México o Mazatlán, hay dos días al año en que el Sol pasa justo encima de tu cabeza al mediodía y tu sombra se esconde bajo tus pies. En Xochicalco, Morelos, hay una cueva con un tubo en el techo por donde entra la luz del Sol esos días.",
+          "text": "En los lugares entre los trópicos, como Mazatlán, Guanajuato o la Ciudad de México, hay dos días al año en que el Sol pasa justo encima de tu cabeza al mediodía y tu sombra se esconde bajo tus pies. En la Ciudad de México suele ser alrededor del 16 de mayo y del 27 de julio. En Teotihuacan hay una cueva donde, en ciertas fechas, entra un haz de luz e ilumina una piedra que funcionaba como reloj de sol: así los teotihuacanos sabían en qué fecha vivían.",
           "certainty": "",
-          "sources": []
+          "sources": [
+            "Xataka México, «Qué es el fenómeno del día sin sombra… así lo explica la UNAM» (17 de mayo de 2024), con datos del Instituto de Astronomía de la UNAM",
+            "INAH, Boletín 312: «Se realizará el primer coloquio de arqueoastronomía cenital» (22 de julio de 2026)"
+          ]
         }
       ]
     },

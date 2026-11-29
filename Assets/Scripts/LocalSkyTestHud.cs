@@ -467,6 +467,8 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
 
     public void ShowPage(int page)
     {
+        // A tab always opens its page as it starts: the mission, not the list of acts.
+        HideActs();
         for (int index = 0; index < pages.Count; index++)
         {
             pages[index].SetActive(index == page);
@@ -482,34 +484,36 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
     {
         RectTransform missionPanel = CreateTopPanel("Mission Panel", page, 0f, 0f, width, height, SubPanelColor);
         UiTheme.StyleInset(missionPanel.GetComponent<Image>(), style.InsetRadius);
+        RectTransform missionView = CreateStretchedLayer("Mission View", missionPanel);
+        missionMainView = missionView.gameObject;
         const float Inset = 34f;
         float inner = width - Inset * 2f;
 
         const float ModeWidth = 330f;
         const float IconSize = 52f;
         const float PictureSize = 200f;
-        missionChapterText = CreateText("Mission Chapter", missionPanel, style.SmallSize, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
+        missionChapterText = CreateText("Mission Chapter", missionView, style.SmallSize, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
         SetTopRect(missionChapterText.rectTransform, Inset, 24f, inner - ModeWidth - 20f, 38f);
         // What kind of mission it is, at a glance: a star, a constellation, a culture's sun…
-        missionKindIcon = UiTheme.CreateIcon(missionPanel, UiIcon.Star, IconSize, UiTheme.Accent);
+        missionKindIcon = UiTheme.CreateIcon(missionView, UiIcon.Star, IconSize, UiTheme.Accent);
         SetTopRect(missionKindIcon.rectTransform, Inset, 64f, IconSize, IconSize);
-        missionTitleText = CreateText("Mission Title", missionPanel, style.TitleSize - 4, FontStyle.Bold, TextAnchor.UpperLeft, UiTheme.Accent);
+        missionTitleText = CreateText("Mission Title", missionView, style.TitleSize - 4, FontStyle.Bold, TextAnchor.UpperLeft, UiTheme.Accent);
         SetTopRect(missionTitleText.rectTransform, Inset + IconSize + 14f, 62f, inner - ModeWidth - 34f - IconSize, 56f);
         // The figure to find, in a box, as it looks on the sky right now.
-        missionPicture = ConstellationThumbnail.CreateFramed(missionPanel, PictureSize);
+        missionPicture = ConstellationThumbnail.CreateFramed(missionView, PictureSize);
         missionPictureFrame = missionPicture.transform.parent.parent.gameObject;
         SetTopRect((RectTransform)missionPictureFrame.transform, Inset + inner - PictureSize, 100f, PictureSize, PictureSize);
         missionPictureFrame.SetActive(false);
         // Missions or free exploration: in the missions every figure stays hidden until it is found.
-        Button modeButton = CreateButton(ExploreLabel, missionPanel, Inset + inner - ModeWidth, 20f, ModeWidth, 64f, TextAnchor.MiddleCenter);
+        Button modeButton = CreateButton(ExploreLabel, missionView, Inset + inner - ModeWidth, 20f, ModeWidth, 64f, TextAnchor.MiddleCenter);
         modeButton.gameObject.name = "Mode Button";
         UiBinding.OnClick(modeButton, ToggleMissionMode);
         missionModeControl = new ControlButton(modeButton, modeButton.GetComponentInChildren<Text>(true));
-        missionInstructionText = CreateText("Mission Instruction", missionPanel, style.TextSize, FontStyle.Normal, TextAnchor.UpperLeft, TextColor);
+        missionInstructionText = CreateText("Mission Instruction", missionView, style.TextSize, FontStyle.Normal, TextAnchor.UpperLeft, TextColor);
         SetTopRect(missionInstructionText.rectTransform, Inset, 124f, inner - PictureSize - 24f, 128f);
 
         // Status and progress change while the player holds a star in view.
-        RectTransform dynamicLayer = CreateDynamicLayer(missionPanel);
+        RectTransform dynamicLayer = CreateDynamicLayer(missionView);
         missionStatusText = CreateText("Mission Status", dynamicLayer, style.SmallSize, FontStyle.Italic, TextAnchor.UpperLeft, MutedTextColor);
         SetTopRect(missionStatusText.rectTransform, Inset, 256f, inner - PictureSize - 24f, 72f);
         RectTransform progressBackground = CreateTopPanel("Mission Progress Background", dynamicLayer, Inset, 334f, inner, 14f, UiTheme.ProgressTrack);
@@ -530,17 +534,248 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         const float ButtonGap = 20f;
         float thirdWidth = (inner - ButtonGap * 2f) / 3f;
         float buttonsTop = height - Inset - style.RowHeight;
-        Button previousButton = CreateButton("Anterior", missionPanel, Inset, buttonsTop, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
+        Button previousButton = CreateButton("Anterior", missionView, Inset, buttonsTop, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
         UiBinding.OnClick(previousButton, SelectPreviousMission);
-        Button nextButton = CreateButton("Siguiente", missionPanel, Inset + thirdWidth + ButtonGap, buttonsTop, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
+        Button nextButton = CreateButton("Siguiente", missionView, Inset + thirdWidth + ButtonGap, buttonsTop, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
         UiBinding.OnClick(nextButton, SelectNextMission);
         missionNextLabel = nextButton.GetComponentInChildren<Text>(true);
         missionStepButtons.Add(previousButton);
         missionStepButtons.Add(nextButton);
-        Button restartButton = CreateButton(RestartLabel, missionPanel, Inset + (thirdWidth + ButtonGap) * 2f, buttonsTop, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
+        // The acts: the general and Greek ones and the Mexican ones, chosen from their own view.
+        Button actsButton = CreateButton("Actos", missionView, Inset + (thirdWidth + ButtonGap) * 2f, buttonsTop, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
+        actsButton.gameObject.name = "Acts Button";
+        UiBinding.OnClick(actsButton, ShowActs);
+        UiTheme.AddIconToButton(actsButton, UiIcon.Constellation, 34f, 10f);
+
+        RectTransform actsView = CreateStretchedLayer("Mission Acts", missionPanel);
+        missionActsView = actsView.gameObject;
+        BuildActsView(actsView, width, height, Inset);
+        missionActsView.SetActive(false);
+    }
+
+    /// <summary>
+    /// The list of acts: a title with "Empezar de nuevo" and "Volver", then one button per act,
+    /// the general and Greek ones on the left and the Mexican ones on the right, each with its
+    /// number, its title and how many of its missions are done.
+    /// </summary>
+    private void BuildActsView(RectTransform view, float width, float height, float inset)
+    {
+        actButtons.Clear();
+        actTitleTexts.Clear();
+        actNumberTexts.Clear();
+        actCountTexts.Clear();
+        float inner = width - inset * 2f;
+        const float HeaderTop = 20f;
+        const float HeaderHeight = 64f;
+        const float BackWidth = 250f;
+        const float RestartWidth = 330f;
+        Text title = CreateText("Acts Title", view, style.TitleSize - 4, FontStyle.Bold, TextAnchor.MiddleLeft, UiTheme.Accent);
+        SetTopRect(title.rectTransform, inset, HeaderTop, inner - BackWidth - RestartWidth - 40f, HeaderHeight);
+        title.text = "Elige un acto";
+        Button restartButton = CreateButton(RestartLabel, view, inset + inner - BackWidth - RestartWidth - 20f, HeaderTop, RestartWidth, HeaderHeight, TextAnchor.MiddleCenter);
         restartButton.gameObject.name = "Restart Button";
         UiBinding.OnClick(restartButton, RequestRestartMissions);
         missionRestartControl = new ControlButton(restartButton, restartButton.GetComponentInChildren<Text>(true));
+        Button backButton = CreateButton("Volver", view, inset + inner - BackWidth, HeaderTop, BackWidth, HeaderHeight, TextAnchor.MiddleCenter);
+        backButton.gameObject.name = "Back Button";
+        UiBinding.OnClick(backButton, HideActs);
+
+        int count = missionController != null ? missionController.ActCount : 0;
+        List<int> general = new List<int>();
+        List<int> mexican = new List<int>();
+        for (int act = 0; act < count; act++)
+        {
+            (missionController.ActIsMexican(act) ? mexican : general).Add(act);
+        }
+
+        // Two rows; the general acts take as many columns as they need, the Mexican ones the rest.
+        const float Gap = 12f;
+        const float GroupGap = 34f;
+        int generalColumns = Mathf.Max(1, Mathf.CeilToInt(general.Count / 2f));
+        int mexicanColumns = mexican.Count > 0 ? Mathf.CeilToInt(mexican.Count / 2f) : 0;
+        int columns = generalColumns + mexicanColumns;
+        float usable = inner - Gap * (columns - 1) - (mexicanColumns > 0 ? GroupGap - Gap : 0f);
+        float cellWidth = usable / Mathf.Max(1, columns);
+        float labelTop = HeaderTop + HeaderHeight + 10f;
+        float labelHeight = style.SmallSize + 10f;
+        float gridTop = labelTop + labelHeight + 6f;
+        float cellHeight = (height - inset - gridTop - Gap) * 0.5f;
+
+        Text generalLabel = CreateText("General Acts Label", view, style.SmallSize, FontStyle.Normal, TextAnchor.MiddleLeft, MutedTextColor);
+        SetTopRect(generalLabel.rectTransform, inset, labelTop, generalColumns * (cellWidth + Gap), labelHeight);
+        generalLabel.text = "El cielo de todos y los mitos griegos";
+        float mexicanLeft = inset + generalColumns * (cellWidth + Gap) - Gap + GroupGap;
+        if (mexicanColumns > 0)
+        {
+            Text mexicanLabel = CreateText("Mexican Acts Label", view, style.SmallSize, FontStyle.Normal, TextAnchor.MiddleLeft, MutedTextColor);
+            SetTopRect(mexicanLabel.rectTransform, mexicanLeft, labelTop, mexicanColumns * (cellWidth + Gap), labelHeight);
+            mexicanLabel.text = "El cielo de México";
+        }
+
+        for (int act = 0; act < count; act++)
+        {
+            bool isMexican = missionController.ActIsMexican(act);
+            List<int> group = isMexican ? mexican : general;
+            int place = group.IndexOf(act);
+            int column = place / 2;
+            int row = place % 2;
+            float left = (isMexican ? mexicanLeft : inset) + column * (cellWidth + Gap);
+            float top = gridTop + row * (cellHeight + Gap);
+            BuildActButton(view, act, isMexican, left, top, cellWidth, cellHeight);
+        }
+    }
+
+    private void BuildActButton(RectTransform parent, int act, bool isMexican, float left, float top, float width, float height)
+    {
+        Button button = CreateButton(string.Empty, parent, left, top, width, height, TextAnchor.UpperLeft);
+        button.gameObject.name = $"Act {act + 1}";
+        UiBinding.OnClick(button, ChooseAct, act);
+        const float Pad = 14f;
+        Text number = button.GetComponentInChildren<Text>(true);
+        number.gameObject.name = "Number";
+        number.fontSize = style.SmallSize;
+        number.fontStyle = FontStyle.Bold;
+        number.alignment = TextAnchor.UpperLeft;
+        number.rectTransform.anchorMin = new Vector2(0f, 1f);
+        number.rectTransform.anchorMax = new Vector2(1f, 1f);
+        number.rectTransform.pivot = new Vector2(0.5f, 1f);
+        number.rectTransform.offsetMin = new Vector2(Pad, -style.SmallSize - 14f);
+        number.rectTransform.offsetMax = new Vector2(-Pad - 40f, -8f);
+        Image icon = UiTheme.CreateIcon(button.transform, isMexican ? UiIcon.Sun : UiIcon.Constellation, 34f, TextColor);
+        icon.gameObject.name = "Icon Act";
+        SetTopRect(icon.rectTransform, width - Pad - 34f, 10f, 34f, 34f);
+
+        Text actTitle = CreateText("Title", button.transform, style.SmallSize - 3, FontStyle.Bold, TextAnchor.MiddleLeft, TextColor);
+        SetTopRect(actTitle.rectTransform, Pad, style.SmallSize + 14f, width - Pad * 2f, height - (style.SmallSize + 14f) - style.SmallSize - 12f);
+        actTitle.resizeTextForBestFit = true;
+        actTitle.resizeTextMinSize = Mathf.Max(10, style.SmallSize - 10);
+        actTitle.resizeTextMaxSize = style.SmallSize - 3;
+        Text countText = CreateText("Count", button.transform, style.SmallSize - 5, FontStyle.Normal, TextAnchor.LowerLeft, MutedTextColor);
+        SetTopRect(countText.rectTransform, Pad, height - style.SmallSize - 10f, width - Pad * 2f, style.SmallSize);
+        actButtons.Add(button);
+        actNumberTexts.Add(number);
+        actTitleTexts.Add(actTitle);
+        actCountTexts.Add(countText);
+        shownActsSignature = null;
+    }
+
+    [SerializeField, HideInInspector] private GameObject missionMainView;
+    [SerializeField, HideInInspector] private GameObject missionActsView;
+    [SerializeField, HideInInspector] private List<Button> actButtons = new List<Button>();
+    [SerializeField, HideInInspector] private List<Text> actNumberTexts = new List<Text>();
+    [SerializeField, HideInInspector] private List<Text> actTitleTexts = new List<Text>();
+    [SerializeField, HideInInspector] private List<Text> actCountTexts = new List<Text>();
+    private string shownActsSignature;
+
+    /// <summary>The "Actos" button: the list of acts takes the mission's place on the page.</summary>
+    public void ShowActs()
+    {
+        if (missionActsView == null)
+        {
+            return;
+        }
+
+        ShowPage(0);
+        missionActsView.SetActive(true);
+        if (missionMainView != null)
+        {
+            missionMainView.SetActive(false);
+        }
+
+        shownActsSignature = null;
+        RefreshActs();
+    }
+
+    /// <summary>The acts view's "Volver": back to the active mission.</summary>
+    public void HideActs()
+    {
+        if (missionActsView != null)
+        {
+            missionActsView.SetActive(false);
+        }
+
+        if (missionMainView != null)
+        {
+            missionMainView.SetActive(true);
+        }
+    }
+
+    /// <summary>An act's button: <paramref name="act"/> counted from 0, as in the mission file.</summary>
+    public void ChooseAct(int act)
+    {
+        missionController?.SelectAct(act);
+        HideActs();
+        RefreshHud();
+    }
+
+    /// <summary>Numbers, titles, done counts and the open act on the act buttons, when they change.</summary>
+    private void RefreshActs()
+    {
+        if (missionController == null || missionActsView == null || !missionActsView.activeInHierarchy || !missionController.HasMission)
+        {
+            return;
+        }
+
+        System.Text.StringBuilder signature = new System.Text.StringBuilder();
+        signature.Append(missionController.ActiveActIndex).Append('|');
+        for (int act = 0; act < missionController.ActCount; act++)
+        {
+            signature.Append(missionController.ActCompletedCount(act)).Append(',');
+        }
+
+        string current = signature.ToString();
+        if (current == shownActsSignature)
+        {
+            return;
+        }
+
+        shownActsSignature = current;
+        for (int index = 0; index < actButtons.Count; index++)
+        {
+            bool exists = index < missionController.ActCount;
+            actButtons[index].gameObject.SetActive(exists);
+            if (!exists)
+            {
+                continue;
+            }
+
+            bool open = index == missionController.ActiveActIndex;
+            int done = missionController.ActCompletedCount(index);
+            int total = missionController.ActMissionCount(index);
+            Text title = index < actTitleTexts.Count ? actTitleTexts[index] : null;
+            Text number = index < actNumberTexts.Count ? actNumberTexts[index] : null;
+            Text countText = index < actCountTexts.Count ? actCountTexts[index] : null;
+            UiTheme.SetButtonState(actButtons[index], open, title);
+            Color words = open ? UiTheme.TextOnGold : TextColor;
+            if (number != null)
+            {
+                number.text = CelestialMissionController.ActLabel(index);
+                number.color = words;
+            }
+
+            if (title != null)
+            {
+                title.text = missionController.ActTitle(index);
+            }
+
+            if (countText != null)
+            {
+                countText.text = done >= total ? "¡Completo!" : $"{done} de {total} misiones";
+                countText.color = open ? UiTheme.TextOnGold : MutedTextColor;
+            }
+        }
+    }
+
+    private static RectTransform CreateStretchedLayer(string name, RectTransform parent)
+    {
+        GameObject layer = new GameObject(name, typeof(RectTransform));
+        layer.transform.SetParent(parent, false);
+        RectTransform rect = (RectTransform)layer.transform;
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+        return rect;
     }
 
     private const string RestartLabel = "Empezar de nuevo";
@@ -592,6 +827,9 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
                 break;
             case CelestialMissionTargetKind.Learn:
                 missionKindIcon.sprite = UiTheme.Icon(UiIcon.Sparkle);
+                break;
+            case CelestialMissionTargetKind.Time:
+                missionKindIcon.sprite = UiTheme.Icon(UiIcon.Clock);
                 break;
             default:
                 missionKindIcon.sprite = UiTheme.Icon(UiIcon.Constellation);
@@ -883,6 +1121,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         RefreshAtmosphere();
         RefreshGround();
         RefreshMission();
+        RefreshActs();
         RefreshRestartButton();
         RefreshClock();
     }
@@ -1055,10 +1294,11 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         missionTitleText.text = mission.title + done;
         string chapter = string.Format(
             CultureInfo.InvariantCulture,
-            "{0}  ·  {1} de {2}",
+            "{0} · {1}  ·  {2} de {3}",
+            CelestialMissionController.ActLabel(missionController.ActiveActIndex),
             missionController.ActiveChapterTitle,
-            missionController.ActiveMissionIndex + 1,
-            missionController.MissionCount);
+            missionController.ActiveMissionNumberInAct,
+            missionController.ActiveActMissionCount);
         if (missionChapterText != null)
         {
             missionChapterText.text = chapter;

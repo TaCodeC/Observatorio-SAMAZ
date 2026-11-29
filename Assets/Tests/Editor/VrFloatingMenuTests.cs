@@ -18,6 +18,14 @@ namespace Samaz.Observatory.Astronomy.Tests
 
         private static Type MenuType => Type.GetType("VrFloatingMenu, Assembly-CSharp");
 
+        /// <summary>How many acts the scene's mission route has (one button each in the acts view).</summary>
+        private static int ActCount()
+        {
+            Type controller = Type.GetType("CelestialMissionController, Assembly-CSharp");
+            UnityEngine.Object missions = UnityEngine.Object.FindAnyObjectByType(controller);
+            return missions == null ? 0 : (int)controller.GetProperty("ActCount").GetValue(missions);
+        }
+
         [Test]
         public void RecentersOnlyPastTheLimitAroundTheVertical()
         {
@@ -114,11 +122,12 @@ namespace Samaz.Observatory.Astronomy.Tests
                 Assert.That(canvasObject, Is.Not.Null);
                 Assert.That(canvasObject.GetComponent<Canvas>().renderMode, Is.EqualTo(RenderMode.WorldSpace));
                 Assert.That(canvasObject.GetComponent(MenuType), Is.Not.Null);
-                // Locations, eight sky switches, four mission buttons (back, next, start over,
-                // missions or exploring), the close button, five page tabs and the clock's nine buttons.
+                // Locations, eight sky switches, four mission buttons (back, next, acts, missions or
+                // exploring), the acts view (start over, back and one button per act), the close
+                // button, five page tabs and the clock's nine buttons.
                 Assert.That(
                     canvasObject.GetComponentsInChildren(buttonType, true).Length,
-                    Is.EqualTo(BuiltInSkyLocations.All.Count + 27));
+                    Is.EqualTo(BuiltInSkyLocations.All.Count + 29 + ActCount()));
                 Transform timePage = canvasObject.transform.Find("Floating Menu Panel/Page Hora");
                 Assert.That(timePage, Is.Not.Null);
                 Assert.That(timePage.GetComponentInChildren(Type.GetType("SkyClockDial, Assembly-CSharp"), true), Is.Not.Null);

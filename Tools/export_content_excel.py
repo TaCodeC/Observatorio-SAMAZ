@@ -24,7 +24,9 @@ FONT = "Arial"
 HEADER_FILL = PatternFill("solid", fgColor="201A3D")
 CALC_FILL = PatternFill("solid", fgColor="4A3F7A")
 INPUT_FILL = PatternFill("solid", fgColor="FFFF00")
-TAB_NAMES = {"que-es": "Qué es", "mexica": "Mexicas", "maya": "Mayas", "mexico-hoy": "México hoy"}
+TAB_NAMES = {"que-es": "Qué es", "griega": "Griegos", "mexica": "Mexicas", "maya": "Mayas", "mexico-hoy": "México hoy"}
+ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV"]
+MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 CULTURE_NAMES = {"mexica": "Mexica", "maya": "Maya", "": ""}
 KIND_NAMES = {"constellation": "Constelación (UAI)", "culturalFigure": "Figura cultural", "milkyWay": "Vía Láctea", "sun": "Sol"}
 MISSION_KINDS = {
@@ -35,6 +37,7 @@ MISSION_KINDS = {
     "zoom": "Ver una estrella de cerca",
     "learn": "Leer o escuchar una tarjeta",
     "culture": "Mirar el cielo de otra cultura",
+    "time": "Mover el reloj del cielo",
 }
 
 
@@ -215,7 +218,17 @@ def voice_status(clip):
 # ── Missions: which stars they mention ──
 mission_rows = []
 missions_by_hip = {}
-for chapter_index, chapter in enumerate(missions["chapters"], start=1):
+acts = missions.get("acts") or missions.get("chapters", [])
+
+
+def act_label(index, act):
+    sky = act.get("sky") or {}
+    night = f"{sky['day']} de {MONTHS[sky['month'] - 1]}, {sky['hour']}:{sky.get('minute', 0):02d}" if sky.get("month") else "hora libre"
+    group = "México" if act.get("group") == "mexicano" else "General y griego"
+    return f"Acto {ROMAN[index - 1] if index <= len(ROMAN) else index}. {act['title']} ({group}; noche: {night})"
+
+
+for chapter_index, chapter in enumerate(acts, start=1):
     for mission in chapter["missions"]:
         kind = mission.get("kind", "")
         hip = mission.get("hip", 0) or 0
@@ -229,11 +242,13 @@ for chapter_index, chapter in enumerate(missions["chapters"], start=1):
             target = f"Pestaña «{tab}» de " + ("cualquier constelación" if code == "*" else figure_names.get(code, code))
         elif kind == "culture":
             target = "Cielo " + CULTURE_NAMES.get(mission.get("culture", ""), mission.get("culture", "")).lower()
+        elif kind == "time":
+            target = "El reloj, dos horas"
         else:
             target = figure_names.get(code, code)
         mission_rows.append([
             len(mission_rows) + 1,
-            f"{chapter_index}. {chapter['title']}",
+            act_label(chapter_index, chapter),
             mission["id"],
             MISSION_KINDS.get(kind, kind),
             target,
@@ -482,14 +497,14 @@ for r in range(2, len(rows) + 2):
 sheet_summary.append(("Estrellas con nombre", "Las estrellas con nombre propio, de la más brillante a la más tenue, con los datos que muestra su tarjeta.", len(rows)))
 
 # ───────────────────────────── Misiones ─────────────────────────────
-headers = ["#", "Capítulo", "ID", "Qué hay que hacer", "Objetivo", "Título", "Instrucción", "Al lograrla", "Archivo de voz", "Voz"]
-ws = sheet("Misiones", headers, [5, 26, 20, 26, 30, 26, 60, 50, 24, 18])
+headers = ["#", "Acto", "ID", "Qué hay que hacer", "Objetivo", "Título", "Instrucción", "Al lograrla", "Archivo de voz", "Voz"]
+ws = sheet("Misiones", headers, [5, 40, 20, 26, 30, 26, 60, 50, 24, 18])
 write_rows(ws, mission_rows, wrap_columns=(5, 7, 8))
 ws.cell(row=len(mission_rows) + 3, column=2, value="Mensaje final").font = Font(name=FONT, bold=True)
 ws.cell(row=len(mission_rows) + 3, column=7, value=missions.get("finalMessage", "")).font = Font(name=FONT, size=10)
 ws.cell(row=len(mission_rows) + 4, column=2, value="Estado").font = Font(name=FONT, bold=True)
 ws.cell(row=len(mission_rows) + 4, column=7, value=missions.get("reviewStatus", "")).font = Font(name=FONT, size=10)
-sheet_summary.append(("Misiones", "La ruta de 20 misiones en 5 capítulos: qué pide cada una, su texto y su voz.", len(mission_rows)))
+sheet_summary.append(("Misiones", f"Las {len(mission_rows)} misiones en {len(acts)} actos (generales y griegos, mexicanos), cada acto en su noche del año: qué pide cada una, su texto y su voz.", len(mission_rows)))
 
 # ───────────────────────────── Trazos modernos ─────────────────────────────
 headers = ["Código", "Nombre", "Nombre en Stellarium", "Líneas", "Estrellas", "Estrellas con nombre", "Secuencias HIP (cada línea entre corchetes)"]
@@ -545,6 +560,12 @@ rows = [
      "https://svs.gsfc.nasa.gov/4851", "Se borraron las estrellas que la app ya dibuja desde HYG."],
     ["Figuras y textos mexicas y mayas", "Escritos por SAMAZ a partir de las fuentes citadas en cada texto", "SAMAZ", "CC BY-SA 4.0",
      "", "Borrador pendiente de revisión especialista. Colotl y Sinaan Ek' reutilizan el trazo de Escorpio de Stellarium."],
+    ["Historias griegas (pestaña «Griegos»)", "Higino, Astronomía poética, libro II (trad. Mary Grant); artículos de Wikipedia en inglés de cada constelación y estrella",
+     "Theoi Project; colaboradores de Wikipedia", "Texto propio; Wikipedia es CC BY-SA 4.0",
+     "https://www.theoi.com/Text/HyginusAstronomica.html", "Resumidos para niños por SAMAZ con las versiones que citan esas fuentes (Eratóstenes, Arato, Ovidio). Consultados el 28 de noviembre de 2026; pendiente de revisión especialista."],
+    ["México hoy", "ESO eso2208 (Sagitario A*), INAOE «¿Quiénes somos?», INAH Boletín 312, UNAM vía Xataka, UAI NameExoWorlds, Wikipedia",
+     "Varios (citados en cada texto)", "Texto propio",
+     "https://www.eso.org/public/news/eso2208-eht-mw/", "Cada texto lista sus fuentes en la hoja «Textos para niños»."],
     ["Posición del Sol y del cielo", "Astronomy Engine 2.1.19", "Don Cross", "MIT", "https://github.com/cosinekitty/astronomy", ""],
     ["Estrella vista de cerca", "Referencia visual: «Sun»", "Johannes Jendersie", "CC BY 3.0", "https://www.shadertoy.com/view/4ldSWN",
      "Reescritura propia; no incluye código del original."],

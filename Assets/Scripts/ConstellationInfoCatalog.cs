@@ -9,16 +9,20 @@ using UnityEngine;
 public static class ConstellationInfoTabs
 {
     public const string WhatIs = "que-es";
+    /// <summary>The Greek story of the figure, as the old Greek and Roman books tell it.</summary>
+    public const string Greek = "griega";
     public const string Mexica = "mexica";
     public const string Maya = "maya";
     public const string MexicoToday = "mexico-hoy";
 
-    public static readonly string[] Ordered = { WhatIs, Mexica, Maya, MexicoToday };
+    public static readonly string[] Ordered = { WhatIs, Greek, Mexica, Maya, MexicoToday };
 
     public static string DisplayName(string tab)
     {
         switch (tab)
         {
+            case Greek:
+                return "Griegos";
             case Mexica:
                 return "Mexicas";
             case Maya:

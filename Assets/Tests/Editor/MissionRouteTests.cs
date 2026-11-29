@@ -26,7 +26,7 @@ namespace Samaz.Observatory.Astronomy.Tests
             bool loaded = (bool)LoaderType.GetMethod("TryLoad").Invoke(null, arguments);
             Assert.That(loaded, Is.True, (string)arguments[1]);
             List<Dictionary<string, object>> missions = new List<Dictionary<string, object>>();
-            foreach (object chapter in (IEnumerable)arguments[0].GetType().GetField("chapters").GetValue(arguments[0]))
+            foreach (object chapter in (IEnumerable)arguments[0].GetType().GetProperty("Chapters").GetValue(arguments[0]))
             {
                 foreach (object mission in (IEnumerable)chapter.GetType().GetField("missions").GetValue(chapter))
                 {
@@ -52,7 +52,7 @@ namespace Samaz.Observatory.Astronomy.Tests
         public void EveryMissionPointsAtSomethingTheAppDraws()
         {
             List<Dictionary<string, object>> missions = LoadMissions();
-            Assert.That(missions.Count, Is.GreaterThanOrEqualTo(15));
+            Assert.That(missions.Count, Is.GreaterThanOrEqualTo(60));
 
             string names = File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "Data/star_names.json"));
             Type lineLoader = Type.GetType("ConstellationLineCatalogLoader, Assembly-CSharp");
@@ -143,6 +143,72 @@ namespace Samaz.Observatory.Astronomy.Tests
 
                 // Going back is always allowed.
                 ControllerType.GetMethod("SelectPreviousMission").Invoke(controller, null);
+                Assert.That((int)ControllerType.GetProperty("ActiveMissionIndex").GetValue(controller), Is.EqualTo(0));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+        }
+
+        /// <summary>
+        /// The route is told in acts: general ones with the Greek stories and Mexican ones, each on
+        /// a night of the year. Any act can be opened; inside it the missions open in order, and
+        /// "Siguiente" after an act's last mission goes on to the next act.
+        /// </summary>
+        [Test]
+        public void ActsCanBeChosenInAnyOrderAndOpenInOrderInside()
+        {
+            GameObject host = new GameObject("Missions");
+            try
+            {
+                Component controller = host.AddComponent(ControllerType);
+                ControllerType.GetField("rememberProgress", Any).SetValue(controller, false);
+                int acts = (int)ControllerType.GetProperty("ActCount").GetValue(controller);
+                Assert.That(acts, Is.GreaterThanOrEqualTo(8));
+                int mexican = 0;
+                int total = 0;
+                for (int act = 0; act < acts; act++)
+                {
+                    object[] index = { act };
+                    Assert.That((string)ControllerType.GetMethod("ActTitle").Invoke(controller, index), Is.Not.Empty);
+                    Assert.That((string)ControllerType.GetMethod("ActSummary").Invoke(controller, index), Is.Not.Empty);
+                    object sky = ControllerType.GetMethod("ActSky").Invoke(controller, index);
+                    Assert.That((bool)sky.GetType().GetProperty("IsSet").GetValue(sky), Is.True, $"el acto {act + 1} necesita su noche");
+                    mexican += (bool)ControllerType.GetMethod("ActIsMexican").Invoke(controller, index) ? 1 : 0;
+                    total += (int)ControllerType.GetMethod("ActMissionCount").Invoke(controller, index);
+                }
+
+                Assert.That(mexican, Is.InRange(3, acts - 4), "actos mexicanos y generales");
+                Assert.That(total, Is.EqualTo((int)ControllerType.GetProperty("MissionCount").GetValue(controller)));
+
+                // A later act opens on its first mission, without doing the ones before.
+                int last = acts - 1;
+                ControllerType.GetMethod("SelectAct").Invoke(controller, new object[] { last });
+                Assert.That((int)ControllerType.GetProperty("ActiveActIndex").GetValue(controller), Is.EqualTo(last));
+                Assert.That((int)ControllerType.GetProperty("ActiveMissionNumberInAct").GetValue(controller), Is.EqualTo(1));
+
+                // Inside the act, the second mission waits for the first.
+                int firstOfLast = (int)ControllerType.GetProperty("ActiveMissionIndex").GetValue(controller);
+                ControllerType.GetMethod("SelectNextMission").Invoke(controller, null);
+                Assert.That((int)ControllerType.GetProperty("ActiveMissionIndex").GetValue(controller), Is.EqualTo(firstOfLast));
+
+                // Finishing act I and pressing "Siguiente" goes on to act II.
+                ControllerType.GetMethod("SelectAct").Invoke(controller, new object[] { 0 });
+                int actOne = (int)ControllerType.GetMethod("ActMissionCount").Invoke(controller, new object[] { 0 });
+                for (int step = 0; step < actOne; step++)
+                {
+                    object mission = ControllerType.GetProperty("ActiveMission").GetValue(controller);
+                    ControllerType.GetMethod("Complete", Any).Invoke(controller, new[] { mission });
+                    ControllerType.GetMethod("SelectNextMission").Invoke(controller, null);
+                }
+
+                Assert.That((bool)ControllerType.GetMethod("IsActFinished").Invoke(controller, new object[] { 0 }), Is.True);
+                Assert.That((int)ControllerType.GetProperty("ActiveActIndex").GetValue(controller), Is.EqualTo(1));
+                Assert.That((int)ControllerType.GetProperty("ActiveMissionNumberInAct").GetValue(controller), Is.EqualTo(1));
+
+                // Choosing a finished act again starts it from its first mission.
+                ControllerType.GetMethod("SelectAct").Invoke(controller, new object[] { 0 });
                 Assert.That((int)ControllerType.GetProperty("ActiveMissionIndex").GetValue(controller), Is.EqualTo(0));
             }
             finally

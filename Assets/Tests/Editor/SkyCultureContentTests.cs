@@ -25,7 +25,7 @@ namespace Samaz.Observatory.Astronomy.Tests
             "Constellations/Cultures/MayaConstellationLines"
         };
 
-        private static readonly string[] Tabs = { "que-es", "mexica", "maya", "mexico-hoy" };
+        private static readonly string[] Tabs = { "que-es", "griega", "mexica", "maya", "mexico-hoy" };
         private static readonly string[] Certainties = { "establecida", "probable", "debatida" };
 
         [Serializable]
@@ -122,7 +122,25 @@ namespace Samaz.Observatory.Astronomy.Tests
                         Assert.That(section.certainty, Is.Not.Null.And.Not.Empty, $"{entry.id}/{section.tab} debe decir qué tan seguro es.");
                         Assert.That(section.sources, Is.Not.Null.And.Not.Empty, $"{entry.id}/{section.tab} debe citar sus fuentes.");
                     }
+
+                    // The Greek stories and today's Mexican astronomy are told from cited sources too.
+                    if (section.hasData && (section.tab == "griega" || section.tab == "mexico-hoy"))
+                    {
+                        Assert.That(section.sources, Is.Not.Null.And.Not.Empty, $"{entry.id}/{section.tab} debe citar sus fuentes.");
+                        Assert.That(section.text.Length, Is.InRange(80, 560), $"{entry.id}/{section.tab}: texto corto para la tarjeta.");
+                    }
                 }
+            }
+        }
+
+        [Test]
+        public void TheActsConstellationsTellTheirGreekStory()
+        {
+            Dictionary<string, InfoEntry> entries = LoadInfo().entries.ToDictionary(entry => entry.id);
+            string[] greek = { "Ori", "CMa", "CMi", "Lep", "Tau", "Gem", "Aur", "Cas", "Cep", "And", "Per", "Peg", "Cet", "Lyr", "Cyg", "Aql", "Her", "Sco", "UMa", "UMi", "Dra", "Boo", "Leo", "CrB" };
+            foreach (string code in greek)
+            {
+                Assert.That(entries[code].sections.Any(section => section.tab == "griega" && section.hasData), Is.True, $"{code} necesita su historia griega.");
             }
         }
 

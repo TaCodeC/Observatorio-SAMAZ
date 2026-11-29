@@ -130,13 +130,24 @@ namespace Samaz.Observatory.Astronomy.Tests
         [Serializable]
         private sealed class Route
         {
-            public Chapter[] chapters;
+            public Chapter[] acts;
         }
 
         [Serializable]
         private sealed class Chapter
         {
+            public string id;
+            public Night sky;
             public Mission[] missions;
+        }
+
+        [Serializable]
+        private sealed class Night
+        {
+            public int month;
+            public int day;
+            public int hour;
+            public int minute;
         }
 
         [Serializable]
@@ -149,55 +160,77 @@ namespace Samaz.Observatory.Astronomy.Tests
         }
 
         /// <summary>
-        /// Both scenes open on the same instant, and at that instant every mission's target is up
-        /// from Mazatlán, Guanajuato and Mexico City: no child meets a mission they cannot do. A
-        /// tracing mission needs its whole figure above the horizon, as in CelestialMissionController.
+        /// Both scenes open on the same instant: the night of the first act at Mazatlán. Every act
+        /// then sets the clock to its own night, and on that night every mission's target is up
+        /// from Mazatlán, Guanajuato and Mexico City (each on its own clock): no child meets a
+        /// mission they cannot do. A tracing or guided-drawing mission needs its whole figure above
+        /// the horizon, as in CelestialMissionController.
         /// </summary>
         [Test]
-        public void EveryMissionCanBeDoneAtTheScenesStartingHour()
+        public void EveryMissionCanBeDoneOnItsActsNight()
         {
             DateTime start = SceneStartUtc("Assets/Scenes/test.unity");
             Assert.That(SceneStartUtc("Assets/Scenes/Menu.unity"), Is.EqualTo(start), "el menú y el observatorio empiezan a la misma hora");
 
             Dictionary<int, Vector3> stars = LoadHygDirections();
             Dictionary<string, HashSet<int>> figures = LoadFigures();
-            Mission[] route = JsonUtility.FromJson<Route>(Resources.Load<TextAsset>("Missions/MisionesObservatorio_es").text)
-                .chapters.SelectMany(chapter => chapter.missions).ToArray();
-            Assert.That(route.Length, Is.GreaterThanOrEqualTo(15));
+            Chapter[] acts = JsonUtility.FromJson<Route>(Resources.Load<TextAsset>("Missions/MisionesObservatorio_es").text).acts;
+            Assert.That(acts.Length, Is.GreaterThanOrEqualTo(8));
+            Assert.That(acts.Sum(act => act.missions.Length), Is.GreaterThanOrEqualTo(60));
+
+            GeoCoordinate mazatlan = BuiltInSkyLocations.Get(BuiltInSkyLocation.MazatlanMexico);
+            Assert.That(ActNight(acts[0].sky, mazatlan, start.Year), Is.EqualTo(start), "las escenas empiezan en la noche del primer acto");
 
             BuiltInSkyLocation[] places = { BuiltInSkyLocation.MazatlanMexico, BuiltInSkyLocation.GuanajuatoMexico, BuiltInSkyLocation.MexicoCityMexico };
             AstronomyEngineLocalSkyTransform transform = new AstronomyEngineLocalSkyTransform();
             float horizon = Mathf.Sin(1f * Mathf.Deg2Rad);
-            foreach (BuiltInSkyLocation place in places)
+            foreach (Chapter act in acts)
             {
-                GeoCoordinate location = BuiltInSkyLocations.Get(place);
-                Assert.That(SolarDay.Classify(SolarDay.SunAltitudeDegrees(location, start)), Is.EqualTo(SkyLight.Night), $"{place}: debe ser de noche");
-                SkyFrame frame = transform.CreateFrame(new ObservationContext(location, start));
-                bool Up(int hipId) => frame.TransformEquatorialJ2000Direction(stars[hipId]).y > horizon;
-
-                foreach (Mission mission in route)
+                foreach (BuiltInSkyLocation place in places)
                 {
-                    string where = $"{place}, misión {mission.id}";
-                    switch (mission.kind)
-                    {
-                        case "star":
-                        case "zoom":
-                            if (mission.hip > 0)
-                            {
-                                Assert.That(Up(mission.hip), Is.True, where);
-                            }
+                    GeoCoordinate location = BuiltInSkyLocations.Get(place);
+                    DateTime night = ActNight(act.sky, location, start.Year);
+                    Assert.That(SolarDay.Classify(SolarDay.SunAltitudeDegrees(location, night)), Is.EqualTo(SkyLight.Night), $"{place}, acto {act.id}: debe ser de noche");
+                    SkyFrame frame = transform.CreateFrame(new ObservationContext(location, night));
+                    bool Up(int hipId) => frame.TransformEquatorialJ2000Direction(stars[hipId]).y > horizon;
 
-                            break;
-                        case "trace":
-                            Assert.That(figures[mission.code].All(Up), Is.True, where + ": toda la figura debe estar arriba");
-                            break;
-                        case "constellation":
-                        case "figure":
-                            Assert.That(figures[mission.code].Any(Up), Is.True, where);
-                            break;
+                    foreach (Mission mission in act.missions)
+                    {
+                        string where = $"{place}, acto {act.id}, misión {mission.id}";
+                        switch (mission.kind)
+                        {
+                            case "star":
+                            case "zoom":
+                                if (mission.hip > 0)
+                                {
+                                    Assert.That(Up(mission.hip), Is.True, where);
+                                }
+
+                                break;
+                            case "trace":
+                            case "constellation":
+                                Assert.That(figures[mission.code].All(Up), Is.True, where + ": toda la figura debe estar arriba");
+                                break;
+                            case "figure":
+                                Assert.That(figures[mission.code].Any(Up), Is.True, where);
+                                break;
+                            case "learn":
+                                if (mission.code != "*")
+                                {
+                                    Assert.That(figures[mission.code].Any(Up), Is.True, where);
+                                }
+
+                                break;
+                        }
                     }
                 }
             }
+        }
+
+        /// <summary>An act's night on the place's own clock, as CelestialMissionController sets it.</summary>
+        private static DateTime ActNight(Night sky, GeoCoordinate location, int year)
+        {
+            return LocalTime.ToUtc(new DateTime(year, sky.month, sky.day, sky.hour, sky.minute, 0, DateTimeKind.Unspecified), location);
         }
 
         private static DateTime SceneStartUtc(string scenePath)

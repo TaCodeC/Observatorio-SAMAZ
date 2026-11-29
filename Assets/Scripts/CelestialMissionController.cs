@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Samaz.Observatory.Astronomy;
 using UnityEngine;
 
 /// <summary>What a mission asks the player to do.</summary>
@@ -18,7 +19,9 @@ public enum CelestialMissionTargetKind
     /// <summary>Read or listen to a tab of the constellation card.</summary>
     Learn,
     /// <summary>Switch the sky to another culture's figures.</summary>
-    Culture
+    Culture,
+    /// <summary>Move the sky's clock (any step, speed or "Esta noche"), to watch the sky turn.</summary>
+    Time
 }
 
 /// <summary>
@@ -48,14 +51,18 @@ public struct CelestialMissionDefinition
 }
 
 /// <summary>
-/// The observatory's mission route: chapters of missions that teach every activity of the app
-/// (finding, zooming, reading and listening, tracing, the Mexica and Maya skies) one at a time.
+/// The observatory's mission route: acts of missions (the sky of everyone with its Greek stories,
+/// and the Mexican skies) that teach every activity of the app (finding, zooming, reading and
+/// listening, tracing, the cultures' skies, moving the clock) one at a time.
 ///
-/// Missions unlock in order and the progress is kept on the device. A mission whose target is
-/// below the horizon at this place and hour can be passed over, so the route never stalls. Each
-/// mission is spoken when it starts; when it is accomplished a chime plays, a short cheer is
-/// spoken and the next one starts on its own. Missions also switch on what they need: the tracing
-/// activity, the star zoom, or the sky of the culture they talk about.
+/// Every act can be chosen at any moment (<see cref="SelectAct"/>); inside an act the missions
+/// unlock in order. Each act happens on one night of the year: entering it sets the sky's clock to
+/// that night at the chosen place, so the summer and autumn figures are up too. A mission whose
+/// target is below the horizon at this place and hour can be passed over, so an act never stalls.
+/// Each mission is spoken when it starts; when it is accomplished a chime plays, a short cheer is
+/// spoken and the completion card waits for "Siguiente misión". Missions also switch on what they
+/// need: the tracing activity, the star zoom, or the sky of the culture they talk about. Progress
+/// lives only in this session unless <c>rememberProgress</c> is on.
 ///
 /// Targets are checked against the rendered catalogue (and, in the headset, against the
 /// controller's beam as well as the view centre), so a mission never disagrees with what is drawn.
@@ -76,6 +83,7 @@ public sealed class CelestialMissionController : MonoBehaviour
     [SerializeField] private ConstellationInfoPanel infoPanel;
     [SerializeField] private ConstellationNarrator narrator;
     [SerializeField] private SkyCultureController cultureController;
+    [SerializeField] private LocalSkyController localSkyController;
 
     [Header("Validación")]
     [SerializeField, Range(0.1f, 5f)] private float targetAngleDegrees = 1.25f;
@@ -91,8 +99,12 @@ public sealed class CelestialMissionController : MonoBehaviour
     [Header("Progresión")]
     [Tooltip("Lee la ruta de Resources/Missions. Si falta, usa la lista de abajo.")]
     [SerializeField] private bool useMissionCatalog = true;
-    [Tooltip("Guarda en el dispositivo qué misiones se lograron.")]
-    [SerializeField] private bool rememberProgress = true;
+    [Tooltip("Guarda en el dispositivo qué misiones se lograron y sigue ahí la próxima vez. Apagado (lo normal), cada vez que se abre la app empieza de cero, como para una niña o un niño nuevo.")]
+    [SerializeField] private bool rememberProgress;
+    [Tooltip("Al entrar a un acto, el reloj del cielo se pone en la noche de ese acto (en el lugar elegido), para que sus figuras estén arriba.")]
+    [SerializeField] private bool setSkyForActs = true;
+    [Tooltip("Horas de cielo que hay que avanzar (o retroceder) en las misiones de reloj.")]
+    [SerializeField, Range(0.25f, 12f)] private float requiredClockHours = 2f;
     [Tooltip("Solo para pruebas: permite elegir cualquier misión.")]
     [SerializeField] private bool unlockAll;
     [Tooltip("Pasar sola a la siguiente misión. Apagado, la tarjeta de logro espera a que el niño pulse «Siguiente misión», así puede leer y escuchar lo que aprendió.")]
@@ -122,7 +134,8 @@ public sealed class CelestialMissionController : MonoBehaviour
 
     private readonly List<CelestialMissionDefinition> route = new List<CelestialMissionDefinition>();
     private readonly List<int> chapterOfMission = new List<int>();
-    private readonly List<string> chapterTitles = new List<string>();
+    private readonly List<MissionChapter> acts = new List<MissionChapter>();
+    private readonly List<int> firstMissionOfAct = new List<int>();
     private readonly HashSet<string> completedIds = new HashSet<string>(StringComparer.Ordinal);
     private readonly HashSet<string> passedIds = new HashSet<string>(StringComparer.Ordinal);
     private readonly List<int> figureHipIds = new List<int>();
@@ -158,6 +171,10 @@ public sealed class CelestialMissionController : MonoBehaviour
     private float guidedDwell;
     private bool revealedByMission;
     private string completionMessage = string.Empty;
+    private int skyAppliedForAct = -1;
+    private DateTime clockMissionStartUtc;
+    private bool clockMissionStarted;
+    private double clockMissionHours;
 
     public bool HasMission => EnsureRoute() && route.Count > 0;
 
@@ -181,12 +198,62 @@ public sealed class CelestialMissionController : MonoBehaviour
     public int ActiveMissionIndex => activeMissionIndex;
     public int MissionCount => HasMission ? route.Count : 0;
     public int CompletedCount => completedIds.Count;
-    public string ActiveChapterTitle => HasMission && chapterOfMission[activeMissionIndex] < chapterTitles.Count
-        ? chapterTitles[chapterOfMission[activeMissionIndex]]
-        : string.Empty;
-    public int ActiveChapterNumber => HasMission ? chapterOfMission[activeMissionIndex] + 1 : 0;
+    public string ActiveChapterTitle => HasMission ? ActTitle(ActiveActIndex) : string.Empty;
+    public int ActiveChapterNumber => HasMission ? ActiveActIndex + 1 : 0;
+
+    // ───────────────────────────── Acts ─────────────────────────────
+
+    public int ActCount => HasMission ? acts.Count : 0;
+    public int ActiveActIndex => HasMission ? chapterOfMission[activeMissionIndex] : 0;
+    /// <summary>The active mission's place in its act, from 1.</summary>
+    public int ActiveMissionNumberInAct => HasMission ? activeMissionIndex - firstMissionOfAct[ActiveActIndex] + 1 : 0;
+    public int ActiveActMissionCount => HasMission ? ActMissionCount(ActiveActIndex) : 0;
+
+    public string ActTitle(int act) => IsAct(act) ? acts[act].title ?? string.Empty : string.Empty;
+    public string ActSummary(int act) => IsAct(act) ? acts[act].summary ?? string.Empty : string.Empty;
+    public bool ActIsMexican(int act) => IsAct(act) && acts[act].IsMexican;
+
+    public int ActMissionCount(int act)
+    {
+        if (!IsAct(act))
+        {
+            return 0;
+        }
+
+        int end = act + 1 < firstMissionOfAct.Count ? firstMissionOfAct[act + 1] : route.Count;
+        return end - firstMissionOfAct[act];
+    }
+
+    public int ActCompletedCount(int act)
+    {
+        int count = 0;
+        for (int index = 0; index < ActMissionCount(act); index++)
+        {
+            if (completedIds.Contains(route[firstMissionOfAct[act] + index].id))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    public bool IsActFinished(int act) => IsAct(act) && ActCompletedCount(act) >= ActMissionCount(act);
+
+    /// <summary>"Acto II", "Acto X": acts are counted in Roman numerals, like in a play.</summary>
+    public static string ActLabel(int act) => $"Acto {ActNumeral(act)}";
+
+    /// <summary>The act's Roman numeral, counted from 0 ("I" for act 0).</summary>
+    public static string ActNumeral(int act)
+    {
+        string[] numerals = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV" };
+        return act >= 0 && act < numerals.Length ? numerals[act] : (act + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private bool IsAct(int act) => HasMission && act >= 0 && act < acts.Count;
     public bool IsActiveMissionCompleted => HasMission && completedIds.Contains(route[activeMissionIndex].id);
     public bool IsRouteFinished => finished;
+    public bool IsActiveMissionFirstOfAct => HasMission && firstMissionOfAct[ActiveActIndex] == activeMissionIndex;
     public bool CanSelectNext => HasMission && activeMissionIndex < route.Count - 1 && (unlockAll || IsUnlocked(activeMissionIndex + 1) || CanPassActive);
 
     /// <summary>True when "next" would pass over a mission whose target cannot be seen now.</summary>
@@ -224,6 +291,8 @@ public sealed class CelestialMissionController : MonoBehaviour
                 case CelestialMissionTargetKind.Zoom:
                 case CelestialMissionTargetKind.Culture:
                     return 0f;
+                case CelestialMissionTargetKind.Time:
+                    return Mathf.Clamp01((float)(clockMissionHours / requiredClockHours));
                 case CelestialMissionTargetKind.Constellation:
                 case CelestialMissionTargetKind.Figure:
                     if (guidedSteps.Count > 0)
@@ -243,6 +312,8 @@ public sealed class CelestialMissionController : MonoBehaviour
     public bool IsCompleted => completed;
     /// <summary>What the mission said when it was accomplished (its success line, or the end of the route).</summary>
     public string CompletionMessage => completionMessage;
+    /// <summary>What is said when every mission of every act is accomplished.</summary>
+    public string FinalMessage => finalMessage;
     public string StatusMessage => Time.unscaledTime < transientUntil ? transientMessage : statusMessage;
 
     private bool CanPassActive => targetObservable == false && unobservableSeconds >= unobservableGraceSeconds;
@@ -367,6 +438,8 @@ public sealed class CelestialMissionController : MonoBehaviour
         ClearMissionReveal();
         advanceAt = -1f;
         guidedSteps.Clear();
+        // Back in the missions the act's night is set again: exploring may have moved the clock.
+        skyAppliedForAct = -1;
         if (voice != null)
         {
             voice.Stop();
@@ -390,7 +463,7 @@ public sealed class CelestialMissionController : MonoBehaviour
 
         if (activeMissionIndex >= route.Count - 1)
         {
-            ShowTransient("Esta es la última misión de la ruta.");
+            ShowTransient("Esta es la última misión del último acto. Elige otro acto en «Actos».");
             return;
         }
 
@@ -434,6 +507,7 @@ public sealed class CelestialMissionController : MonoBehaviour
         completedIds.Clear();
         passedIds.Clear();
         finished = false;
+        skyAppliedForAct = -1;
         SaveProgress();
         if (HasMission)
         {
@@ -441,10 +515,41 @@ public sealed class CelestialMissionController : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Goes to act <paramref name="act"/> (from 0): its first mission not yet accomplished, or its
+    /// first one when the act is complete, on the act's night. Acts can be played in any order.
+    /// </summary>
+    public void SelectAct(int act)
+    {
+        if (!IsAct(act))
+        {
+            return;
+        }
+
+        // Missions open in order inside an act, so the first one not accomplished is always open.
+        int first = firstMissionOfAct[act];
+        int target = first;
+        for (int index = first; index < first + ActMissionCount(act); index++)
+        {
+            if (!completedIds.Contains(route[index].id))
+            {
+                target = index;
+                break;
+            }
+        }
+
+        // The act's night is set again even when it is the act already open: a fresh start.
+        // Choosing an act while exploring goes back to the missions (spoken once, by the act).
+        skyAppliedForAct = -1;
+        missionMode = true;
+        ActivateMission(target, true);
+    }
+
     private bool IsUnlocked(int index)
     {
-        if (index <= 0)
+        if (index <= 0 || index < route.Count && firstMissionOfAct.Contains(index))
         {
+            // The first mission of every act is open: acts can be played in any order.
             return true;
         }
 
@@ -478,6 +583,8 @@ public sealed class CelestialMissionController : MonoBehaviour
         guidedSteps.Clear();
         guidedStepIndex = 0;
         guidedDwell = 0f;
+        clockMissionStarted = false;
+        clockMissionHours = 0d;
         if (rememberProgress)
         {
             PlayerPrefs.SetString(CurrentKey, mission.id);
@@ -489,6 +596,7 @@ public sealed class CelestialMissionController : MonoBehaviour
         }
 
         EnsureReferences();
+        ApplyActSkyIfNeeded();
         PrepareForMission(mission);
         PrepareGuidedTrace(mission);
         if (speak)
@@ -510,16 +618,28 @@ public sealed class CelestialMissionController : MonoBehaviour
             starDetailController.DismissSelection();
         }
 
-        bool culturalFigure = mission.targetKind == CelestialMissionTargetKind.Figure
-                              || mission.targetKind == CelestialMissionTargetKind.Trace
-                              || mission.targetKind == CelestialMissionTargetKind.Learn;
-        if (culturalFigure && cultureController != null && !string.IsNullOrWhiteSpace(mission.constellationCode))
+        bool aboutFigure = mission.targetKind == CelestialMissionTargetKind.Figure
+                           || mission.targetKind == CelestialMissionTargetKind.Trace
+                           || mission.targetKind == CelestialMissionTargetKind.Learn
+                           || mission.targetKind == CelestialMissionTargetKind.Constellation;
+        string figureCode = mission.constellationCode?.Trim() ?? string.Empty;
+        if (aboutFigure && cultureController != null && figureCode.Length > 0 && figureCode != "*")
         {
-            SkyCulture culture = SkyCultureController.CultureOfFigure(mission.constellationCode);
-            if (culture != SkyCulture.Moderna && cultureController.Culture != culture)
+            // The sky of the figure the mission talks about: a Mexica or Maya figure shows its
+            // culture's sky, an IAU constellation the modern one (acts can be played in any order,
+            // and under another culture's lens the card would not find the constellation).
+            SkyCulture culture = SkyCultureController.CultureOfFigure(figureCode);
+            if (cultureController.Culture != culture)
             {
                 cultureController.SetCulture(culture);
             }
+        }
+
+        if (mission.targetKind == CelestialMissionTargetKind.Culture && cultureController != null
+            && cultureController.Culture == mission.culture && mission.culture != SkyCulture.Moderna)
+        {
+            // "Look like the Mexica" asks the child to change the sky: it starts from the modern one.
+            cultureController.SetCulture(SkyCulture.Moderna);
         }
 
         if (mission.targetKind == CelestialMissionTargetKind.Zoom)
@@ -588,6 +708,18 @@ public sealed class CelestialMissionController : MonoBehaviour
         {
             // What Complete said stays: the success line, or the end of the route.
             statusMessage = completionMessage;
+            return;
+        }
+
+        if (ApplyActSkyIfNeeded())
+        {
+            // The sky just moved to the act's night: look again on the next scan.
+            return;
+        }
+
+        if (mission.targetKind == CelestialMissionTargetKind.Time)
+        {
+            EvaluateClock(mission);
             return;
         }
 
@@ -814,6 +946,101 @@ public sealed class CelestialMissionController : MonoBehaviour
         string how = VrRuntime.UsesHeadsetUi ? "Aprieta Y en el mando izquierdo" : "Pulsa V o el botón «Cielo» del menú";
         statusMessage = $"{how} hasta ver el cielo {SkyCultureController.CultureDisplayNameOf(mission.culture)}.";
     }
+
+    /// <summary>A clock mission: the sky's clock moved <see cref="requiredClockHours"/> either way.</summary>
+    private void EvaluateClock(CelestialMissionDefinition mission)
+    {
+        targetObservable = true;
+        if (localSkyController == null || !localSkyController.HasActiveLocation)
+        {
+            statusMessage = "Falta el reloj del cielo en la escena.";
+            return;
+        }
+
+        DateTime now = localSkyController.CurrentUtcTime;
+        if (!clockMissionStarted)
+        {
+            clockMissionStarted = true;
+            clockMissionStartUtc = now;
+        }
+
+        clockMissionHours = Math.Abs((now - clockMissionStartUtc).TotalHours);
+        if (clockMissionHours >= requiredClockHours)
+        {
+            Complete(mission);
+            return;
+        }
+
+        string how = VrRuntime.UsesHeadsetUi
+            ? "En el menú, página «Hora», aprieta «Avanzar» o arrastra sobre el anillo del reloj"
+            : "En el panel del reloj aprieta «Avanzar» o «+1 h»";
+        statusMessage = clockMissionHours < 0.05d
+            ? $"{how}."
+            : $"Llevas {clockMissionHours.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} de {requiredClockHours.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} horas. ¡Mira cómo se mueven las estrellas!";
+    }
+
+    /// <summary>
+    /// Sets the sky's clock to the night of the active mission's act, once per entry into the act.
+    /// True when it moved the clock now. Waits for the place to be known.
+    /// </summary>
+    private bool ApplyActSkyIfNeeded()
+    {
+        if (!setSkyForActs || !HasMission || !Application.isPlaying)
+        {
+            return false;
+        }
+
+        int act = ActiveActIndex;
+        if (act == skyAppliedForAct)
+        {
+            return false;
+        }
+
+        MissionSky sky = acts[act].sky;
+        if (sky == null || !sky.IsSet)
+        {
+            skyAppliedForAct = act;
+            return false;
+        }
+
+        if (localSkyController == null || !localSkyController.HasActiveLocation)
+        {
+            return false;
+        }
+
+        if (!TryActNightUtc(sky, localSkyController.ActiveLocation, localSkyController.CurrentUtcTime, out DateTime utc))
+        {
+            skyAppliedForAct = act;
+            return false;
+        }
+
+        skyAppliedForAct = act;
+        localSkyController.SetFixedUtcTime(utc);
+        localSkyController.RequestRefresh();
+        return true;
+    }
+
+    /// <summary>
+    /// The UTC moment of an act's night at <paramref name="location"/>: that month, day and hour on
+    /// the place's own clock, in the year the sky is showing now.
+    /// </summary>
+    public static bool TryActNightUtc(MissionSky sky, GeoCoordinate location, DateTime nowUtc, out DateTime utc)
+    {
+        utc = default;
+        if (sky == null || !sky.IsSet)
+        {
+            return false;
+        }
+
+        int year = LocalTime.ToLocal(nowUtc, location).Year;
+        int day = Mathf.Clamp(sky.day, 1, DateTime.DaysInMonth(year, sky.month));
+        DateTime local = new DateTime(year, sky.month, day, Mathf.Clamp(sky.hour, 0, 23), Mathf.Clamp(sky.minute, 0, 59), 0, DateTimeKind.Unspecified);
+        utc = LocalTime.ToUtc(local, location);
+        return true;
+    }
+
+    /// <summary>The night of act <paramref name="act"/>, or null when the act keeps the clock as it is.</summary>
+    public MissionSky ActSky(int act) => IsAct(act) ? acts[act].sky : null;
 
     private bool IsObservable(CelestialMissionDefinition mission)
     {
@@ -1237,21 +1464,35 @@ public sealed class CelestialMissionController : MonoBehaviour
         Speak(MissionCatalogLoader.SuccessClipId(mission.id), true);
 
         // A mission replayed from the past does not drag the player forward again.
-        bool lastMission = activeMissionIndex >= route.Count - 1;
-        if (lastMission)
+        int act = ActiveActIndex;
+        bool lastOfAct = activeMissionIndex >= firstMissionOfAct[act] + ActMissionCount(act) - 1;
+        bool routeDone = completedIds.Count >= route.Count;
+        if (routeDone && firstTime)
         {
-            finished = completedIds.Count >= route.Count;
-            if (finished)
+            finished = true;
+            statusMessage = finalMessage;
+            Speak(MissionCatalogLoader.FinalClipId, true, 4f);
+        }
+        else if (lastOfAct)
+        {
+            int missing = ActMissionCount(act) - ActCompletedCount(act);
+            string actName = $"«{ActTitle(act)}»";
+            if (missing == 0)
             {
-                statusMessage = finalMessage;
-                Speak(MissionCatalogLoader.FinalClipId, true, 4f);
+                statusMessage += acts.Count > 1
+                    ? $" ¡Terminaste el acto {ActNumeral(act)}, {actName}! Sigue con el próximo acto o elige otro en «Actos»."
+                    : string.Empty;
             }
             else
             {
-                int missing = route.Count - completedIds.Count;
                 statusMessage += missing == 1
-                    ? " Te falta una misión que estaba bajo el horizonte: vuelve a ella con «Anterior» y cambia la hora o el lugar."
-                    : $" Te faltan {missing} misiones que estaban bajo el horizonte: vuelve a ellas con «Anterior» y cambia la hora o el lugar.";
+                    ? " Te falta una misión de este acto que estaba bajo el horizonte: vuelve a ella con «Anterior» y cambia la hora o el lugar."
+                    : $" Te faltan {missing} misiones de este acto que estaban bajo el horizonte: vuelve a ellas con «Anterior» y cambia la hora o el lugar.";
+            }
+
+            if (firstTime && advanceAutomatically && activeMissionIndex < route.Count - 1)
+            {
+                advanceAt = Time.unscaledTime + advanceDelaySeconds;
             }
         }
         else if (firstTime && advanceAutomatically)
@@ -1410,20 +1651,26 @@ public sealed class CelestialMissionController : MonoBehaviour
         routeLoaded = true;
         route.Clear();
         chapterOfMission.Clear();
-        chapterTitles.Clear();
+        acts.Clear();
+        firstMissionOfAct.Clear();
         string error = null;
         MissionCatalog catalog = null;
         if (useMissionCatalog && MissionCatalogLoader.TryLoad(out catalog, out error))
         {
             finalMessage = catalog.finalMessage ?? string.Empty;
-            for (int chapterIndex = 0; chapterIndex < catalog.Chapters.Count; chapterIndex++)
+            foreach (MissionChapter chapter in catalog.Chapters)
             {
-                MissionChapter chapter = catalog.Chapters[chapterIndex];
-                chapterTitles.Add(chapter.title);
+                if (chapter.Missions.Count == 0)
+                {
+                    continue;
+                }
+
+                firstMissionOfAct.Add(route.Count);
+                acts.Add(chapter);
                 foreach (MissionEntry entry in chapter.Missions)
                 {
                     route.Add(ToDefinition(entry));
-                    chapterOfMission.Add(chapterIndex);
+                    chapterOfMission.Add(acts.Count - 1);
                 }
             }
         }
@@ -1434,7 +1681,8 @@ public sealed class CelestialMissionController : MonoBehaviour
                 Debug.LogWarning($"Misiones: se usa la lista de respaldo. {error}", this);
             }
 
-            chapterTitles.Add("Misiones");
+            acts.Add(new MissionChapter { id = "misiones", title = "Misiones", group = "general" });
+            firstMissionOfAct.Add(0);
             foreach (CelestialMissionDefinition mission in missions ?? Array.Empty<CelestialMissionDefinition>())
             {
                 route.Add(mission);
@@ -1581,6 +1829,11 @@ public sealed class CelestialMissionController : MonoBehaviour
         if (artRenderer == null)
         {
             artRenderer = FindAnyObjectByType<ConstellationArtRenderer>();
+        }
+
+        if (localSkyController == null)
+        {
+            localSkyController = FindAnyObjectByType<LocalSkyController>();
         }
     }
 }
