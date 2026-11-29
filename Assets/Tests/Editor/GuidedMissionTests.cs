@@ -20,9 +20,9 @@ namespace Samaz.Observatory.Astronomy.Tests
         private static Type PathType => Type.GetType("GuidedTracePath, Assembly-CSharp");
         private static Type StepType => Type.GetType("GuidedTraceStep, Assembly-CSharp");
 
-        private static List<(int from, int to, int ring)> Build(List<int[]> polylines, int rings, Func<int, float> magnitude)
+        private static List<(int from, int to, int ring)> Build(List<int[]> polylines, int rings, Func<int, float> magnitude, Func<int, Vector3> direction = null)
         {
-            IList steps = (IList)PathType.GetMethod("Build").Invoke(null, new object[] { polylines, rings, magnitude });
+            IList steps = (IList)PathType.GetMethod("Build").Invoke(null, new object[] { polylines, rings, magnitude, direction });
             List<(int, int, int)> result = new List<(int, int, int)>();
             foreach (object step in steps)
             {
@@ -58,8 +58,10 @@ namespace Samaz.Observatory.Astronomy.Tests
             {
                 List<int[]> lines = (figure.polylines ?? Array.Empty<SkyCultureContentTests.LinePath>()).Select(path => path.hipIds).ToList();
                 int rings = figure.rings?.Length ?? 0;
-                List<(int from, int to, int ring)> steps = Build(lines, rings, hip => hip % 97);
+                List<(int from, int to, int ring)> steps = Build(lines, rings, hip => hip % 97, Direction);
                 figures++;
+                Assert.That(steps.Count(step => step.ring < 0 && step.from == 0), Is.LessThanOrEqualTo(MinimumStrokes(lines)),
+                    $"{figure.code}: el lápiz se levanta más veces de las necesarias");
 
                 HashSet<(int, int)> drawn = new HashSet<(int, int)>();
                 int previous = 0;
@@ -104,6 +106,86 @@ namespace Samaz.Observatory.Astronomy.Tests
             Assert.That(figures, Is.GreaterThanOrEqualTo(98));
         }
 
+        private static Dictionary<int, Vector3> directions;
+
+        /// <summary>Real J2000 directions from the HYG binary, in the vault's convention.</summary>
+        private static Vector3 Direction(int hipId)
+        {
+            if (directions == null)
+            {
+                directions = new Dictionary<int, Vector3>();
+                byte[] data = System.IO.File.ReadAllBytes(System.IO.Path.Combine(Application.streamingAssetsPath, "Data/hyg_stars.bytes"));
+                int count = BitConverter.ToInt32(data, 8);
+                for (int index = 0; index < count; index++)
+                {
+                    int offset = 16 + index * 48;
+                    float ra = BitConverter.ToSingle(data, offset + 4);
+                    float dec = BitConverter.ToSingle(data, offset + 8);
+                    directions[BitConverter.ToInt32(data, offset)] = new Vector3(Mathf.Cos(dec) * Mathf.Sin(ra), Mathf.Sin(dec), Mathf.Cos(dec) * Mathf.Cos(ra));
+                }
+            }
+
+            return directions.TryGetValue(hipId, out Vector3 direction) ? direction : Vector3.zero;
+        }
+
+        /// <summary>
+        /// The fewest strokes that can draw the figure: per connected part, half its stars with an
+        /// odd number of lines (an Euler path needs none or two), and at least one.
+        /// </summary>
+        private static int MinimumStrokes(List<int[]> lines)
+        {
+            Dictionary<int, HashSet<int>> adjacency = new Dictionary<int, HashSet<int>>();
+            foreach (int[] line in lines)
+            {
+                for (int index = 1; index < line.Length; index++)
+                {
+                    if (line[index] == line[index - 1])
+                    {
+                        continue;
+                    }
+
+                    if (!adjacency.ContainsKey(line[index])) adjacency[line[index]] = new HashSet<int>();
+                    if (!adjacency.ContainsKey(line[index - 1])) adjacency[line[index - 1]] = new HashSet<int>();
+                    adjacency[line[index]].Add(line[index - 1]);
+                    adjacency[line[index - 1]].Add(line[index]);
+                }
+            }
+
+            HashSet<int> seen = new HashSet<int>();
+            int strokes = 0;
+            foreach (int start in adjacency.Keys)
+            {
+                if (!seen.Add(start))
+                {
+                    continue;
+                }
+
+                int odd = 0;
+                Stack<int> pending = new Stack<int>();
+                pending.Push(start);
+                while (pending.Count > 0)
+                {
+                    int star = pending.Pop();
+                    if (adjacency[star].Count % 2 == 1)
+                    {
+                        odd++;
+                    }
+
+                    foreach (int neighbour in adjacency[star])
+                    {
+                        if (seen.Add(neighbour))
+                        {
+                            pending.Push(neighbour);
+                        }
+                    }
+                }
+
+                strokes += Math.Max(1, odd / 2);
+            }
+
+            return strokes;
+        }
+
         [Test]
         public void TheDrawingStartsAtTheBrightestEndOfALine()
         {
@@ -113,6 +195,23 @@ namespace Samaz.Observatory.Astronomy.Tests
             Dictionary<int, float> magnitudes = new Dictionary<int, float> { { 1, 3f }, { 2, 0.5f }, { 3, 2f }, { 4, 1f } };
             List<(int from, int to, int ring)> steps = Build(lines, 0, hip => magnitudes[hip]);
             Assert.That(steps, Is.EqualTo(new List<(int, int, int)> { (0, 4, -1), (4, 3, -1), (3, 2, -1), (2, 1, -1) }));
+        }
+
+        [Test]
+        public void ThePenGoesOnAsStraightAsItCan()
+        {
+            // A cross: 1-2-3 across and 4-2-5 down. Coming from 1 into 2, the pen goes on to 3
+            // (straight), not down to 4 or 5.
+            Dictionary<int, Vector3> points = new Dictionary<int, Vector3>
+            {
+                { 1, new Vector3(-0.1f, 0f, 1f).normalized }, { 2, new Vector3(0f, 0f, 1f) }, { 3, new Vector3(0.1f, 0f, 1f).normalized },
+                { 4, new Vector3(0f, 0.1f, 1f).normalized }, { 5, new Vector3(0f, -0.1f, 1f).normalized }
+            };
+            List<int[]> lines = new List<int[]> { new[] { 1, 2, 3 }, new[] { 4, 2, 5 } };
+            List<(int from, int to, int ring)> steps = Build(lines, 0, hip => hip == 1 ? 0f : 3f, hip => points[hip]);
+            Assert.That(steps[0], Is.EqualTo((0, 1, -1)));
+            Assert.That(steps[1], Is.EqualTo((1, 2, -1)));
+            Assert.That(steps[2], Is.EqualTo((2, 3, -1)), "sigue derecho");
         }
 
         [Test]

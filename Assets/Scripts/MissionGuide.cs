@@ -252,10 +252,23 @@ public sealed class MissionGuide : MonoBehaviour
         IReadOnlyList<GuidedTraceStep> steps = missions.GuidedSteps;
         int current = missions.IsCompleted ? steps.Count : missions.GuidedStepIndex;
         Color drawn = Color.white;
-        for (int index = 0; index < steps.Count && index <= current; index++)
+        for (int index = 0; index < steps.Count; index++)
         {
             GuidedTraceStep step = steps[index];
             bool done = index < current;
+            if (index > current)
+            {
+                // What is still to draw, barely there, so the child sees where the shape goes.
+                if (step.DrawsLine
+                    && vaultRenderer.TryGetStarDirectionByHipId(step.FromHipId, out Vector3 ghostFrom, out _)
+                    && vaultRenderer.TryGetStarDirectionByHipId(step.ToHipId, out Vector3 ghostTo, out _))
+                {
+                    SkyRibbon.AppendArc(lineVertices, lineUvs, lineColors, lineTriangles, ghostFrom.normalized, ghostTo.normalized, radius, lineWidth * 0.6f, new Color(1f, 1f, 1f, 0.12f));
+                }
+
+                continue;
+            }
+
             if (step.IsRing)
             {
                 if (done && missions.TryGetGuidedRing(step.RingIndex, out Vector3 ringDirection, out float ringRadius))

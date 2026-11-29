@@ -16,6 +16,7 @@ public sealed class VrLazyFollow : MonoBehaviour
     private Transform head;
     private bool following;
     private bool hasPose;
+    private VrGrabbable grabbable;
 
     public float FollowAngleDegrees => followAngleDegrees;
 
@@ -26,6 +27,25 @@ public sealed class VrLazyFollow : MonoBehaviour
         distanceMeters = distance;
         followAngleDegrees = followAngle;
         hasPose = false;
+        // A panel the player can move (it has a VrGrabbable) keeps following from where it is left.
+        grabbable = GetComponent<VrGrabbable>();
+        if (grabbable != null)
+        {
+            grabbable.Released -= AdoptPlacement;
+            grabbable.Released += AdoptPlacement;
+        }
+    }
+
+    private void AdoptPlacement(Transform releasingHead)
+    {
+        if (head == null)
+        {
+            return;
+        }
+
+        VrGrabbable.ViewOffset(transform.position, head, out offsetMeters, out distanceMeters);
+        hasPose = true;
+        following = false;
     }
 
     /// <summary>Puts the panel at its place in front of the eyes on the next frame.</summary>
@@ -41,7 +61,7 @@ public sealed class VrLazyFollow : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (head == null)
+        if (head == null || grabbable != null && grabbable.IsHeld)
         {
             return;
         }

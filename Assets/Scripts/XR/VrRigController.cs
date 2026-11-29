@@ -23,7 +23,7 @@ using UnityEngine.XR;
 ///   Right trigger ........ select the star under the beam (or anchor a stroke while tracing)
 ///   Right B .............. close the star detail view (or undo a stroke while tracing)
 ///   Right A .............. cycle constellation lines
-///   Right grip ........... next tab of the constellation panel
+///   Right grip ........... on a panel: grab and move it (stick: nearer/farther); on the sky: next tab of the constellation card
 ///   Right stick ←/→ ...... snap turn
 ///   Left X ............... constellation illustrations on/off
 ///   Left Y ............... next sky culture (Occidental / Mexica / Maya)
@@ -113,6 +113,8 @@ public sealed class VrRigController : MonoBehaviour
     private bool hasAimRay;
     private Ray aimRay;
     private float aimUiDistance = -1f;
+    private GameObject aimUiObject;
+    private VrGrabbable heldPanel;
 
     public Transform Origin => origin;
 
@@ -311,9 +313,23 @@ public sealed class VrRigController : MonoBehaviour
             Toast($"Cielo {culture.CultureDisplayName}");
         }
 
+        // Grip while the beam rests on a panel: grab it and move it. Over the sky, the grip turns
+        // the constellation card's page, as before.
+        bool grabbed = false;
+        if (nextTab.WasPressedThisFrame() && hasAimRay && aimUiDistance >= 0f && aimUiObject != null)
+        {
+            VrGrabbable panel = aimUiObject.GetComponentInParent<VrGrabbable>();
+            if (panel != null)
+            {
+                heldPanel = panel;
+                heldPanel.BeginGrab(aimRay, aimUiDistance);
+                grabbed = true;
+            }
+        }
+
         if (infoPanel != null)
         {
-            if (nextTab.WasPressedThisFrame())
+            if (nextTab.WasPressedThisFrame() && !grabbed && heldPanel == null)
             {
                 infoPanel.NextTab();
             }
@@ -346,8 +362,27 @@ public sealed class VrRigController : MonoBehaviour
         // After the pose driver's Update pass, so the beam leaves the hand where it is drawn.
         UpdateAimRay();
         aimUiDistance = hasAimRay ? ProbeUiDistance() : -1f;
+        UpdateHeldPanel();
         UpdatePointerLine();
         UpdateHandStatus();
+    }
+
+    /// <summary>The panel in the hand follows the beam; the thumbstick pushes it away or brings it near.</summary>
+    private void UpdateHeldPanel()
+    {
+        if (heldPanel == null)
+        {
+            return;
+        }
+
+        if (!heldPanel.isActiveAndEnabled || !nextTab.IsPressed() || !hasAimRay)
+        {
+            heldPanel.EndGrab(transform);
+            heldPanel = null;
+            return;
+        }
+
+        heldPanel.UpdateGrab(aimRay, transform, turn.ReadValue<Vector2>().y);
     }
 
     private void Toast(string message)
@@ -769,12 +804,14 @@ public sealed class VrRigController : MonoBehaviour
         uiHits.Clear();
         eventSystem.RaycastAll(uiProbe, uiHits);
         float nearest = -1f;
+        aimUiObject = null;
         for (int index = 0; index < uiHits.Count; index++)
         {
             RaycastResult hit = uiHits[index];
             if (hit.module is TrackedDeviceRaycaster && (nearest < 0f || hit.distance < nearest))
             {
                 nearest = hit.distance;
+                aimUiObject = hit.gameObject;
             }
         }
 
@@ -784,7 +821,8 @@ public sealed class VrRigController : MonoBehaviour
 
     private void HandleSnapTurn()
     {
-        if (snapTurnDegrees <= 0f)
+        // While a panel is held the stick pushes it away or brings it near instead.
+        if (snapTurnDegrees <= 0f || heldPanel != null)
         {
             return;
         }

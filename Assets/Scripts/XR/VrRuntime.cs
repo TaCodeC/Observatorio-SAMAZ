@@ -147,6 +147,6 @@ public static class VrRuntime
     {
         "Gatillo: elegir estrella o botón",
         "B: cerrar estrella o deshacer · A: líneas",
-        "Grip: pestaña del panel · Palanca: girar",
+        "Grip sobre un panel: moverlo · Palanca: girar",
     };
 }

@@ -301,6 +301,12 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
     // ───────────────────────────── Floating menu (headset) ─────────────────────────────
 
     private static readonly string[] PageNames = { "Misión", "Cielo", "Lugar", "Hora", "Controles" };
+    private static readonly UiIcon[] PageIcons = { UiIcon.Star, UiIcon.Constellation, UiIcon.Pin, UiIcon.Clock, UiIcon.Gamepad };
+    private Image missionKindIcon;
+    private ConstellationThumbnail missionPicture;
+    private GameObject missionPictureFrame;
+    private int shownPictureMission = -1;
+    private StellarVaultRenderer vaultRenderer;
     private readonly List<GameObject> pages = new List<GameObject>();
     private readonly List<Button> pageTabs = new List<Button>();
     private Text missionChapterText;
@@ -343,8 +349,13 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         // the star hidden behind the menu.
         panel.GetComponent<Image>().raycastTarget = true;
 
+        // Three dots on top say "this can be moved" (grip on the menu with the controller).
+        Image grip = UiTheme.CreateIcon(panel, UiIcon.Grip, 48f, new Color(1f, 1f, 1f, 0.3f));
+        SetTopRect(grip.rectTransform, (Width - 48f) * 0.5f, 6f, 48f, 30f);
+        Image titleIcon = UiTheme.CreateIcon(panel, UiIcon.Star, 58f, UiTheme.Accent);
+        SetTopRect(titleIcon.rectTransform, padding + 8f, padding + (HeaderHeight - 58f) * 0.5f, 58f, 58f);
         Text title = CreateText("Title", panel, style.TitleSize, FontStyle.Bold, TextAnchor.MiddleLeft, UiTheme.TitleColor);
-        SetTopRect(title.rectTransform, padding + 8f, padding, 800f, HeaderHeight);
+        SetTopRect(title.rectTransform, padding + 82f, padding, 800f, HeaderHeight);
         title.text = "Observatorio";
 
         CreateCloseButton("×", panel, Width - padding - HeaderHeight, padding, HeaderHeight, HeaderHeight);
@@ -357,6 +368,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
             Button tab = CreateButton(PageNames[index], panel, padding + index * (tabWidth + TabGap), tabsTop, tabWidth, TabsHeight, TextAnchor.MiddleCenter);
             tab.gameObject.name = $"Tab {PageNames[index]}";
             tab.onClick.AddListener(() => ShowPage(page));
+            UiTheme.AddIconToButton(tab, PageIcons[index], 34f, 10f);
             pageTabs.Add(tab);
         }
 
@@ -403,22 +415,32 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         float inner = width - Inset * 2f;
 
         const float ModeWidth = 330f;
+        const float IconSize = 52f;
+        const float PictureSize = 200f;
         missionChapterText = CreateText("Mission Chapter", missionPanel, style.SmallSize, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
         SetTopRect(missionChapterText.rectTransform, Inset, 24f, inner - ModeWidth - 20f, 38f);
+        // What kind of mission it is, at a glance: a star, a constellation, a culture's sun…
+        missionKindIcon = UiTheme.CreateIcon(missionPanel, UiIcon.Star, IconSize, UiTheme.Accent);
+        SetTopRect(missionKindIcon.rectTransform, Inset, 64f, IconSize, IconSize);
         missionTitleText = CreateText("Mission Title", missionPanel, style.TitleSize - 4, FontStyle.Bold, TextAnchor.UpperLeft, UiTheme.Accent);
-        SetTopRect(missionTitleText.rectTransform, Inset, 62f, inner - ModeWidth - 20f, 56f);
+        SetTopRect(missionTitleText.rectTransform, Inset + IconSize + 14f, 62f, inner - ModeWidth - 34f - IconSize, 56f);
+        // The figure to find, in a box, as it looks on the sky right now.
+        missionPicture = ConstellationThumbnail.CreateFramed(missionPanel, PictureSize);
+        missionPictureFrame = missionPicture.transform.parent.parent.gameObject;
+        SetTopRect((RectTransform)missionPictureFrame.transform, Inset + inner - PictureSize, 100f, PictureSize, PictureSize);
+        missionPictureFrame.SetActive(false);
         // Missions or free exploration: in the missions every figure stays hidden until it is found.
         Button modeButton = CreateButton(ExploreLabel, missionPanel, Inset + inner - ModeWidth, 20f, ModeWidth, 64f, TextAnchor.MiddleCenter);
         modeButton.gameObject.name = "Mode Button";
         modeButton.onClick.AddListener(ToggleMissionMode);
         missionModeControl = new ControlButton(modeButton, modeButton.GetComponentInChildren<Text>(true));
         missionInstructionText = CreateText("Mission Instruction", missionPanel, style.TextSize, FontStyle.Normal, TextAnchor.UpperLeft, TextColor);
-        SetTopRect(missionInstructionText.rectTransform, Inset, 124f, inner, 128f);
+        SetTopRect(missionInstructionText.rectTransform, Inset, 124f, inner - PictureSize - 24f, 128f);
 
         // Status and progress change while the player holds a star in view.
         RectTransform dynamicLayer = CreateDynamicLayer(missionPanel);
         missionStatusText = CreateText("Mission Status", dynamicLayer, style.SmallSize, FontStyle.Italic, TextAnchor.UpperLeft, MutedTextColor);
-        SetTopRect(missionStatusText.rectTransform, Inset, 256f, inner, 72f);
+        SetTopRect(missionStatusText.rectTransform, Inset, 256f, inner - PictureSize - 24f, 72f);
         RectTransform progressBackground = CreateTopPanel("Mission Progress Background", dynamicLayer, Inset, 334f, inner, 14f, UiTheme.ProgressTrack);
         UiTheme.MakeRounded(progressBackground.GetComponent<Image>(), 7f);
         progressBackground.GetComponent<Image>().color = UiTheme.ButtonIdle;
@@ -478,6 +500,45 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
     private const string BackToMissionsLabel = "Volver a misiones";
     private readonly List<Button> missionStepButtons = new List<Button>();
     private ControlButton missionModeControl;
+
+    /// <summary>The kind icon and, for missions about a figure, the figure in its box.</summary>
+    private void RefreshMissionPicture(CelestialMissionDefinition mission)
+    {
+        if (missionKindIcon == null || shownPictureMission == missionController.ActiveMissionIndex)
+        {
+            return;
+        }
+
+        shownPictureMission = missionController.ActiveMissionIndex;
+        switch (mission.targetKind)
+        {
+            case CelestialMissionTargetKind.Star:
+            case CelestialMissionTargetKind.Zoom:
+                missionKindIcon.sprite = UiTheme.Icon(UiIcon.Star);
+                break;
+            case CelestialMissionTargetKind.Culture:
+                missionKindIcon.sprite = UiTheme.Icon(UiIcon.Sun);
+                break;
+            case CelestialMissionTargetKind.Learn:
+                missionKindIcon.sprite = UiTheme.Icon(UiIcon.Sparkle);
+                break;
+            default:
+                missionKindIcon.sprite = UiTheme.Icon(UiIcon.Constellation);
+                break;
+        }
+
+        string code = mission.constellationCode?.Trim() ?? string.Empty;
+        int highlight = 0;
+        if ((mission.targetKind == CelestialMissionTargetKind.Star || mission.targetKind == CelestialMissionTargetKind.Zoom)
+            && mission.hipId > 0 && vaultRenderer != null && vaultRenderer.TryGetStarByHipId(mission.hipId, out StellarVaultRenderer.StarInfo star))
+        {
+            code = star.Constellation?.Trim() ?? string.Empty;
+            highlight = mission.hipId;
+        }
+
+        bool shown = code.Length > 0 && code != "*" && missionPicture.Show(code, vaultRenderer, highlight);
+        missionPictureFrame.SetActive(shown);
+    }
 
     private void ToggleMissionMode()
     {
@@ -919,6 +980,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         }
 
         CelestialMissionDefinition mission = missionController.ActiveMission;
+        RefreshMissionPicture(mission);
         // Plain words: the built-in font has no check-mark glyph.
         string done = missionController.IsActiveMissionCompleted ? " (lograda)" : string.Empty;
         missionTitleText.text = mission.title + done;
@@ -1260,6 +1322,11 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         if (skyBackgroundRenderer == null)
         {
             skyBackgroundRenderer = FindAnyObjectByType<SkyBackgroundRenderer>();
+        }
+
+        if (vaultRenderer == null)
+        {
+            vaultRenderer = FindAnyObjectByType<StellarVaultRenderer>();
         }
     }
 

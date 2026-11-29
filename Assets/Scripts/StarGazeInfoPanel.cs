@@ -44,6 +44,7 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
     private RectTransform panelRect;
     private Text titleText;
     private Text detailsText;
+    private Image starIcon;
     private float nextScanTime;
     private int lastHipId = int.MinValue;
     private string lastDisplayName = string.Empty;
@@ -214,6 +215,8 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
 #endif
             if (targetCamera != null)
             {
+                // Grip on it to move it; it then follows the view from the new place.
+                canvasObject.AddComponent<VrGrabbable>();
                 canvasObject.AddComponent<VrLazyFollow>().Initialize(targetCamera.transform, headsetOffsetMeters, headsetDistanceMeters);
             }
 
@@ -241,14 +244,32 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
         panelRect.sizeDelta = new Vector2(shownWidth, shownMinimumHeight);
         UiTheme.StylePanel(panelImage, headset ? 40f : 16f);
 
+        if (headset)
+        {
+            Image grip = UiTheme.CreateIcon(panelRect, UiIcon.Grip, 40f, new Color(1f, 1f, 1f, 0.3f));
+            RectTransform gripRect = grip.rectTransform;
+            gripRect.anchorMin = gripRect.anchorMax = new Vector2(0.5f, 1f);
+            gripRect.pivot = new Vector2(0.5f, 1f);
+            gripRect.anchoredPosition = new Vector2(0f, -4f);
+        }
+
+        // A star in the colour of the star: blue, white, yellow, orange or red at a glance.
+        float iconSize = titleHeight * 0.9f;
+        starIcon = UiTheme.CreateIcon(panelRect, UiIcon.Star, iconSize, Color.white);
+        RectTransform iconRect = starIcon.rectTransform;
+        iconRect.anchorMin = iconRect.anchorMax = new Vector2(0f, 1f);
+        iconRect.pivot = new Vector2(0f, 1f);
+        iconRect.anchoredPosition = new Vector2(shownPadding, -shownPadding - (titleHeight - iconSize) * 0.5f);
+
         titleText = CreateText("Star Name", panelRect, titleSize, FontStyle.Bold);
         titleText.color = UiTheme.TitleColor;
         RectTransform titleRect = titleText.rectTransform;
         titleRect.anchorMin = new Vector2(0f, 1f);
         titleRect.anchorMax = new Vector2(1f, 1f);
         titleRect.pivot = new Vector2(0f, 1f);
-        titleRect.anchoredPosition = new Vector2(shownPadding, -shownPadding);
-        titleRect.sizeDelta = new Vector2(-shownPadding * 2f, titleHeight);
+        float titleLeft = shownPadding + iconSize + titleHeight * 0.25f;
+        titleRect.anchoredPosition = new Vector2(titleLeft, -shownPadding);
+        titleRect.sizeDelta = new Vector2(-titleLeft - shownPadding, titleHeight);
 
         detailsText = CreateText("Star Details", panelRect, detailsSize, FontStyle.Normal);
         detailsText.supportRichText = true;
@@ -323,6 +344,13 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
         // A star under the gaze has no detail view yet; its appearance is cheap to derive.
         StarDetailAppearance appearance = isSelected ? detailAppearance : StarDetailAppearanceFactory.Create(starInfo);
         titleText.text = displayName;
+        if (starIcon != null)
+        {
+            // The star's own colour, brightened so a deep red still reads on the purple card.
+            Color starColour = starInfo.HipId < 0 ? new Color(1f, 0.85f, 0.4f) : StarDetailAppearanceFactory.ColorFromColorIndex(starInfo.ColorIndex);
+            starIcon.color = Color.Lerp(starColour, Color.white, 0.15f);
+        }
+
         detailsText.text = BuildDetails(starInfo, isSelected, appearance, activitySettings, headset, canZoomWithTrigger);
         // Grow the panel to its text, so the longer descriptions are never cut off.
         float header = titleText.rectTransform.sizeDelta.y + 10f;
@@ -427,7 +455,8 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
         return builder.ToString();
     }
 
-    private static string DescribeBrightness(float magnitude)
+    /// <summary>How bright a star looks, in a child's words (also used by the mission's success card).</summary>
+    public static string DescribeBrightness(float magnitude)
     {
         if (magnitude < 0.5f)
         {

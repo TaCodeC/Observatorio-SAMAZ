@@ -48,7 +48,7 @@ namespace Samaz.Observatory.Astronomy.Tests
                 canvasObject.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
                 ((RectTransform)canvasObject.transform).sizeDelta = new Vector2(1000f, 600f);
                 Component menu = canvasObject.AddComponent(MenuType);
-                MenuType.GetMethod("Initialize").Invoke(menu, new object[] { head.GetComponent<Camera>(), 0.6f });
+                MenuType.GetMethod("Initialize", new[] { typeof(Camera), typeof(float) }).Invoke(menu, new object[] { head.GetComponent<Camera>(), 0.6f });
                 Run(menu, 1f);
 
                 Transform panel = canvasObject.transform;

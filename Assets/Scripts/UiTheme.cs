@@ -1,6 +1,27 @@
 using UnityEngine;
 using UnityEngine.UI;
 
+/// <summary>Small pictures drawn next to titles and tabs (see <see cref="UiTheme.Icon"/>).</summary>
+public enum UiIcon
+{
+    /// <summary>A five-pointed star: missions, stars.</summary>
+    Star,
+    /// <summary>A four-pointed sparkle: success, learning.</summary>
+    Sparkle,
+    /// <summary>Four stars joined by lines: constellations, the sky switches.</summary>
+    Constellation,
+    /// <summary>A clock face: the hour.</summary>
+    Clock,
+    /// <summary>A map pin: the place.</summary>
+    Pin,
+    /// <summary>A game controller: the controls.</summary>
+    Gamepad,
+    /// <summary>A sun with rays: the cultures' skies.</summary>
+    Sun,
+    /// <summary>Three dots in a row: a handle to grab and move a panel.</summary>
+    Grip
+}
+
 /// <summary>Colour families for the observatory's panels, after Mexican colours.</summary>
 public enum UiPaletteName
 {
@@ -126,6 +147,7 @@ public static class UiTheme
     private static Font font;
     private static Material galaxy;
     private static UiPaletteName galaxyPalette;
+    private static readonly System.Collections.Generic.Dictionary<UiIcon, Sprite> Icons = new System.Collections.Generic.Dictionary<UiIcon, Sprite>();
 
     /// <summary>
     /// The cards' translucent galaxy material for the current palette, or null when the shader is
@@ -235,6 +257,43 @@ public static class UiTheme
             label.color = on ? TextOnGold : TextColor;
             label.fontStyle = FontStyle.Bold;
         }
+
+        // An icon on the button takes the same colour as its words.
+        foreach (Image image in button.GetComponentsInChildren<Image>(true))
+        {
+            if (image != button.targetGraphic && image.name.StartsWith("Icon ", System.StringComparison.Ordinal))
+            {
+                image.color = on ? TextOnGold : TextColor;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Puts <paramref name="icon"/> before the label of <paramref name="button"/>, the pair centred
+    /// on the button.
+    /// </summary>
+    public static void AddIconToButton(Button button, UiIcon icon, float size, float gap = 10f)
+    {
+        Text label = button.GetComponentInChildren<Text>(true);
+        RectTransform rect = (RectTransform)button.transform;
+        Image image = CreateIcon(button.transform, icon, size, label != null ? label.color : TextColor);
+        RectTransform iconRect = image.rectTransform;
+        float labelWidth = label != null ? Mathf.Min(label.preferredWidth, rect.rect.width - size - gap - 12f) : 0f;
+        float groupWidth = size + gap + labelWidth;
+        float left = (rect.rect.width - groupWidth) * 0.5f;
+        iconRect.anchorMin = iconRect.anchorMax = new Vector2(0f, 0.5f);
+        iconRect.pivot = new Vector2(0f, 0.5f);
+        iconRect.anchoredPosition = new Vector2(left, 0f);
+        if (label != null)
+        {
+            label.alignment = TextAnchor.MiddleLeft;
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            RectTransform labelRect = label.rectTransform;
+            labelRect.anchorMin = Vector2.zero;
+            labelRect.anchorMax = Vector2.one;
+            labelRect.offsetMin = new Vector2(left + size + gap, 0f);
+            labelRect.offsetMax = Vector2.zero;
+        }
     }
 
     /// <summary>A short line in the accent colour that fades out at both ends.</summary>
@@ -265,7 +324,179 @@ public static class UiTheme
         return text;
     }
 
+    /// <summary>An icon as a white sprite, tinted by the Image's colour.</summary>
+    public static Sprite Icon(UiIcon icon)
+    {
+        if (!Icons.TryGetValue(icon, out Sprite sprite) || sprite == null)
+        {
+            sprite = BuildIcon(icon);
+            Icons[icon] = sprite;
+        }
+
+        return sprite;
+    }
+
+    /// <summary>A square icon image of <paramref name="size"/> canvas units, centred on its pivot.</summary>
+    public static Image CreateIcon(Transform parent, UiIcon icon, float size, Color color)
+    {
+        GameObject iconObject = new GameObject("Icon " + icon, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        iconObject.transform.SetParent(parent, false);
+        Image image = iconObject.GetComponent<Image>();
+        image.sprite = Icon(icon);
+        image.color = color;
+        image.raycastTarget = false;
+        image.preserveAspect = true;
+        ((RectTransform)iconObject.transform).sizeDelta = new Vector2(size, size);
+        return image;
+    }
+
     // ───────────────────────────── Generated shapes ─────────────────────────────
+
+    private const int IconSize = 96;
+
+    /// <summary>
+    /// Draws an icon from a signed distance (negative inside) over [-1, 1]², y up, with one
+    /// pixel of antialiasing, like the rounded card shape.
+    /// </summary>
+    private static Sprite BuildIcon(UiIcon icon)
+    {
+        Texture2D texture = new Texture2D(IconSize, IconSize, TextureFormat.RGBA32, false)
+        {
+            name = "UI Icon " + icon,
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+        Color32[] pixels = new Color32[IconSize * IconSize];
+        float pixel = 2f / IconSize;
+        for (int y = 0; y < IconSize; y++)
+        {
+            for (int x = 0; x < IconSize; x++)
+            {
+                Vector2 p = new Vector2((x + 0.5f) / IconSize * 2f - 1f, (y + 0.5f) / IconSize * 2f - 1f);
+                float distance = IconDistance(icon, p);
+                float alpha = Mathf.Clamp01(0.5f - distance / pixel);
+                pixels[y * IconSize + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+            }
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        return Sprite.Create(texture, new Rect(0, 0, IconSize, IconSize), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+    }
+
+    private static float IconDistance(UiIcon icon, Vector2 p)
+    {
+        switch (icon)
+        {
+            case UiIcon.Star:
+                return StarDistance(p, 5, 0.92f, 0.4f, 0.06f);
+            case UiIcon.Sparkle:
+                return StarDistance(p, 4, 0.95f, 0.24f, 0.03f);
+            case UiIcon.Constellation:
+            {
+                Vector2 a = new Vector2(-0.72f, -0.55f), b = new Vector2(-0.2f, 0.05f), c = new Vector2(0.35f, -0.25f), d = new Vector2(0.7f, 0.62f);
+                float lines = Mathf.Min(Segment(p, a, b), Mathf.Min(Segment(p, b, c), Segment(p, c, d))) - 0.06f;
+                float dots = Mathf.Min(Mathf.Min(Circle(p, a, 0.2f), Circle(p, b, 0.17f)), Mathf.Min(Circle(p, c, 0.15f), Circle(p, d, 0.22f)));
+                return Mathf.Min(lines, dots);
+            }
+
+            case UiIcon.Clock:
+            {
+                float ring = Mathf.Abs(p.magnitude - 0.78f) - 0.12f;
+                float hands = Mathf.Min(Segment(p, Vector2.zero, new Vector2(0f, 0.52f)), Segment(p, Vector2.zero, new Vector2(0.38f, -0.1f))) - 0.08f;
+                return Mathf.Min(ring, hands);
+            }
+
+            case UiIcon.Pin:
+            {
+                Vector2 head = new Vector2(0f, 0.28f);
+                float body = Mathf.Min(Circle(p, head, 0.58f), Triangle(p, new Vector2(-0.5f, 0.0f), new Vector2(0.5f, 0.0f), new Vector2(0f, -0.92f)));
+                return Mathf.Max(body, -Circle(p, head, 0.24f));
+            }
+
+            case UiIcon.Gamepad:
+            {
+                float body = RoundedBox(p - new Vector2(0f, -0.05f), new Vector2(0.92f, 0.5f), 0.4f);
+                float cross = Mathf.Min(RoundedBox(p - new Vector2(-0.45f, -0.05f), new Vector2(0.24f, 0.08f), 0.03f),
+                                        RoundedBox(p - new Vector2(-0.45f, -0.05f), new Vector2(0.08f, 0.24f), 0.03f));
+                float buttons = Mathf.Min(Circle(p, new Vector2(0.35f, 0.08f), 0.1f), Circle(p, new Vector2(0.55f, -0.16f), 0.1f));
+                return Mathf.Max(body, -Mathf.Min(cross, buttons));
+            }
+
+            case UiIcon.Sun:
+            {
+                float disc = Circle(p, Vector2.zero, 0.42f);
+                float rays = float.MaxValue;
+                for (int ray = 0; ray < 8; ray++)
+                {
+                    float angle = ray * Mathf.PI / 4f;
+                    Vector2 direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                    rays = Mathf.Min(rays, Segment(p, direction * 0.6f, direction * 0.9f) - 0.08f);
+                }
+
+                return Mathf.Min(disc, rays);
+            }
+
+            default:
+                return Mathf.Min(Circle(p, new Vector2(-0.6f, 0f), 0.2f), Mathf.Min(Circle(p, Vector2.zero, 0.2f), Circle(p, new Vector2(0.6f, 0f), 0.2f)));
+        }
+    }
+
+    /// <summary>Signed distance to a star with <paramref name="points"/> points, rounded by <paramref name="round"/>.</summary>
+    private static float StarDistance(Vector2 p, int points, float outer, float inner, float round)
+    {
+        Vector2[] corners = new Vector2[points * 2];
+        for (int index = 0; index < corners.Length; index++)
+        {
+            float angle = Mathf.PI * 0.5f + index * Mathf.PI / points;
+            float radius = index % 2 == 0 ? outer : inner;
+            corners[index] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (radius - round);
+        }
+
+        return Polygon(p, corners) - round;
+    }
+
+    private static float Circle(Vector2 p, Vector2 centre, float radius)
+    {
+        return (p - centre).magnitude - radius;
+    }
+
+    private static float Segment(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 ab = b - a;
+        float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(1e-6f, ab.sqrMagnitude));
+        return (p - (a + ab * t)).magnitude;
+    }
+
+    private static float RoundedBox(Vector2 p, Vector2 half, float radius)
+    {
+        Vector2 q = new Vector2(Mathf.Abs(p.x), Mathf.Abs(p.y)) - half + new Vector2(radius, radius);
+        return new Vector2(Mathf.Max(q.x, 0f), Mathf.Max(q.y, 0f)).magnitude + Mathf.Min(Mathf.Max(q.x, q.y), 0f) - radius;
+    }
+
+    private static float Triangle(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
+    {
+        return Polygon(p, new[] { a, b, c });
+    }
+
+    private static float Polygon(Vector2 p, Vector2[] corners)
+    {
+        float distance = float.MaxValue;
+        bool inside = false;
+        for (int index = 0, previous = corners.Length - 1; index < corners.Length; previous = index++)
+        {
+            Vector2 a = corners[previous];
+            Vector2 b = corners[index];
+            distance = Mathf.Min(distance, Segment(p, a, b));
+            if ((b.y > p.y) != (a.y > p.y) && p.x < (a.x - b.x) * (p.y - b.y) / (a.y - b.y) + b.x)
+            {
+                inside = !inside;
+            }
+        }
+
+        return inside ? -distance : distance;
+    }
 
     private static float RoundedDistance(float x, float y, float halfSize, float corner)
     {

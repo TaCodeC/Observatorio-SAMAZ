@@ -95,7 +95,9 @@ public sealed class CelestialMissionController : MonoBehaviour
     [SerializeField] private bool rememberProgress = true;
     [Tooltip("Solo para pruebas: permite elegir cualquier misión.")]
     [SerializeField] private bool unlockAll;
-    [Tooltip("Segundos de festejo antes de pasar sola a la siguiente misión.")]
+    [Tooltip("Pasar sola a la siguiente misión. Apagado, la tarjeta de logro espera a que el niño pulse «Siguiente misión», así puede leer y escuchar lo que aprendió.")]
+    [SerializeField] private bool advanceAutomatically;
+    [Tooltip("Segundos de festejo antes de pasar sola a la siguiente misión (sólo con el avance automático).")]
     [SerializeField, Range(0f, 15f)] private float advanceDelaySeconds = 5f;
     [Tooltip("Segundos con el objetivo bajo el horizonte antes de permitir saltar la misión.")]
     [SerializeField, Range(0f, 10f)] private float unobservableGraceSeconds = 2f;
@@ -239,6 +241,8 @@ public sealed class CelestialMissionController : MonoBehaviour
     public bool TargetInView => targetInView;
     public bool TargetObservable => targetObservable;
     public bool IsCompleted => completed;
+    /// <summary>What the mission said when it was accomplished (its success line, or the end of the route).</summary>
+    public string CompletionMessage => completionMessage;
     public string StatusMessage => Time.unscaledTime < transientUntil ? transientMessage : statusMessage;
 
     private bool CanPassActive => targetObservable == false && unobservableSeconds >= unobservableGraceSeconds;
@@ -259,6 +263,12 @@ public sealed class CelestialMissionController : MonoBehaviour
         if (GetComponent<MissionGuide>() == null)
         {
             gameObject.AddComponent<MissionGuide>();
+        }
+
+        // The card that celebrates each mission and keeps its lesson on screen.
+        if (GetComponent<MissionCompletionCard>() == null)
+        {
+            gameObject.AddComponent<MissionCompletionCard>();
         }
 
         // The title screen's choice: the route of missions or free exploration.
@@ -1055,7 +1065,8 @@ public sealed class CelestialMissionController : MonoBehaviour
         guidedSteps.AddRange(GuidedTracePath.Build(
             lines,
             figure.Rings.Count,
-            hipId => vaultRenderer.TryGetStarByHipId(hipId, out StellarVaultRenderer.StarInfo star) ? star.Magnitude : float.NaN));
+            hipId => vaultRenderer.TryGetStarByHipId(hipId, out StellarVaultRenderer.StarInfo star) ? star.Magnitude : float.NaN,
+            hipId => vaultRenderer.TryGetStarDirectionByHipId(hipId, out Vector3 direction, out _) ? direction.normalized : Vector3.zero));
     }
 
     private void EvaluateGuidedTrace(CelestialMissionDefinition mission, float elapsedSeconds)
@@ -1243,7 +1254,7 @@ public sealed class CelestialMissionController : MonoBehaviour
                     : $" Te faltan {missing} misiones que estaban bajo el horizonte: vuelve a ellas con «Anterior» y cambia la hora o el lugar.";
             }
         }
-        else if (firstTime)
+        else if (firstTime && advanceAutomatically)
         {
             advanceAt = Time.unscaledTime + advanceDelaySeconds;
         }

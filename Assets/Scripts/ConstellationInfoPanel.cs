@@ -100,6 +100,15 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
     private const float TabsTop = Padding + TitleHeight + 18f;
     private const float BodyTop = TabsTop + TabHeight + 26f;
 
+    // The figure in a box, as tall as the title and the tabs, left of them.
+    private const float PictureSize = TabsTop + TabHeight - Padding;
+    private const float PictureGap = 22f;
+    private ConstellationThumbnail picture;
+    private GameObject pictureFrame;
+    private string shownPictureCode;
+    private float headerLeft = Padding;
+    private VrGrabbable grabbable;
+
     private readonly List<TabButton> tabButtons = new List<TabButton>();
     private readonly List<string> availableTabs = new List<string>();
 
@@ -463,6 +472,8 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
         }
 
         titleText.text = currentFocus.Title;
+        RefreshPicture();
+        titleText.rectTransform.anchoredPosition = new Vector2(headerLeft, -Padding);
         LayoutTabs();
         bodyText.text = BuildBody(entry, activeTab);
 
@@ -473,7 +484,7 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
         listenButton.SetActive(hasNarration);
         listenLabel.text = narrating ? "Callar" : "Escuchar";
         UiTheme.SetButtonState(listenButton.GetComponent<Button>(), !narrating, listenLabel);
-        float titleWidth = cardWidth - Padding * 2f - (hasNarration ? ListenWidth + 16f : 0f);
+        float titleWidth = cardWidth - headerLeft - Padding - (hasNarration ? ListenWidth + 16f : 0f);
         titleText.rectTransform.sizeDelta = new Vector2(titleWidth, TitleHeight);
 
         RectTransform bodyRect = bodyText.rectTransform;
@@ -678,6 +689,11 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
         }
 
         Transform head = targetCamera.transform;
+        if (grabbable != null && grabbable.IsHeld)
+        {
+            return;
+        }
+
         // In the headset the offset ignores the head's roll, so tilting the head never swings it.
         Vector3 desired = headset
             ? VrPanelPose.PositionInView(head, panelOffsetMeters, panelDistanceMeters)
@@ -754,6 +770,18 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
         if (headset)
         {
             VrDesktopPreview.Register(root, panelRect, VrPanelSlot.ConstellationCard);
+            // Grip on it to move it; it then follows the view from the new place.
+            grabbable = canvasObject.AddComponent<VrGrabbable>();
+            grabbable.Released += head =>
+            {
+                if (targetCamera != null)
+                {
+                    VrGrabbable.ViewOffset(canvasObject.transform.position, targetCamera.transform, out panelOffsetMeters, out panelDistanceMeters);
+                    following = false;
+                }
+            };
+            Image grip = UiTheme.CreateIcon(panelRect, UiIcon.Grip, 40f, new Color(1f, 1f, 1f, 0.3f));
+            SetTopRect(grip.rectTransform, (cardWidth - 40f) * 0.5f, 4f, 40f, 30f);
         }
 
         titleText = CreateText("Title", panelRect, TitleFontSize, FontStyle.Bold, UiTheme.TitleColor);
@@ -784,11 +812,31 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
         listenButton.SetActive(false);
     }
 
+    /// <summary>The focused figure (a constellation or a Mexica or Maya figure) drawn in its box.</summary>
+    private void RefreshPicture()
+    {
+        if (picture == null)
+        {
+            picture = ConstellationThumbnail.CreateFramed(panelRect, PictureSize);
+            pictureFrame = picture.transform.parent.parent.gameObject;
+            SetTopRect((RectTransform)pictureFrame.transform, Padding, Padding, PictureSize, PictureSize);
+        }
+
+        string code = string.IsNullOrEmpty(currentFocus.FigureCode) ? currentFocus.EntryId : currentFocus.FigureCode;
+        if (code != shownPictureCode)
+        {
+            shownPictureCode = code;
+            bool shown = picture.Show(code, vaultRenderer);
+            pictureFrame.SetActive(shown);
+            headerLeft = shown ? Padding + PictureSize + PictureGap : Padding;
+        }
+    }
+
     private void LayoutTabs()
     {
         // Each tab as wide as its word plus the same margin, the row filling the card: "México
         // hoy" needs more room than "Maya".
-        float row = cardWidth - Padding * 2f - TabGap * (availableTabs.Count - 1);
+        float row = cardWidth - headerLeft - Padding - TabGap * (availableTabs.Count - 1);
         float words = 0f;
         for (int index = 0; index < ConstellationInfoTabs.Ordered.Length; index++)
         {
@@ -806,7 +854,7 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
 
         float margin = Mathf.Max(0f, (row - words) / Mathf.Max(1, availableTabs.Count));
         float scale = words > row ? row / words : 1f;
-        float left = Padding;
+        float left = headerLeft;
         for (int index = 0; index < availableTabs.Count; index++)
         {
             TabButton button = tabButtons[index];

@@ -33,6 +33,7 @@ public sealed class VrFloatingMenu : MonoBehaviour
     private const float SettledMeters = 0.01f;
 
     private Camera viewCamera;
+    private VrGrabbable grabbable;
     private float yawDegrees;
     private Vector3 anchor;
     private bool turning;
@@ -83,6 +84,17 @@ public sealed class VrFloatingMenu : MonoBehaviour
     /// Makes the canvas a world-space panel <paramref name="widthMeters"/> wide. In the headset
     /// it also takes the Touch controller's beam through the Input System UI module.
     /// </summary>
+    /// <summary>
+    /// Same as <see cref="Initialize(Camera, float)"/>, <paramref name="distance"/> metres from the
+    /// eyes and <paramref name="elevation"/> degrees above the line of sight (negative: below).
+    /// </summary>
+    public void Initialize(Camera camera, float widthMeters, float distance, float elevation)
+    {
+        distanceMeters = distance;
+        elevationDegrees = elevation;
+        Initialize(camera, widthMeters);
+    }
+
     public void Initialize(Camera camera, float widthMeters)
     {
         viewCamera = camera != null ? camera : Camera.main;
@@ -119,8 +131,45 @@ public sealed class VrFloatingMenu : MonoBehaviour
         }
 #endif
 
+        // The player may move it with the controller (VrGrabbable); it then stays where it was put.
+        if (grabbable == null)
+        {
+            grabbable = GetComponent<VrGrabbable>();
+            if (grabbable == null)
+            {
+                grabbable = gameObject.AddComponent<VrGrabbable>();
+            }
+
+            grabbable.Released += AdoptPlacement;
+        }
+
         startupSnapSeconds = StartupSnapSeconds;
         PlaceInFront();
+    }
+
+    /// <summary>Takes the place the player left the menu in as its own: same direction, height and distance.</summary>
+    private void AdoptPlacement(Transform head)
+    {
+        if (head == null)
+        {
+            return;
+        }
+
+        anchor = head.position;
+        Vector3 offset = transform.position - anchor;
+        float distance = offset.magnitude;
+        if (distance < 1e-3f)
+        {
+            return;
+        }
+
+        distanceMeters = Mathf.Clamp(distance, 0.35f, 2.5f);
+        yawDegrees = Mathf.Atan2(offset.x, offset.z) * Mathf.Rad2Deg;
+        elevationDegrees = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(offset.y / distance, -1f, 1f)) * Mathf.Rad2Deg, -60f, 60f);
+        turning = false;
+        walking = false;
+        startupSnapSeconds = 0f;
+        ApplyPose();
     }
 
     /// <summary>Puts the menu straight in front of the player at once.</summary>
@@ -159,7 +208,7 @@ public sealed class VrFloatingMenu : MonoBehaviour
     /// <summary>Advances the follow behaviour by one frame of <paramref name="deltaSeconds"/>.</summary>
     public void Step(float deltaSeconds)
     {
-        if (viewCamera == null)
+        if (viewCamera == null || grabbable != null && grabbable.IsHeld)
         {
             return;
         }

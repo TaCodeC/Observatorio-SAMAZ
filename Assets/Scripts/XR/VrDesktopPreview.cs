@@ -18,7 +18,9 @@ public enum VrPanelSlot
     /// <summary>The constellation card: top left, as in the headset (left of the view).</summary>
     ConstellationCard,
     /// <summary>The card above the right hand: bottom right.</summary>
-    HandStatus
+    HandStatus,
+    /// <summary>The card that celebrates a mission: top centre, above the menu.</summary>
+    Completion
 }
 
 /// <summary>
@@ -198,6 +200,9 @@ public sealed class VrDesktopPreview : MonoBehaviour
             case VrPanelSlot.HandStatus:
                 alignment = new Vector2(1f, 0f);
                 return new Rect(0.75f, 0.03f, 0.24f, 0.26f);
+            case VrPanelSlot.Completion:
+                alignment = new Vector2(0.5f, 1f);
+                return new Rect(0.28f, 0.5f, 0.44f, 0.48f);
             default:
                 alignment = new Vector2(0.5f, 0f);
                 return new Rect(0.27f, 0.02f, 0.46f, 0.46f);
