@@ -55,7 +55,13 @@ public static class VrRuntime
     /// preview. Layout and wording follow this; behaviour that needs a real headset (tracked
     /// raycasters, the beam, head-locked zoom) keeps asking <see cref="IsActive"/>.
     /// </summary>
-    public static bool UsesHeadsetUi => IsActive || DesktopPreview;
+    public static bool UsesHeadsetUi => IsActive || DesktopPreview || BakingPanels;
+
+    /// <summary>
+    /// True while the Editor generates the panels into a scene (SAMAZ ▸ Escenas ▸ Generar paneles
+    /// editables): they are built in their headset form, the one every mode then uses.
+    /// </summary>
+    public static bool BakingPanels { get; set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ReadDesktopPreviewPreference()

@@ -103,8 +103,8 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
     // The figure in a box, as tall as the title and the tabs, left of them.
     private const float PictureSize = TabsTop + TabHeight - Padding;
     private const float PictureGap = 22f;
-    private ConstellationThumbnail picture;
-    private GameObject pictureFrame;
+    [SerializeField, HideInInspector] private ConstellationThumbnail picture;
+    [SerializeField, HideInInspector] private GameObject pictureFrame;
     private string shownPictureCode;
     private float headerLeft = Padding;
     private VrGrabbable grabbable;
@@ -114,14 +114,16 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
 
     private ConstellationInfoCatalog infoCatalog;
     private ConstellationLineCatalog modernCatalog;
-    private GameObject canvasObject;
-    private CanvasGroup canvasGroup;
-    private RectTransform panelRect;
-    private Text titleText;
-    private Text bodyText;
-    private GameObject listenButton;
-    private Image listenBackground;
-    private Text listenLabel;
+    [Header("Tarjeta generada en la escena")]
+    [Tooltip("La tarjeta guardada en la escena (SAMAZ ▸ Escenas ▸ Generar paneles editables). Si existe se usa tal cual; si no, se construye al ejecutar. Las pestañas se crean al ejecutar según cada figura.")]
+    [SerializeField] private GameObject canvasObject;
+    [SerializeField, HideInInspector] private CanvasGroup canvasGroup;
+    [SerializeField, HideInInspector] private RectTransform panelRect;
+    [SerializeField, HideInInspector] private Text titleText;
+    [SerializeField, HideInInspector] private Text bodyText;
+    [SerializeField, HideInInspector] private GameObject listenButton;
+    [SerializeField, HideInInspector] private Image listenBackground;
+    [SerializeField, HideInInspector] private Text listenLabel;
     private Focus currentFocus;
     private Focus candidateFocus;
     private float candidateSeconds;
@@ -133,7 +135,8 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
     private bool hasPose;
     private string activeTab = ConstellationInfoTabs.WhatIs;
     private bool narrationWasPlaying;
-    private bool headset;
+    [SerializeField, HideInInspector] private bool headset;
+    private bool adopted;
     private bool loadFailureLogged;
 
     public bool IsVisible => currentFocus.IsValid;
@@ -725,12 +728,63 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
         panel.rotation = headset ? VrPanelPose.FacingRotation(panel.position, head) : head.rotation;
     }
 
+    /// <summary>
+    /// Builds the card into the scene (SceneUiBaker) and returns it, or null when the scene
+    /// already has one. The caller saves the scene.
+    /// </summary>
+    public GameObject BakeIntoScene(Transform parent)
+    {
+        if (canvasObject != null)
+        {
+            return null;
+        }
+
+        EnsureReferences();
+        BuildPanel();
+        canvasObject.transform.SetParent(parent, true);
+        canvasObject.SetActive(false);
+        return canvasObject;
+    }
+
     private void BuildPanel()
     {
         if (canvasObject != null)
         {
+            // A card saved in the scene: only what is not saved with it is set up again.
+            if (!adopted && Application.isPlaying)
+            {
+                adopted = true;
+                canvasObject.GetComponent<Canvas>().worldCamera = targetCamera;
+                canvasGroup.alpha = 0f;
+#if ENABLE_INPUT_SYSTEM
+                if (VrRuntime.IsActive)
+                {
+                    canvasObject.GetComponent<GraphicRaycaster>().enabled = false;
+                    if (canvasObject.GetComponent<UnityEngine.InputSystem.UI.TrackedDeviceRaycaster>() == null)
+                    {
+                        canvasObject.AddComponent<UnityEngine.InputSystem.UI.TrackedDeviceRaycaster>();
+                    }
+                }
+#endif
+                VrDesktopPreview.Register(canvasObject.GetComponent<RectTransform>(), panelRect, VrPanelSlot.ConstellationCard);
+                grabbable = canvasObject.GetComponent<VrGrabbable>();
+                if (grabbable != null)
+                {
+                    grabbable.Released += head =>
+                    {
+                        if (targetCamera != null)
+                        {
+                            VrGrabbable.ViewOffset(canvasObject.transform.position, targetCamera.transform, out panelOffsetMeters, out panelDistanceMeters);
+                            following = false;
+                        }
+                    };
+                }
+            }
+
             return;
         }
+
+        adopted = true;
 
         headset = VrRuntime.UsesHeadsetUi;
         canvasObject = new GameObject("Constellation Info Panel", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(CanvasGroup));
@@ -808,7 +862,7 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
         listenLabelRect.anchorMax = Vector2.one;
         listenLabelRect.offsetMin = Vector2.zero;
         listenLabelRect.offsetMax = Vector2.zero;
-        listenButton.GetComponent<Button>().onClick.AddListener(PlayNarration);
+        UiBinding.OnClick(listenButton.GetComponent<Button>(), PlayNarration);
         listenButton.SetActive(false);
     }
 

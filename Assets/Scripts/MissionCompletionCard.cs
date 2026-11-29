@@ -23,20 +23,24 @@ public sealed class MissionCompletionCard : MonoBehaviour
     [SerializeField, Range(0.4f, 1.5f)] private float distanceMeters = 0.72f;
     [SerializeField, Range(-20f, 20f)] private float elevationDegrees = 6f;
 
+    [Header("Tarjeta generada en la escena")]
+    [Tooltip("La tarjeta guardada en la escena (SAMAZ ▸ Escenas ▸ Generar paneles editables). Si existe se usa tal cual; si no, se construye al ejecutar.")]
+    [SerializeField] private GameObject canvasObject;
+    [SerializeField, HideInInspector] private RectTransform panel;
+    [SerializeField, HideInInspector] private Text titleText;
+    [SerializeField, HideInInspector] private Text missionText;
+    [SerializeField, HideInInspector] private Text bodyText;
+    [SerializeField, HideInInspector] private GameObject pictureFrame;
+    [SerializeField, HideInInspector] private ConstellationThumbnail picture;
+    [SerializeField, HideInInspector] private Button listenButton;
+    [SerializeField, HideInInspector] private Button nextButton;
+    [SerializeField, HideInInspector] private Text nextLabel;
+
     private CelestialMissionController missions;
     private StellarVaultRenderer vault;
     private ConstellationNarrator narrator;
     private Camera viewCamera;
-    private GameObject canvasObject;
-    private RectTransform panel;
-    private Text titleText;
-    private Text missionText;
-    private Text bodyText;
-    private GameObject pictureFrame;
-    private ConstellationThumbnail picture;
-    private Button listenButton;
-    private Button nextButton;
-    private Text nextLabel;
+    private bool adopted;
     private int shownMission = -1;
     private string narrationClip = string.Empty;
     private bool dismissed;
@@ -48,6 +52,12 @@ public sealed class MissionCompletionCard : MonoBehaviour
         missions = GetComponent<CelestialMissionController>();
         narrator = GetComponent<ConstellationNarrator>();
         viewCamera = GetComponent<Camera>();
+        if (canvasObject != null && Application.isPlaying)
+        {
+            // A card saved in the scene waits hidden for the first accomplished mission.
+            Build();
+            canvasObject.SetActive(false);
+        }
     }
 
     private void OnDestroy()
@@ -218,7 +228,8 @@ public sealed class MissionCompletionCard : MonoBehaviour
 
     // ───────────────────────────── Actions ─────────────────────────────
 
-    private void Listen()
+    /// <summary>The "Escuchar" button: the card's text read aloud, or the success line.</summary>
+    public void Listen()
     {
         if (narrator == null)
         {
@@ -231,7 +242,14 @@ public sealed class MissionCompletionCard : MonoBehaviour
         narrator.Toggle(clip);
     }
 
-    private void Next()
+    /// <summary>The card's close button: hides it until the next mission is accomplished.</summary>
+    public void Close()
+    {
+        dismissed = true;
+    }
+
+    /// <summary>The "Siguiente misión" button.</summary>
+    public void Next()
     {
         if (narrator != null)
         {
@@ -249,12 +267,46 @@ public sealed class MissionCompletionCard : MonoBehaviour
 
     // ───────────────────────────── Layout ─────────────────────────────
 
+    /// <summary>
+    /// Builds the card into the scene (SceneUiBaker) and returns it, or null when the scene
+    /// already has one. The caller saves the scene.
+    /// </summary>
+    public GameObject BakeIntoScene(Transform parent)
+    {
+        if (canvasObject != null)
+        {
+            return null;
+        }
+
+        viewCamera = GetComponent<Camera>();
+        Build();
+        canvasObject.transform.SetParent(parent, true);
+        return canvasObject;
+    }
+
     private void Build()
     {
         if (canvasObject != null)
         {
+            // A card saved in the scene: only what is not saved with it is set up again.
+            if (!adopted)
+            {
+                adopted = true;
+                canvasObject.GetComponent<Canvas>().worldCamera = viewCamera;
+                VrFloatingMenu saved = canvasObject.GetComponent<VrFloatingMenu>();
+                if (saved == null)
+                {
+                    saved = canvasObject.AddComponent<VrFloatingMenu>();
+                }
+
+                saved.Initialize(viewCamera, widthMeters, distanceMeters, elevationDegrees);
+                VrDesktopPreview.Register((RectTransform)canvasObject.transform, panel, VrPanelSlot.Completion);
+            }
+
             return;
         }
+
+        adopted = true;
 
         canvasObject = new GameObject("Mission Completion Card", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         Canvas canvas = canvasObject.GetComponent<Canvas>();
@@ -284,7 +336,7 @@ public sealed class MissionCompletionCard : MonoBehaviour
         missionText = UiTheme.CreateText("Mission", panel, 34, FontStyle.Bold, UiTheme.Accent, TextAnchor.UpperLeft);
         Place(missionText.rectTransform, Padding + 112f, 94f, Width - Padding * 2f - 112f - 90f, 44f);
 
-        Button close = CreateButton("Close Button", "×", Width - Padding - 72f, 34f, 72f, 72f, false, () => dismissed = true);
+        Button close = CreateButton("Close Button", "×", Width - Padding - 72f, 34f, 72f, 72f, false, Close);
         close.GetComponentInChildren<Text>().fontSize = 48;
 
         picture = ConstellationThumbnail.CreateFramed(panel, PictureSize);
@@ -337,7 +389,7 @@ public sealed class MissionCompletionCard : MonoBehaviour
         button.targetGraphic = buttonObject.GetComponent<Image>();
         button.navigation = new Navigation { mode = Navigation.Mode.None };
         UiTheme.StyleButton(button, height * 0.5f, main);
-        button.onClick.AddListener(action);
+        UiBinding.OnClick(button, action);
         Text text = UiTheme.CreateText("Label", buttonObject.transform, 36, FontStyle.Bold, main ? UiTheme.TextOnGold : UiTheme.TextColor, TextAnchor.MiddleCenter);
         RectTransform rect = text.rectTransform;
         rect.anchorMin = Vector2.zero;

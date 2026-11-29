@@ -50,26 +50,32 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
     [Header("Actualización")]
     [SerializeField, Min(0.02f)] private float refreshIntervalSeconds = 0.1f;
 
-    private readonly List<LocationButton> locationButtons = new List<LocationButton>();
+    [Header("Menú generado en la escena")]
+    [Tooltip("El menú flotante guardado en la escena (SAMAZ ▸ Escenas ▸ Generar paneles editables). Si existe se usa tal cual, con los cambios hechos en el Editor; si no, se construye al ejecutar.")]
+    [SerializeField] private GameObject canvasObject;
 
-    private GameObject canvasObject;
+    // References into the menu. They are saved with the scene when the menu is generated there,
+    // so a generated menu works without being rebuilt.
+    [SerializeField, HideInInspector] private List<LocationButton> locationButtons = new List<LocationButton>();
+    [SerializeField, HideInInspector] private Text headingText;
+    [SerializeField, HideInInspector] private Text locationText;
+    [SerializeField, HideInInspector] private Text missionTitleText;
+    [SerializeField, HideInInspector] private Text missionInstructionText;
+    [SerializeField, HideInInspector] private Text missionStatusText;
+    [SerializeField, HideInInspector] private Text constellationDrawingStatusText;
+    [SerializeField, HideInInspector] private Image missionProgressFill;
+    [SerializeField, HideInInspector] private Text missionNextLabel;
+    [SerializeField, HideInInspector] private ControlButton starZoomControl;
+    [SerializeField, HideInInspector] private ControlButton linesControl;
+    [SerializeField, HideInInspector] private ControlButton artControl;
+    [SerializeField, HideInInspector] private ControlButton drawingControl;
+    [SerializeField, HideInInspector] private ControlButton hintControl;
+    [SerializeField, HideInInspector] private ControlButton cultureControl;
+    [SerializeField, HideInInspector] private ControlButton atmosphereControl;
+    [SerializeField, HideInInspector] private ControlButton groundControl;
+    [SerializeField, HideInInspector] private bool canvasIsFloating;
     private HudStyle style = HudStyle.Screen;
-    private Text headingText;
-    private Text locationText;
-    private Text missionTitleText;
-    private Text missionInstructionText;
-    private Text missionStatusText;
-    private Text constellationDrawingStatusText;
-    private Image missionProgressFill;
-    private Text missionNextLabel;
-    private ControlButton starZoomControl;
-    private ControlButton linesControl;
-    private ControlButton artControl;
-    private ControlButton drawingControl;
-    private ControlButton hintControl;
-    private ControlButton cultureControl;
-    private ControlButton atmosphereControl;
-    private ControlButton groundControl;
+    private bool adopted;
     private float nextRefreshTime;
     private float nextReferenceSearchTime;
 
@@ -159,6 +165,12 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         SetHudVisible(!HudVisible);
     }
 
+    /// <summary>The menu's close button.</summary>
+    public void CloseHud()
+    {
+        SetHudVisible(false);
+    }
+
     private void Update()
     {
         if (!Application.isPlaying)
@@ -187,11 +199,22 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
     {
         if (canvasObject != null)
         {
+            // A menu saved in the scene (or built earlier) is used as it is.
+            if (!adopted)
+            {
+                AdoptExistingMenu();
+            }
+
             return;
         }
 
         bool floating = UsesFloatingMenu();
         style = floating ? HudStyle.Floating : HudStyle.Screen;
+        canvasIsFloating = floating;
+        locationButtons.Clear();
+        pages.Clear();
+        pageTabs.Clear();
+        missionStepButtons.Clear();
         canvasObject = new GameObject("Local Sky Test HUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         if (floating)
         {
@@ -201,6 +224,54 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         {
             BuildScreenPanels();
         }
+
+        adopted = true;
+    }
+
+    /// <summary>
+    /// Takes the menu generated into the scene: what is not saved with it (the camera it faces,
+    /// the dial's event, the 2D preview) is set up again; texts and buttons stay as edited.
+    /// </summary>
+    private void AdoptExistingMenu()
+    {
+        adopted = true;
+        style = canvasIsFloating ? HudStyle.Floating : HudStyle.Screen;
+        WireClock();
+        if (canvasIsFloating)
+        {
+            canvasObject.GetComponent<Canvas>().worldCamera = targetCamera;
+            VrFloatingMenu menu = canvasObject.GetComponent<VrFloatingMenu>();
+            if (menu == null)
+            {
+                menu = canvasObject.AddComponent<VrFloatingMenu>();
+            }
+
+            menu.Initialize(targetCamera, menuWidthMeters);
+            Transform panel = canvasObject.transform.Find("Floating Menu Panel");
+            VrDesktopPreview.Register((RectTransform)canvasObject.transform, panel != null ? (RectTransform)panel : null, VrPanelSlot.Menu);
+            ShowPage(0);
+        }
+        else
+        {
+            VrRuntime.AdoptHud(canvasObject, targetCamera);
+        }
+    }
+
+    /// <summary>
+    /// Builds the floating menu into the scene (SceneUiBaker) and returns it, or null when the
+    /// scene already has one. The caller saves the scene.
+    /// </summary>
+    public GameObject BakeIntoScene(Transform parent)
+    {
+        if (canvasObject != null)
+        {
+            return null;
+        }
+
+        EnsureReferences();
+        BuildHud();
+        canvasObject.transform.SetParent(parent, true);
+        return canvasObject;
     }
 
     // ───────────────────────────── Screen layout (desktop) ─────────────────────────────
@@ -302,14 +373,14 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
 
     private static readonly string[] PageNames = { "Misión", "Cielo", "Lugar", "Hora", "Controles" };
     private static readonly UiIcon[] PageIcons = { UiIcon.Star, UiIcon.Constellation, UiIcon.Pin, UiIcon.Clock, UiIcon.Gamepad };
-    private Image missionKindIcon;
-    private ConstellationThumbnail missionPicture;
-    private GameObject missionPictureFrame;
+    [SerializeField, HideInInspector] private Image missionKindIcon;
+    [SerializeField, HideInInspector] private ConstellationThumbnail missionPicture;
+    [SerializeField, HideInInspector] private GameObject missionPictureFrame;
     private int shownPictureMission = -1;
     private StellarVaultRenderer vaultRenderer;
-    private readonly List<GameObject> pages = new List<GameObject>();
-    private readonly List<Button> pageTabs = new List<Button>();
-    private Text missionChapterText;
+    [SerializeField, HideInInspector] private List<GameObject> pages = new List<GameObject>();
+    [SerializeField, HideInInspector] private List<Button> pageTabs = new List<Button>();
+    [SerializeField, HideInInspector] private Text missionChapterText;
 
     /// <summary>
     /// One card, one thing at a time: a title with a big close button, five tabs (the mission,
@@ -367,7 +438,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
             int page = index;
             Button tab = CreateButton(PageNames[index], panel, padding + index * (tabWidth + TabGap), tabsTop, tabWidth, TabsHeight, TextAnchor.MiddleCenter);
             tab.gameObject.name = $"Tab {PageNames[index]}";
-            tab.onClick.AddListener(() => ShowPage(page));
+            UiBinding.OnClick(tab, ShowPage, page);
             UiTheme.AddIconToButton(tab, PageIcons[index], 34f, 10f);
             pageTabs.Add(tab);
         }
@@ -394,7 +465,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         return rect;
     }
 
-    private void ShowPage(int page)
+    public void ShowPage(int page)
     {
         for (int index = 0; index < pages.Count; index++)
         {
@@ -432,7 +503,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         // Missions or free exploration: in the missions every figure stays hidden until it is found.
         Button modeButton = CreateButton(ExploreLabel, missionPanel, Inset + inner - ModeWidth, 20f, ModeWidth, 64f, TextAnchor.MiddleCenter);
         modeButton.gameObject.name = "Mode Button";
-        modeButton.onClick.AddListener(ToggleMissionMode);
+        UiBinding.OnClick(modeButton, ToggleMissionMode);
         missionModeControl = new ControlButton(modeButton, modeButton.GetComponentInChildren<Text>(true));
         missionInstructionText = CreateText("Mission Instruction", missionPanel, style.TextSize, FontStyle.Normal, TextAnchor.UpperLeft, TextColor);
         SetTopRect(missionInstructionText.rectTransform, Inset, 124f, inner - PictureSize - 24f, 128f);
@@ -460,29 +531,29 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         float thirdWidth = (inner - ButtonGap * 2f) / 3f;
         float buttonsTop = height - Inset - style.RowHeight;
         Button previousButton = CreateButton("Anterior", missionPanel, Inset, buttonsTop, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
-        previousButton.onClick.AddListener(SelectPreviousMission);
+        UiBinding.OnClick(previousButton, SelectPreviousMission);
         Button nextButton = CreateButton("Siguiente", missionPanel, Inset + thirdWidth + ButtonGap, buttonsTop, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
-        nextButton.onClick.AddListener(SelectNextMission);
+        UiBinding.OnClick(nextButton, SelectNextMission);
         missionNextLabel = nextButton.GetComponentInChildren<Text>(true);
         missionStepButtons.Add(previousButton);
         missionStepButtons.Add(nextButton);
         Button restartButton = CreateButton(RestartLabel, missionPanel, Inset + (thirdWidth + ButtonGap) * 2f, buttonsTop, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
         restartButton.gameObject.name = "Restart Button";
-        restartButton.onClick.AddListener(RequestRestartMissions);
+        UiBinding.OnClick(restartButton, RequestRestartMissions);
         missionRestartControl = new ControlButton(restartButton, restartButton.GetComponentInChildren<Text>(true));
     }
 
     private const string RestartLabel = "Empezar de nuevo";
     private const string RestartConfirmLabel = "Sí, borrar todo";
     private const float RestartConfirmSeconds = 4f;
-    private ControlButton missionRestartControl;
+    [SerializeField, HideInInspector] private ControlButton missionRestartControl;
     private float restartConfirmUntil = -1f;
 
     /// <summary>
     /// Erases the mission progress for the next child. The first press only asks (the button
     /// turns to the accent and says "Sí, borrar todo" for a few seconds); the second one erases.
     /// </summary>
-    private void RequestRestartMissions()
+    public void RequestRestartMissions()
     {
         if (Time.unscaledTime > restartConfirmUntil)
         {
@@ -498,8 +569,8 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
 
     private const string ExploreLabel = "Explorar libre";
     private const string BackToMissionsLabel = "Volver a misiones";
-    private readonly List<Button> missionStepButtons = new List<Button>();
-    private ControlButton missionModeControl;
+    [SerializeField, HideInInspector] private List<Button> missionStepButtons = new List<Button>();
+    [SerializeField, HideInInspector] private ControlButton missionModeControl;
 
     /// <summary>The kind icon and, for missions about a figure, the figure in its box.</summary>
     private void RefreshMissionPicture(CelestialMissionDefinition mission)
@@ -540,7 +611,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         missionPictureFrame.SetActive(shown);
     }
 
-    private void ToggleMissionMode()
+    public void ToggleMissionMode()
     {
         if (missionController != null)
         {
@@ -591,9 +662,8 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
             float left = index % 2 == 0 ? 0f : column + Gap;
             float top = 50f + index / 2 * style.RowStep;
             Button button = CreateButton(definition.DisplayName, page, left, top, column, style.RowHeight, TextAnchor.MiddleCenter);
-            BuiltInSkyLocation locationId = definition.Id;
-            button.onClick.AddListener(() => SelectLocation(locationId));
-            locationButtons.Add(new LocationButton(definition, button));
+            UiBinding.OnClick(button, SelectLocationIndex, index);
+            locationButtons.Add(new LocationButton(index, button));
         }
     }
 
@@ -642,9 +712,8 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
             BuiltInSkyLocationDefinition definition = locations[index];
             Button button = CreateButton(definition.DisplayName, parent, left, top + index * style.RowStep, width, style.RowHeight, TextAnchor.MiddleLeft);
 
-            BuiltInSkyLocation locationId = definition.Id;
-            button.onClick.AddListener(() => SelectLocation(locationId));
-            locationButtons.Add(new LocationButton(definition, button));
+            UiBinding.OnClick(button, SelectLocationIndex, index);
+            locationButtons.Add(new LocationButton(index, button));
         }
     }
 
@@ -769,15 +838,15 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
 
         float thirdWidth = (innerWidth - 16f) / 3f;
         Button previousButton = CreateButton("Anterior", missionPanel, inset, top, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
-        previousButton.onClick.AddListener(SelectPreviousMission);
+        UiBinding.OnClick(previousButton, SelectPreviousMission);
         Button nextButton = CreateButton("Siguiente", missionPanel, inset + thirdWidth + 8f, top, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
-        nextButton.onClick.AddListener(SelectNextMission);
+        UiBinding.OnClick(nextButton, SelectNextMission);
         missionNextLabel = nextButton.GetComponentInChildren<Text>(true);
         missionStepButtons.Add(previousButton);
         missionStepButtons.Add(nextButton);
         Button modeButton = CreateButton("Explorar", missionPanel, inset + (thirdWidth + 8f) * 2f, top, thirdWidth, style.RowHeight, TextAnchor.MiddleCenter);
         modeButton.gameObject.name = "Mode Button";
-        modeButton.onClick.AddListener(ToggleMissionMode);
+        UiBinding.OnClick(modeButton, ToggleMissionMode);
         missionModeControl = new ControlButton(modeButton, modeButton.GetComponentInChildren<Text>(true));
         top += style.RowHeight + (screen ? 6f : 22f);
 
@@ -828,7 +897,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
 
     private void RefreshSkyCulture()
     {
-        if (cultureControl == null)
+        if (!IsBuilt(cultureControl))
         {
             return;
         }
@@ -1012,7 +1081,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
 
     private void RefreshConstellationOverlay()
     {
-        if (linesControl == null)
+        if (!IsBuilt(linesControl))
         {
             return;
         }
@@ -1053,7 +1122,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
 
     private void RefreshConstellationDrawing()
     {
-        if (drawingControl == null || constellationDrawingStatusText == null)
+        if (!IsBuilt(drawingControl) || constellationDrawingStatusText == null)
         {
             return;
         }
@@ -1092,9 +1161,15 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         SetControl(hintControl, hardMode ? "Ayuda: no" : "Ayuda: sí", !hardMode);
     }
 
+    /// <summary>Saved with a scene, an unused control is an empty object rather than null.</summary>
+    private static bool IsBuilt(ControlButton control)
+    {
+        return control != null && control.Button != null;
+    }
+
     private void SetControl(ControlButton control, string label, bool active)
     {
-        if (control == null)
+        if (!IsBuilt(control))
         {
             return;
         }
@@ -1129,6 +1204,16 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
 
     // ───────────────────────────── Actions ─────────────────────────────
 
+    /// <summary>A place button: <paramref name="index"/> into BuiltInSkyLocations.All.</summary>
+    public void SelectLocationIndex(int index)
+    {
+        IReadOnlyList<BuiltInSkyLocationDefinition> locations = BuiltInSkyLocations.All;
+        if (index >= 0 && index < locations.Count)
+        {
+            SelectLocation(locations[index].Id);
+        }
+    }
+
     private void SelectLocation(BuiltInSkyLocation location)
     {
         if (localSkyController == null)
@@ -1141,31 +1226,31 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         RefreshHud();
     }
 
-    private void SelectNextMission()
+    public void SelectNextMission()
     {
         missionController?.SelectNextMission();
         RefreshHud();
     }
 
-    private void SelectPreviousMission()
+    public void SelectPreviousMission()
     {
         missionController?.SelectPreviousMission();
         RefreshHud();
     }
 
-    private void CycleConstellationMode()
+    public void CycleConstellationMode()
     {
         constellationOverlayRenderer?.CycleVisibilityMode();
         RefreshHud();
     }
 
-    private void ToggleConstellationArt()
+    public void ToggleConstellationArt()
     {
         constellationArtRenderer?.ToggleArt();
         RefreshHud();
     }
 
-    private void ToggleStarZoom()
+    public void ToggleStarZoom()
     {
         if (starDetailController != null)
         {
@@ -1175,19 +1260,19 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         RefreshHud();
     }
 
-    private void ToggleConstellationDrawing()
+    public void ToggleConstellationDrawing()
     {
         constellationDrawingController?.ToggleDrawing();
         RefreshHud();
     }
 
-    private void CycleSkyCulture()
+    public void CycleSkyCulture()
     {
         skyCultureController?.CycleCulture();
         RefreshHud();
     }
 
-    private void ToggleGround()
+    public void ToggleGround()
     {
         if (skyBackgroundRenderer != null)
         {
@@ -1199,7 +1284,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         RefreshHud();
     }
 
-    private void ToggleAtmosphere()
+    public void ToggleAtmosphere()
     {
         if (skyBackgroundRenderer != null)
         {
@@ -1209,7 +1294,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         RefreshHud();
     }
 
-    private void ToggleConstellationHardMode()
+    public void ToggleConstellationHardMode()
     {
         if (constellationDrawingController != null)
         {
@@ -1353,7 +1438,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
     {
         Button button = CreateButton(label, parent, left, top, width, height, TextAnchor.MiddleCenter);
         button.gameObject.name = "Close Button";
-        button.onClick.AddListener(() => SetHudVisible(false));
+        UiBinding.OnClick(button, CloseHud);
 
         // Centred without the side insets: in the 26-unit screen button they leave no room
         // for the glyph and the text wraps out of sight.
@@ -1371,7 +1456,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
     private ControlButton CreateControl(string label, RectTransform parent, float left, float top, float width, UnityEngine.Events.UnityAction action)
     {
         Button button = CreateButton(label, parent, left, top, width, style.RowHeight, TextAnchor.MiddleLeft);
-        button.onClick.AddListener(action);
+        UiBinding.OnClick(button, action);
         return new ControlButton(button, button.GetComponentInChildren<Text>(true));
     }
 
@@ -1590,10 +1675,15 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         public bool BeamHover;
     }
 
+    [System.Serializable]
     private sealed class ControlButton
     {
-        public Button Button { get; }
-        public Text Label { get; }
+        public Button Button;
+        public Text Label;
+
+        public ControlButton()
+        {
+        }
 
         public ControlButton(Button button, Text label)
         {
@@ -1602,15 +1692,22 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         }
     }
 
+    [System.Serializable]
     private sealed class LocationButton
     {
-        public BuiltInSkyLocationDefinition Definition { get; }
-        public Button Button { get; }
+        public int LocationIndex;
+        public Button Button;
 
-        public LocationButton(BuiltInSkyLocationDefinition definition, Button button)
+        public LocationButton()
         {
-            Definition = definition;
+        }
+
+        public LocationButton(int locationIndex, Button button)
+        {
+            LocationIndex = locationIndex;
             Button = button;
         }
+
+        public BuiltInSkyLocationDefinition Definition => BuiltInSkyLocations.All[LocationIndex];
     }
 }

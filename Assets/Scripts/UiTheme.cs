@@ -162,26 +162,86 @@ public static class UiTheme
                 return galaxy;
             }
 
-            Shader shader = Resources.Load<Shader>(GalaxyShaderPath);
-            if (shader == null || !shader.isSupported)
+            if (galaxy == null)
             {
-                return null;
+                // The saved material keeps panels generated into a scene starry.
+                galaxy = Resources.Load<Material>(GeneratedFolder + "UiGalaxyPanel");
             }
 
             if (galaxy == null)
             {
+                Shader shader = Resources.Load<Shader>(GalaxyShaderPath);
+                if (shader == null || !shader.isSupported)
+                {
+                    return null;
+                }
+
                 galaxy = new Material(shader) { name = "UI Galaxy Panel", hideFlags = HideFlags.HideAndDontSave };
             }
 
             galaxyPalette = Selected;
-            galaxy.SetColor("_StarColor", Color.Lerp(Current.Text, Color.white, 0.5f));
+            Color starColour = Color.Lerp(Current.Text, Color.white, 0.5f);
+            // Only when it changes: the material may be a saved asset.
+            if (galaxy.GetColor("_StarColor") != starColour)
+            {
+                galaxy.SetColor("_StarColor", starColour);
+            }
             return galaxy;
         }
     }
 
-    public static Sprite RoundedSprite => rounded != null ? rounded : rounded = BuildRounded();
-    public static Sprite DividerSprite => divider != null ? divider : divider = BuildDivider();
-    public static Sprite ArrowSprite => arrow != null ? arrow : arrow = BuildArrow();
+    /// <summary>Resources folder of the shapes and material saved as assets (UiThemeAssets in the Editor).</summary>
+    public const string GeneratedFolder = "UI/Generado/";
+
+    // Saved assets win over shapes drawn in memory: a panel generated into a scene must reference
+    // something that is saved with the project, or it would lose its corners and icons.
+    public static Sprite RoundedSprite => rounded != null ? rounded : rounded = LoadOrBuild("Rounded", BuildRounded);
+    public static Sprite DividerSprite => divider != null ? divider : divider = LoadOrBuild("Divider", BuildDivider);
+    public static Sprite ArrowSprite => arrow != null ? arrow : arrow = LoadOrBuild("Arrow", BuildArrow);
+
+    private static Sprite LoadOrBuild(string name, System.Func<Sprite> build)
+    {
+        Sprite saved = Resources.Load<Sprite>(GeneratedFolder + name);
+        return saved != null ? saved : build();
+    }
+
+    /// <summary>Forgets the shapes and material in memory, so the saved assets are picked up.</summary>
+    public static void ResetCaches()
+    {
+        rounded = null;
+        divider = null;
+        arrow = null;
+        galaxy = null;
+        Icons.Clear();
+    }
+
+    private static bool keepReadable;
+
+    /// <summary>
+    /// The shapes drawn in code, by asset name and 9-slice border, readable so the Editor can save
+    /// them as PNGs (SceneUiBaker).
+    /// </summary>
+    public static System.Collections.Generic.List<(string name, Texture2D texture, float border)> DrawAllShapes()
+    {
+        var shapes = new System.Collections.Generic.List<(string, Texture2D, float)>();
+        keepReadable = true;
+        try
+        {
+            shapes.Add(("Rounded", BuildRounded().texture, CornerPixels + 2f));
+            shapes.Add(("Divider", BuildDivider().texture, 0f));
+            shapes.Add(("Arrow", BuildArrow().texture, 0f));
+            foreach (UiIcon icon in System.Enum.GetValues(typeof(UiIcon)))
+            {
+                shapes.Add(("Icon" + icon, BuildIcon(icon).texture, 0f));
+            }
+        }
+        finally
+        {
+            keepReadable = false;
+        }
+
+        return shapes;
+    }
 
     public static Font Font
     {
@@ -329,7 +389,7 @@ public static class UiTheme
     {
         if (!Icons.TryGetValue(icon, out Sprite sprite) || sprite == null)
         {
-            sprite = BuildIcon(icon);
+            sprite = LoadOrBuild("Icon" + icon, () => BuildIcon(icon));
             Icons[icon] = sprite;
         }
 
@@ -381,7 +441,7 @@ public static class UiTheme
         }
 
         texture.SetPixels32(pixels);
-        texture.Apply(false, true);
+        texture.Apply(false, !keepReadable);
         return Sprite.Create(texture, new Rect(0, 0, IconSize, IconSize), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
     }
 
@@ -548,7 +608,7 @@ public static class UiTheme
         }
 
         texture.SetPixels32(pixels);
-        texture.Apply(false, true);
+        texture.Apply(false, !keepReadable);
         return Sprite.Create(texture, new Rect(0, 0, Width, Height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
     }
 
@@ -578,7 +638,7 @@ public static class UiTheme
         }
 
         texture.SetPixels32(pixels);
-        texture.Apply(false, true);
+        texture.Apply(false, !keepReadable);
         return Sprite.Create(texture, new Rect(0, 0, Size, Size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
     }
 
@@ -618,7 +678,7 @@ public static class UiTheme
     private static Sprite Finish(Texture2D texture, Color32[] pixels, float border)
     {
         texture.SetPixels32(pixels);
-        texture.Apply(false, true);
+        texture.Apply(false, !keepReadable);
         return Sprite.Create(
             texture,
             new Rect(0, 0, Size, Size),

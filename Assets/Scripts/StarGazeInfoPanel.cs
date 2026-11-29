@@ -39,22 +39,25 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
     [SerializeField, Range(0.0003f, 0.002f)] private float headsetMetersPerUnit = 0.0007f;
     [SerializeField, Min(300f)] private float headsetCardWidth = 640f;
 
-    private GameObject canvasObject;
-    private GameObject panelObject;
-    private RectTransform panelRect;
-    private Text titleText;
-    private Text detailsText;
-    private Image starIcon;
+    [Header("Tarjeta generada en la escena")]
+    [Tooltip("La tarjeta guardada en la escena (SAMAZ ▸ Escenas ▸ Generar paneles editables). Si existe se usa tal cual; si no, se construye al ejecutar.")]
+    [SerializeField] private GameObject canvasObject;
+    [SerializeField, HideInInspector] private GameObject panelObject;
+    [SerializeField, HideInInspector] private RectTransform panelRect;
+    [SerializeField, HideInInspector] private Text titleText;
+    [SerializeField, HideInInspector] private Text detailsText;
+    [SerializeField, HideInInspector] private Image starIcon;
     private float nextScanTime;
     private int lastHipId = int.MinValue;
     private string lastDisplayName = string.Empty;
     private bool lastWasSelected;
     private StarActivityMode lastActivityMode;
-    private bool headset;
+    [SerializeField, HideInInspector] private bool headset;
+    private bool adopted;
     private bool lastCanZoomWithTrigger;
-    private float shownWidth;
-    private float shownMinimumHeight;
-    private float shownPadding;
+    [SerializeField, HideInInspector] private float shownWidth;
+    [SerializeField, HideInInspector] private float shownMinimumHeight;
+    [SerializeField, HideInInspector] private float shownPadding;
 
     private void Awake()
     {
@@ -158,13 +161,53 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Builds the card into the scene (SceneUiBaker) and returns it, or null when the scene
+    /// already has one. The caller saves the scene.
+    /// </summary>
+    public GameObject BakeIntoScene(Transform parent)
+    {
+        if (canvasObject != null)
+        {
+            return null;
+        }
+
+        EnsureReferences();
+        BuildPanel();
+        canvasObject.transform.SetParent(parent, true);
+        HidePanel();
+        return canvasObject;
+    }
+
     private void BuildPanel()
     {
         if (panelObject != null)
         {
+            // A card saved in the scene: only what is not saved with it is set up again.
+            if (!adopted && canvasObject != null && Application.isPlaying)
+            {
+                adopted = true;
+                Canvas savedCanvas = canvasObject.GetComponent<Canvas>();
+                savedCanvas.worldCamera = targetCamera;
+#if ENABLE_INPUT_SYSTEM
+                if (VrRuntime.IsActive && canvasObject.GetComponent<TrackedDeviceRaycaster>() == null)
+                {
+                    canvasObject.AddComponent<TrackedDeviceRaycaster>();
+                }
+#endif
+                VrLazyFollow follow = canvasObject.GetComponent<VrLazyFollow>();
+                if (follow != null && targetCamera != null)
+                {
+                    follow.Initialize(targetCamera.transform, headsetOffsetMeters, headsetDistanceMeters);
+                }
+
+                VrDesktopPreview.Register((RectTransform)canvasObject.transform, panelRect, VrPanelSlot.StarCard);
+            }
+
             return;
         }
 
+        adopted = true;
         headset = VrRuntime.UsesHeadsetUi;
         canvasObject = new GameObject("Star Gaze HUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         Canvas canvas = canvasObject.GetComponent<Canvas>();

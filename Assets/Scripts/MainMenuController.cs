@@ -39,12 +39,15 @@ public sealed class MainMenuController : MonoBehaviour
     [SerializeField] private bool speakWelcome = true;
     [SerializeField, Range(0f, 1f)] private float voiceVolume = 0.9f;
 
-    private GameObject canvasObject;
-    private CanvasGroup canvasGroup;
-    private Button startButton;
-    private Button exploreButton;
-    private GameObject mainView;
-    private GameObject creditsView;
+    [Header("Tarjeta generada en la escena")]
+    [Tooltip("La tarjeta del título guardada en la escena (SAMAZ ▸ Escenas ▸ Generar paneles editables). Si existe se usa tal cual; si no, se construye al ejecutar.")]
+    [SerializeField] private GameObject canvasObject;
+    [SerializeField, HideInInspector] private CanvasGroup canvasGroup;
+    [SerializeField, HideInInspector] private Button startButton;
+    [SerializeField, HideInInspector] private Button exploreButton;
+    [SerializeField, HideInInspector] private GameObject mainView;
+    [SerializeField, HideInInspector] private GameObject creditsView;
+    [SerializeField, HideInInspector] private Text hintText;
     private AudioSource voice;
     private bool starting;
 
@@ -248,11 +251,74 @@ public sealed class MainMenuController : MonoBehaviour
     /// who made it and a "Créditos" button that turns the card to the full credits. Flat
     /// colours, large letters.
     /// </summary>
+    /// <summary>The "Misiones" button: the route of missions.</summary>
+    public void StartMissions()
+    {
+        StartObservatory(true);
+    }
+
+    /// <summary>The "Explorar" button: the sky to explore freely.</summary>
+    public void StartExploring()
+    {
+        StartObservatory(false);
+    }
+
+    /// <summary>The "Créditos" button.</summary>
+    public void ShowCreditsPage()
+    {
+        ShowCredits(true);
+    }
+
+    /// <summary>The credits' "Volver" button.</summary>
+    public void ShowTitlePage()
+    {
+        ShowCredits(false);
+    }
+
+    /// <summary>
+    /// Builds the title card into the scene (SceneUiBaker) and returns it, or null when the scene
+    /// already has one. The caller saves the scene.
+    /// </summary>
+    public GameObject BakeIntoScene(Transform parent)
+    {
+        if (canvasObject != null)
+        {
+            return null;
+        }
+
+        EnsureCamera();
+        BuildPanel();
+        canvasObject.transform.SetParent(parent, true);
+        return canvasObject;
+    }
+
     private void BuildPanel()
     {
         const float Width = 1000f;
         const float Height = 690f;
         const float Padding = 60f;
+
+        if (canvasObject != null)
+        {
+            // The card saved in the scene: only what is not saved with it is set up again.
+            canvasObject.GetComponent<Canvas>().worldCamera = menuCamera;
+            if (hintText != null)
+            {
+                hintText.text = HintText;
+            }
+
+            ShowCredits(false);
+            VrFloatingMenu saved = canvasObject.GetComponent<VrFloatingMenu>();
+            if (saved == null)
+            {
+                saved = canvasObject.AddComponent<VrFloatingMenu>();
+            }
+
+            saved.Initialize(menuCamera, panelWidthMeters);
+            Transform savedPanel = canvasObject.transform.Find("Panel");
+            VrDesktopPreview.Register((RectTransform)canvasObject.transform, savedPanel != null ? (RectTransform)savedPanel : null, VrPanelSlot.Title);
+            return;
+        }
 
         canvasObject = new GameObject("Main Menu Panel", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(CanvasGroup));
         Canvas canvas = canvasObject.GetComponent<Canvas>();
@@ -293,20 +359,19 @@ public sealed class MainMenuController : MonoBehaviour
         const float ButtonTop = 268f;
         const float ButtonGap = 40f;
         float buttonsLeft = (Width - ButtonWidth * 2f - ButtonGap) * 0.5f;
-        startButton = CreateBigButton("Start Button", view, "Misiones", buttonsLeft, ButtonTop, ButtonWidth, ButtonHeight, true, () => StartObservatory(true));
-        exploreButton = CreateBigButton("Explore Button", view, "Explorar", buttonsLeft + ButtonWidth + ButtonGap, ButtonTop, ButtonWidth, ButtonHeight, false, () => StartObservatory(false));
+        startButton = CreateBigButton("Start Button", view, "Misiones", buttonsLeft, ButtonTop, ButtonWidth, ButtonHeight, true, StartMissions);
+        exploreButton = CreateBigButton("Explore Button", view, "Explorar", buttonsLeft + ButtonWidth + ButtonGap, ButtonTop, ButtonWidth, ButtonHeight, false, StartExploring);
 
         Text hint = UiTheme.CreateText("Hint", view, 32, FontStyle.Normal, UiTheme.MutedColor, TextAnchor.UpperCenter);
+        hintText = hint;
         Place(hint.rectTransform, Padding, ButtonTop + ButtonHeight + 24f, Width - Padding * 2f, 44f);
-        hint.text = VrRuntime.UsesHeadsetUi
-            ? "Apunta con el mando y aprieta el gatillo"
-            : "Haz clic en Misiones o en Explorar";
+        hint.text = HintText;
 
         // The catalogue's licence (CC BY-SA) asks for this attribution on the title screen too.
         Text credits = UiTheme.CreateText("Credits", view, 25, FontStyle.Normal, UiTheme.MutedColor, TextAnchor.UpperCenter);
         Place(credits.rectTransform, Padding, 478f, Width - Padding * 2f, 70f);
         credits.text = "SAMAZ  ·  Universidad de Guanajuato\nEstrellas: catálogo HYG  ·  Vía Láctea: NASA SVS (Gaia)";
-        CreateSmallButton("Credits Button", view, "Créditos", (Width - 260f) * 0.5f, 562f, 260f, 64f, () => ShowCredits(true));
+        CreateSmallButton("Credits Button", view, "Créditos", (Width - 260f) * 0.5f, 562f, 260f, 64f, ShowCreditsPage);
 
         creditsView = CreateView("Credits View", panel.transform);
         Text creditsTitle = UiTheme.CreateText("Credits Title", creditsView.transform, 56, FontStyle.Bold, UiTheme.TitleColor, TextAnchor.UpperCenter);
@@ -316,7 +381,7 @@ public sealed class MainMenuController : MonoBehaviour
         creditsBody.lineSpacing = 1.15f;
         Place(creditsBody.rectTransform, Padding, 128f, Width - Padding * 2f, 440f);
         creditsBody.text = CreditsText;
-        CreateSmallButton("Back Button", creditsView.transform, "Volver", (Width - 260f) * 0.5f, 582f, 260f, 72f, () => ShowCredits(false));
+        CreateSmallButton("Back Button", creditsView.transform, "Volver", (Width - 260f) * 0.5f, 582f, 260f, 72f, ShowTitlePage);
         ShowCredits(false);
 
         // In front of the player, still while they look around, back in front past 120° (the
@@ -324,6 +389,10 @@ public sealed class MainMenuController : MonoBehaviour
         canvasObject.AddComponent<VrFloatingMenu>().Initialize(menuCamera, panelWidthMeters);
         VrDesktopPreview.Register(root, panel.rectTransform, VrPanelSlot.Title);
     }
+
+    private static string HintText => VrRuntime.UsesHeadsetUi && !VrRuntime.BakingPanels
+        ? "Apunta con el mando y aprieta el gatillo"
+        : "Haz clic en Misiones o en Explorar";
 
     private static Button CreateBigButton(string name, Transform parent, string label, float left, float top, float width, float height, bool main, UnityEngine.Events.UnityAction action)
     {
@@ -334,7 +403,7 @@ public sealed class MainMenuController : MonoBehaviour
         button.targetGraphic = buttonObject.GetComponent<Image>();
         button.navigation = new Navigation { mode = Navigation.Mode.None };
         UiTheme.StyleButton(button, height * 0.5f, main);
-        button.onClick.AddListener(action);
+        UiBinding.OnClick(button, action);
         Text text = UiTheme.CreateText("Label", buttonObject.transform, 54, FontStyle.Bold, main ? UiTheme.TextOnGold : UiTheme.TextColor, TextAnchor.MiddleCenter);
         Stretch(text.rectTransform);
         text.text = label;
@@ -358,7 +427,7 @@ public sealed class MainMenuController : MonoBehaviour
         button.targetGraphic = buttonObject.GetComponent<Image>();
         button.navigation = new Navigation { mode = Navigation.Mode.None };
         UiTheme.StyleButton(button, height * 0.5f);
-        button.onClick.AddListener(action);
+        UiBinding.OnClick(button, action);
         Text text = UiTheme.CreateText("Label", buttonObject.transform, 32, FontStyle.Bold, UiTheme.TextColor, TextAnchor.MiddleCenter);
         Stretch(text.rectTransform);
         text.text = label;

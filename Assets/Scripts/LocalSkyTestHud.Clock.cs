@@ -26,17 +26,17 @@ public sealed partial class LocalSkyTestHud
     };
 
     private readonly float[] clockSunAltitudes = new float[SkyClockDial.Samples];
-    private SkyClockDial clockDial;
-    private Text clockTimeText;
-    private Text clockPhraseText;
-    private Text clockSunText;
-    private Text clockSkyText;
-    private Text screenClockText;
-    private ControlButton clockStopControl;
-    private ControlButton clockPlayControl;
-    private ControlButton clockFastControl;
-    private ControlButton clockNowControl;
-    private ControlButton screenClockPlayControl;
+    [SerializeField, HideInInspector] private SkyClockDial clockDial;
+    [SerializeField, HideInInspector] private Text clockTimeText;
+    [SerializeField, HideInInspector] private Text clockPhraseText;
+    [SerializeField, HideInInspector] private Text clockSunText;
+    [SerializeField, HideInInspector] private Text clockSkyText;
+    [SerializeField, HideInInspector] private Text screenClockText;
+    [SerializeField, HideInInspector] private ControlButton clockStopControl;
+    [SerializeField, HideInInspector] private ControlButton clockPlayControl;
+    [SerializeField, HideInInspector] private ControlButton clockFastControl;
+    [SerializeField, HideInInspector] private ControlButton clockNowControl;
+    [SerializeField, HideInInspector] private ControlButton screenClockPlayControl;
     private DateTime shownClockDay = DateTime.MinValue;
     private GeoCoordinate shownClockLocation;
     private string shownClockSunLine = string.Empty;
@@ -58,7 +58,7 @@ public sealed partial class LocalSkyTestHud
         SetTopRect((RectTransform)dialObject.transform, 0f, Mathf.Max(0f, (height - DialSize) * 0.5f), DialSize, DialSize);
         clockDial = dialObject.GetComponent<SkyClockDial>();
         clockDial.raycastTarget = true;
-        clockDial.HourPicked += ClockPickHour;
+        WireClock();
 
         // Text that changes while the clock runs sits on its own canvas (see CreateDynamicLayer).
         RectTransform dynamicLayer = CreateDynamicLayer(page);
@@ -75,14 +75,14 @@ public sealed partial class LocalSkyTestHud
         float third = (column - Gap * 2f) / 3f;
         float half = (column - Gap) * 0.5f;
         float top = 240f;
-        CreateClockButton("-1 día", page, left, top, quarter, RowHeight, () => ClockStepDays(-1));
-        CreateClockButton("+1 día", page, left + (quarter + Gap), top, quarter, RowHeight, () => ClockStepDays(1));
-        CreateClockButton("-1 mes", page, left + (quarter + Gap) * 2f, top, quarter, RowHeight, () => ClockStepMonths(-1));
-        CreateClockButton("+1 mes", page, left + (quarter + Gap) * 3f, top, quarter, RowHeight, () => ClockStepMonths(1));
+        CreateClockButton("-1 día", page, left, top, quarter, RowHeight, ClockStepDays, -1);
+        CreateClockButton("+1 día", page, left + (quarter + Gap), top, quarter, RowHeight, ClockStepDays, 1);
+        CreateClockButton("-1 mes", page, left + (quarter + Gap) * 2f, top, quarter, RowHeight, ClockStepMonths, -1);
+        CreateClockButton("+1 mes", page, left + (quarter + Gap) * 3f, top, quarter, RowHeight, ClockStepMonths, 1);
         top += RowStep;
-        clockStopControl = CreateClockButton("Detener", page, left, top, third, RowHeight, () => ClockSetSpeed(0d));
-        clockPlayControl = CreateClockButton("Avanzar", page, left + third + Gap, top, third, RowHeight, () => ClockSetSpeed(ClockPlaySpeed));
-        clockFastControl = CreateClockButton("Muy rápido", page, left + (third + Gap) * 2f, top, third, RowHeight, () => ClockSetSpeed(ClockFastSpeed));
+        clockStopControl = CreateClockButton("Detener", page, left, top, third, RowHeight, ClockSpeedPreset, 0);
+        clockPlayControl = CreateClockButton("Avanzar", page, left + third + Gap, top, third, RowHeight, ClockSpeedPreset, 1);
+        clockFastControl = CreateClockButton("Muy rápido", page, left + (third + Gap) * 2f, top, third, RowHeight, ClockSpeedPreset, 2);
         top += RowStep;
         clockNowControl = CreateClockButton("Ahora", page, left, top, half, RowHeight, ClockNow);
         CreateClockButton("Esta noche", page, left + half + Gap, top, half, RowHeight, ClockTonight);
@@ -97,22 +97,43 @@ public sealed partial class LocalSkyTestHud
 
         const float Gap = 4f;
         float quarter = (width - Gap * 3f) / 4f;
-        CreateClockButton("-1 h", parent, left, top, quarter, style.RowHeight, () => ClockStepHours(-1));
-        CreateClockButton("+1 h", parent, left + quarter + Gap, top, quarter, style.RowHeight, () => ClockStepHours(1));
+        CreateClockButton("-1 h", parent, left, top, quarter, style.RowHeight, ClockStepHours, -1);
+        CreateClockButton("+1 h", parent, left + quarter + Gap, top, quarter, style.RowHeight, ClockStepHours, 1);
         screenClockPlayControl = CreateClockButton("Avanzar", parent, left + (quarter + Gap) * 2f, top, quarter, style.RowHeight, ToggleClockPlay);
         CreateClockButton("Noche", parent, left + (quarter + Gap) * 3f, top, quarter, style.RowHeight, ClockTonight);
         return 22f + style.RowStep;
     }
 
+    private ControlButton CreateClockButton(string label, RectTransform parent, float left, float top, float width, float height, UnityEngine.Events.UnityAction<int> action, int argument)
+    {
+        ControlButton control = CreateClockButton(label, parent, left, top, width, height, null);
+        UiBinding.OnClick(control.Button, action, argument);
+        return control;
+    }
+
     private ControlButton CreateClockButton(string label, RectTransform parent, float left, float top, float width, float height, UnityEngine.Events.UnityAction action)
     {
         Button button = CreateButton(label, parent, left, top, width, height, TextAnchor.MiddleCenter);
-        button.onClick.AddListener(action);
+        if (action != null)
+        {
+            UiBinding.OnClick(button, action);
+        }
+
         Text text = button.GetComponentInChildren<Text>(true);
         // Short words on narrow buttons: centred, without the side insets of the row buttons.
         text.rectTransform.offsetMin = new Vector2(6f, 0f);
         text.rectTransform.offsetMax = new Vector2(-6f, 0f);
         return new ControlButton(button, text);
+    }
+
+    /// <summary>The dial's event is not saved with a scene: it is connected again whenever the menu is taken.</summary>
+    private void WireClock()
+    {
+        if (clockDial != null)
+        {
+            clockDial.HourPicked -= ClockPickHour;
+            clockDial.HourPicked += ClockPickHour;
+        }
     }
 
     // ───────────────────────────── Refresh ─────────────────────────────
@@ -241,7 +262,7 @@ public sealed partial class LocalSkyTestHud
         SetClockLocalTime(local.Date.AddMinutes(minutes % (24 * 60)));
     }
 
-    private void ClockStepHours(int hours)
+    public void ClockStepHours(int hours)
     {
         if (TryGetClock(out _, out DateTime local))
         {
@@ -249,7 +270,7 @@ public sealed partial class LocalSkyTestHud
         }
     }
 
-    private void ClockStepDays(int days)
+    public void ClockStepDays(int days)
     {
         if (TryGetClock(out _, out DateTime local))
         {
@@ -257,12 +278,18 @@ public sealed partial class LocalSkyTestHud
         }
     }
 
-    private void ClockStepMonths(int months)
+    public void ClockStepMonths(int months)
     {
         if (TryGetClock(out _, out DateTime local))
         {
             SetClockLocalTime(local.AddMonths(months));
         }
+    }
+
+    /// <summary>The speed buttons: 0 stops the clock, 1 "Avanzar", 2 "Muy rápido".</summary>
+    public void ClockSpeedPreset(int preset)
+    {
+        ClockSetSpeed(preset <= 0 ? 0d : preset == 1 ? ClockPlaySpeed : ClockFastSpeed);
     }
 
     /// <summary>0 stops the clock where it is; anything else makes the sky turn that many times faster.</summary>
@@ -286,7 +313,7 @@ public sealed partial class LocalSkyTestHud
         RefreshHud();
     }
 
-    private void ToggleClockPlay()
+    public void ToggleClockPlay()
     {
         bool running = localSkyController != null
                        && localSkyController.TimeMode == SkyTimeMode.AcceleratedUtc
@@ -295,7 +322,7 @@ public sealed partial class LocalSkyTestHud
     }
 
     /// <summary>The sky right now, following the device's clock.</summary>
-    private void ClockNow()
+    public void ClockNow()
     {
         if (localSkyController == null)
         {
@@ -307,7 +334,7 @@ public sealed partial class LocalSkyTestHud
     }
 
     /// <summary>Today, at nine in the evening on the place's clock, standing still.</summary>
-    private void ClockTonight()
+    public void ClockTonight()
     {
         if (!TryGetClock(out GeoCoordinate location, out _))
         {
