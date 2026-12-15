@@ -117,7 +117,9 @@ Shader "Observatorio/StarBillboardURP"
                 // The core is prefiltered by a Gaussian _PixelPrefilter pixels wide (the headset:
                 // see Frag), so the quad grows to keep 3.2 of the wider sigma inside it.
                 // Clamped in case the screen size is ever unset (a blur of degrees instead of pixels).
-                float pixelDegrees = min(degrees(2.0 / max(abs(GetViewToHClipMatrix()[1][1]) * _ScreenParams.y, 1.0)), 0.2);
+                // _ScaledScreenParams: the pixels actually rendered, smaller than the eye texture
+                // while Meta's dynamic resolution draws into a sub-rect of it.
+                float pixelDegrees = min(degrees(2.0 / max(abs(GetViewToHClipMatrix()[1][1]) * _ScaledScreenParams.y, 1.0)), 0.2);
                 float halfAngleDegrees = starTwinkle.y * _SizeMultiplier;
                 float prefilterExtent = 3.2 * _PixelPrefilter * pixelDegrees;
                 float grownHalfAngle = sqrt(halfAngleDegrees * halfAngleDegrees + prefilterExtent * prefilterExtent);

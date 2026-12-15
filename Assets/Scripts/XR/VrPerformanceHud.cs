@@ -40,8 +40,17 @@ public sealed class VrPerformanceHud : MonoBehaviour
         "Posprocesado de Unity (como antes)",
         "Suelo oscuro (sin mar)",
         "Sin filtro del compositor (como antes)",
-        "Vía Láctea sin color (como a simple vista)"
+        "Vía Láctea sin color (como a simple vista)",
+        "Resolución dinámica 1.4–1.6",
+        "Sin foveado (orilla nítida, cuesta 3–7 ms)"
     };
+
+    // Meta's dynamic resolution (preset 9): the eye texture at the top scale, and the runtime
+    // renders a smaller part of it when the GPU is busy, never below the bottom scale. Measured on
+    // 2026-12-14: 1.6 fits the light views (10 ms) but not «Dibujos» with the menu (13.8 ms).
+    private const float DynamicMinScale = 1.4f;
+    private const float DynamicMaxScale = 1.6f;
+    private float nextDynamicLog;
 
     private const float SampleWindowSeconds = 0.5f;
     private const float MinRenderScale = 0.5f;
@@ -137,6 +146,14 @@ public sealed class VrPerformanceHud : MonoBehaviour
             skyBackground.MilkyWaySaturation = preset == 8 ? 0f : authoredMilkyWaySaturation;
         }
 
+        ApplyDynamicResolution(preset == 9);
+        // Preset 10: no fixed foveation, which shades the edge of the view in blocks of pixels;
+        // the user saw "squares" in the dense yellow star clouds of the Milky Way's centre.
+        if (benchStep < 0)
+        {
+            SetFoveation(preset == 10 ? 0f : authoredFoveation);
+        }
+
         if (OVRManager.instance != null)
         {
             OVRManager.instance.sharpenType = preset == 1 ? OVRPlugin.LayerSharpenType.Quality
@@ -220,6 +237,38 @@ public sealed class VrPerformanceHud : MonoBehaviour
         Debug.Log($"PERF bench step={benchStep} cfg={step.Name} scale={step.Scale:0.0} preset={step.Preset} foveado={(step.Foveation >= 0f ? step.Foveation : authoredFoveation):0.00}");
     }
 
+    /// <summary>
+    /// Turns Meta's dynamic resolution on (between <see cref="DynamicMinScale"/> and
+    /// <see cref="DynamicMaxScale"/>) or back off, returning to the authored render scale.
+    /// </summary>
+    private void ApplyDynamicResolution(bool on)
+    {
+        OVRManager manager = OVRManager.instance;
+        if (manager == null || manager.enableDynamicResolution == on)
+        {
+            return;
+        }
+
+        if (on)
+        {
+            manager.minDynamicResolutionScale = DynamicMinScale;
+            manager.maxDynamicResolutionScale = DynamicMaxScale;
+            // Also raises the eye texture (and URP's render scale) to the top scale.
+            manager.EnableDynamicResolution(true);
+            Debug.Log($"PERF dinámica encendida {DynamicMinScale:0.0}–{DynamicMaxScale:0.0}");
+            return;
+        }
+
+        manager.enableDynamicResolution = false;
+        XRSettings.renderViewportScale = 1f;
+        if (pipelineAsset != null)
+        {
+            pipelineAsset.renderScale = authoredRenderScale;
+        }
+
+        Debug.Log("PERF dinámica apagada");
+    }
+
     /// <summary>Fixed foveation for a benchmark step (0 = off); a negative level leaves it alone.</summary>
     private static void SetFoveation(float level)
     {
@@ -283,13 +332,24 @@ public sealed class VrPerformanceHud : MonoBehaviour
         XRDisplaySubsystem display = VrRuntime.Display;
         string refresh = display != null && display.TryGetDisplayRefreshRate(out float hertz) ? $"{hertz:0} Hz" : "?";
         float renderScale = pipelineAsset != null ? pipelineAsset.renderScale : 1f;
+        bool dynamic = OVRManager.instance != null && OVRManager.instance.enableDynamicResolution;
+        if (dynamic)
+        {
+            // The scale actually rendered this frame.
+            renderScale *= XRSettings.renderViewportScale;
+            if (Time.unscaledTime >= nextDynamicLog)
+            {
+                nextDynamicLog = Time.unscaledTime + 2f;
+                Debug.Log($"PERF dinámica escala={renderScale:0.00}");
+            }
+        }
 
         string hint = benchStep >= 0
             ? $"Midiendo {benchStep + 1} de {BenchSteps.Length * BenchRounds}: mira el cielo y no te muevas"
             : "Palanca izquierda: ←/→ calidad, ↑/↓ escala; mantén el clic para medir";
         label.text =
             $"{fps:0} fps (pantalla {refresh})   peor cuadro {worstFrameSeconds * 1000f:0.0} ms   GPU {gpu}\n"
-            + $"Escala {renderScale:0.0}  ·  {PresetNames[preset]}\n"
+            + $"Escala {renderScale:0.00}{(dynamic ? " (dinámica)" : string.Empty)}  ·  {PresetNames[preset]}\n"
             + hint;
         label.color = fps >= 71f ? new Color(0.6f, 1f, 0.7f) : fps >= 60f ? new Color(1f, 0.9f, 0.5f) : new Color(1f, 0.55f, 0.5f);
 
@@ -345,6 +405,7 @@ public sealed class VrPerformanceHud : MonoBehaviour
             return;
         }
 
+        ApplyDynamicResolution(false);
         // The pipeline asset is shared (and a real file in the Editor), so it must not keep a test value.
         if (pipelineAsset != null)
         {
