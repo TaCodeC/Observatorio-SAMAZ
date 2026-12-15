@@ -440,6 +440,12 @@ public sealed class CelestialMissionController : MonoBehaviour
         guidedSteps.Clear();
         // Back in the missions the act's night is set again: exploring may have moved the clock.
         skyAppliedForAct = -1;
+        // Exploring, every star opens up close (the menu has no zoom switch any more), even after
+        // a drawing mission that kept the zoom off.
+        if (starDetailController != null && !starDetailController.ZoomEnabled)
+        {
+            starDetailController.SetZoomEnabled(true);
+        }
         if (voice != null)
         {
             voice.Stop();
@@ -656,7 +662,20 @@ public sealed class CelestialMissionController : MonoBehaviour
             }
         }
 
-        if (mission.targetKind != CelestialMissionTargetKind.Zoom && starDetailController != null && starDetailController.ZoomEnabled)
+        // In the headset the trigger on the star in the blue ring is a deliberate choice (the
+        // view never opens a star there), so stars open in every mission except the drawings,
+        // where an open star would cover the figure being drawn.
+        bool headsetOpensStars = VrRuntime.IsActive
+            && mission.targetKind != CelestialMissionTargetKind.Trace
+            && !IsGuidedKind(mission.targetKind);
+        if (mission.targetKind != CelestialMissionTargetKind.Zoom && headsetOpensStars
+            && starDetailController != null && !starDetailController.ZoomEnabled)
+        {
+            starDetailController.SetZoomEnabled(true);
+        }
+
+        if (mission.targetKind != CelestialMissionTargetKind.Zoom && !headsetOpensStars
+            && starDetailController != null && starDetailController.ZoomEnabled)
         {
             // Only the missions about a star seen up close open stars. In the others the child
             // rests the view on stars and figures, and an open star would hide the card, the
@@ -1074,16 +1093,16 @@ public sealed class CelestialMissionController : MonoBehaviour
 
     private bool IsMissionInView(CelestialMissionDefinition mission)
     {
-        Transform view = targetCamera.transform;
-        if (IsInView(mission, view.position, view.forward))
+        // In the headset only the controller's beam counts: the texts ask children to "point at"
+        // a star, and that is what a hand does. On a desktop the view centre and the mouse
+        // cursor (the hand there) both count.
+        if (VrRuntime.IsActive)
         {
-            return true;
+            return VrRigController.TryGetSkyPointer(out Ray pointer) && IsInView(mission, pointer.origin, pointer.direction);
         }
 
-        // In the headset, pointing at the target with the controller's beam counts too: the
-        // texts ask children to "point at" a star, and that is what a hand does. On a desktop
-        // the mouse cursor is the hand.
-        if (VrRigController.TryGetSkyPointer(out Ray pointer) && IsInView(mission, pointer.origin, pointer.direction))
+        Transform view = targetCamera.transform;
+        if (IsInView(mission, view.position, view.forward))
         {
             return true;
         }
@@ -1380,13 +1399,14 @@ public sealed class CelestialMissionController : MonoBehaviour
             target = vaultRenderer.SkyCenterWorldPosition + star.WorldPosition;
         }
 
-        Transform view = targetCamera.transform;
-        if (Vector3.Angle(target - view.position, view.forward) <= tolerance)
+        // In the headset only the controller's beam draws (see IsMissionInView).
+        if (VrRuntime.IsActive)
         {
-            return true;
+            return VrRigController.TryGetSkyPointer(out Ray pointer) && Vector3.Angle(target - pointer.origin, pointer.direction) <= tolerance;
         }
 
-        if (VrRigController.TryGetSkyPointer(out Ray pointer) && Vector3.Angle(target - pointer.origin, pointer.direction) <= tolerance)
+        Transform view = targetCamera.transform;
+        if (Vector3.Angle(target - view.position, view.forward) <= tolerance)
         {
             return true;
         }

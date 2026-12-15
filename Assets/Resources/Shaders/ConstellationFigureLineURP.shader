@@ -40,6 +40,9 @@ Shader "Observatorio/ConstellationFigureLineURP"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "SamazTonemap.hlsl"
+
+            #include "SkyAtInfinity.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _LineColor;
@@ -80,7 +83,7 @@ Shader "Observatorio/ConstellationFigureLineURP"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 // The ribbon is built around the observer's sky center, matching the star dome.
                 float3 worldPosition = TransformObjectToWorld(input.positionOS.xyz);
-                output.positionHCS = TransformWorldToHClip(worldPosition);
+                output.positionHCS = TransformWorldToHClip(SamazSkyAtInfinity(worldPosition));
                 output.uv = input.uv;
                 output.color = input.color;
                 output.horizonDistance = worldPosition.y - _SkyCenter.y - _HorizonClipHeight;
@@ -116,7 +119,7 @@ Shader "Observatorio/ConstellationFigureLineURP"
 
                 // Additive blending expects premultiplied intensity.
                 half3 rgb = _LineColor.rgb * input.color.rgb * (_LineColor.a * _EmissionStrength * intensity);
-                return half4(rgb, 0.0);
+                return half4(SamazTonemap(rgb), 0.0);
             }
             ENDHLSL
         }

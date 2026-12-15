@@ -22,6 +22,7 @@ public static class SceneUiBaker
     public const string GroupName = "Paneles editables";
     private const string AssetFolder = "Assets/Resources/UI/Generado";
     private const string GalaxyShaderPath = "Shaders/UiGalaxyPanel";
+    private const string PaperShaderPath = "Shaders/UiPaper";
 
     [MenuItem("SAMAZ/Escenas/Generar paneles editables (Menú y TEST)", false, 30)]
     public static void BakeMenuAndTest()
@@ -168,7 +169,7 @@ public static class SceneUiBaker
     {
         Directory.CreateDirectory(AssetFolder);
         bool created = false;
-        foreach ((string name, Texture2D texture, float border) in UiTheme.DrawAllShapes())
+        foreach ((string name, Texture2D texture, Vector4 border) in UiTheme.DrawAllShapes())
         {
             string path = $"{AssetFolder}/{name}.png";
             if (File.Exists(path))
@@ -182,7 +183,7 @@ public static class SceneUiBaker
             importer.textureType = TextureImporterType.Sprite;
             importer.spriteImportMode = SpriteImportMode.Single;
             importer.spritePixelsPerUnit = 100f;
-            importer.spriteBorder = new Vector4(border, border, border, border);
+            importer.spriteBorder = border;
             importer.alphaIsTransparency = true;
             importer.mipmapEnabled = false;
             importer.wrapMode = TextureWrapMode.Clamp;
@@ -193,14 +194,17 @@ public static class SceneUiBaker
             created = true;
         }
 
-        string materialPath = $"{AssetFolder}/UiGalaxyPanel.mat";
-        if (AssetDatabase.LoadAssetAtPath<Material>(materialPath) == null)
+        foreach ((string materialName, string shaderPath) in new[] { ("UiGalaxyPanel", GalaxyShaderPath), ("UiPaper", PaperShaderPath) })
         {
-            Shader shader = Resources.Load<Shader>(GalaxyShaderPath);
-            if (shader != null)
+            string materialPath = $"{AssetFolder}/{materialName}.mat";
+            if (AssetDatabase.LoadAssetAtPath<Material>(materialPath) == null)
             {
-                AssetDatabase.CreateAsset(new Material(shader) { name = "UiGalaxyPanel" }, materialPath);
-                created = true;
+                Shader shader = Resources.Load<Shader>(shaderPath);
+                if (shader != null)
+                {
+                    AssetDatabase.CreateAsset(new Material(shader) { name = materialName }, materialPath);
+                    created = true;
+                }
             }
         }
 

@@ -36,6 +36,9 @@ Shader "Observatorio/ConstellationLineURP"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "SamazTonemap.hlsl"
+
+            #include "SkyAtInfinity.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _LineColor;
@@ -67,7 +70,7 @@ Shader "Observatorio/ConstellationLineURP"
                 // Geometry is local to a runtime object centered on the observer. Keep the
                 // horizon calculation relative to that center, matching the star dome.
                 float3 worldPosition = TransformObjectToWorld(input.positionOS.xyz);
-                output.positionHCS = TransformWorldToHClip(worldPosition);
+                output.positionHCS = TransformWorldToHClip(SamazSkyAtInfinity(worldPosition));
                 output.horizonDistance = worldPosition.y - _SkyCenter.y - _HorizonClipHeight;
                 return output;
             }
@@ -81,7 +84,7 @@ Shader "Observatorio/ConstellationLineURP"
 
                 // Additive blending expects premultiplied intensity. Respect the inspector
                 // alpha so designers can soften the tracing without changing its hue.
-                return half4(_LineColor.rgb * _LineColor.a * _EmissionStrength, _LineColor.a);
+                return half4(SamazTonemap(_LineColor.rgb * _LineColor.a * _EmissionStrength), _LineColor.a);
             }
             ENDHLSL
         }

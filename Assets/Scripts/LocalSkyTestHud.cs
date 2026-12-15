@@ -73,6 +73,8 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
     [SerializeField, HideInInspector] private ControlButton cultureControl;
     [SerializeField, HideInInspector] private ControlButton atmosphereControl;
     [SerializeField, HideInInspector] private ControlButton groundControl;
+    [SerializeField, HideInInspector] private ControlButton fpsControl;
+    [SerializeField, HideInInspector] private Text placeFactsText;
     [SerializeField, HideInInspector] private bool canvasIsFloating;
     private HudStyle style = HudStyle.Screen;
     private bool adopted;
@@ -382,28 +384,45 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
     [SerializeField, HideInInspector] private List<Button> pageTabs = new List<Button>();
     [SerializeField, HideInInspector] private Text missionChapterText;
 
+    [SerializeField, HideInInspector] private UiPanelShape menuFolder;
+    [SerializeField, HideInInspector] private RectTransform menuCharm;
+    [SerializeField, HideInInspector] private UiDrawer actsDrawer;
+
+    // The menu's section tabs stand on its top edge like a folder's; the open one is taller and
+    // grows out of the menu itself (UiPanelSilhouette.Carpeta).
+    private const float MenuWidth = 1240f;
+    private const float MenuTabWidth = 204f;
+    private const float MenuTabGap = 10f;
+    private const float MenuTabHeight = 86f;
+    private const float MenuOpenTabHeight = 100f;
+    private const float MenuTabOverlap = 10f;
+    private const float MenuTabRadius = 30f;
+    private const float MenuTabIcon = 36f;
+
     /// <summary>
-    /// One card, one thing at a time: a title with a big close button, five tabs (the mission,
-    /// the sky switches, the place, the hour, the controls) and the page of the chosen tab, with letters
-    /// large enough to read at arm's length in the headset.
+    /// One card, one thing at a time: five section tabs on top (the mission, the sky switches,
+    /// the place, the hour, the controls) with a big close button at their end, and the page of
+    /// the open tab, with letters large enough to read at arm's length in the headset. The list
+    /// of acts is a drawer that slides out of the menu's right side.
     /// </summary>
     private void BuildFloatingMenu()
     {
-        const float Width = 1240f;
-        const float HeaderHeight = 84f;
-        const float TabsHeight = 78f;
         const float PageHeight = 470f;
         float padding = style.Padding;
-        float tabsTop = padding + HeaderHeight + 14f;
-        float pageTop = tabsTop + TabsHeight + 26f;
+        float pageTop = padding;
         float height = pageTop + PageHeight + padding;
-        float pageWidth = Width - padding * 2f;
+        float pageWidth = MenuWidth - padding * 2f;
 
         Canvas canvas = canvasObject.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.WorldSpace;
         canvas.sortingOrder = 90;
         RectTransform root = (RectTransform)canvasObject.transform;
-        root.sizeDelta = new Vector2(Width, height);
+        root.sizeDelta = new Vector2(MenuWidth, height);
+
+        // First, so they are drawn behind the menu and slide out from under it.
+        BuildActsDrawer(root, height);
+        BuildDateDrawer(root, height);
+        BuildEventsDrawer(root, height);
 
         RectTransform panel = CreatePanel(
             "Floating Menu Panel",
@@ -415,39 +434,39 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
             Vector2.zero,
             FloatingPanelColor
         );
-        UiTheme.StylePanel(panel.GetComponent<Image>(), style.PanelRadius);
+        // A starry folder: the open section's tab is part of its outline, and a shooting star
+        // runs around its edge.
+        menuFolder = UiTheme.StyleFolder(panel.GetComponent<Image>(), style.PanelRadius);
         // The whole panel stops the beam: a trigger press between two buttons must not select
         // the star hidden behind the menu.
         panel.GetComponent<Image>().raycastTarget = true;
 
-        // Three dots on top say "this can be moved" (grip on the menu with the controller).
-        Image grip = UiTheme.CreateIcon(panel, UiIcon.Grip, 48f, new Color(1f, 1f, 1f, 0.3f));
-        SetTopRect(grip.rectTransform, (Width - 48f) * 0.5f, 6f, 48f, 30f);
-        Image titleIcon = UiTheme.CreateIcon(panel, UiIcon.Star, 58f, UiTheme.Accent);
-        SetTopRect(titleIcon.rectTransform, padding + 8f, padding + (HeaderHeight - 58f) * 0.5f, 58f, 58f);
-        Text title = CreateText("Title", panel, style.TitleSize, FontStyle.Bold, TextAnchor.MiddleLeft, UiTheme.TitleColor);
-        SetTopRect(title.rectTransform, padding + 82f, padding, 800f, HeaderHeight);
-        title.text = "Observatorio";
-
-        CreateCloseButton("×", panel, Width - padding - HeaderHeight, padding, HeaderHeight, HeaderHeight);
-
-        const float TabGap = 16f;
-        float tabWidth = (pageWidth - TabGap * (PageNames.Length - 1)) / PageNames.Length;
         for (int index = 0; index < PageNames.Length; index++)
         {
             int page = index;
-            Button tab = CreateButton(PageNames[index], panel, padding + index * (tabWidth + TabGap), tabsTop, tabWidth, TabsHeight, TextAnchor.MiddleCenter);
+            Button tab = CreateButton(PageNames[index], panel, MenuTabLeft(index), -MenuTabHeight, MenuTabWidth, MenuTabHeight, TextAnchor.LowerCenter);
             tab.gameObject.name = $"Tab {PageNames[index]}";
             UiBinding.OnClick(tab, ShowPage, page);
-            UiTheme.AddIconToButton(tab, PageIcons[index], 34f, 10f);
+            UiTheme.StyleSectionTab(tab, MenuTabRadius, false, false);
+            UiTheme.AddIconAboveLabel(tab, PageIcons[index], MenuTabIcon);
             pageTabs.Add(tab);
         }
+
+        // The close button ends the row of tabs.
+        const float CloseSize = 80f;
+        CreateCloseButton("×", panel, MenuWidth - padding - CloseSize, -CloseSize - 8f, CloseSize, CloseSize);
+
+        // A little sparkle sits on the open tab and hops to the next one.
+        menuCharm = UiTheme.CreateSparkleCluster(panel, UiIcon.Sparkle, 30f);
+        menuCharm.gameObject.name = "Tab Charm";
+        menuCharm.anchorMin = menuCharm.anchorMax = new Vector2(0f, 1f);
+        menuCharm.gameObject.AddComponent<UiGlide>();
 
         BuildFloatingMissionPage(CreatePage("Page Misión", panel, padding, pageTop, pageWidth, PageHeight), pageWidth, PageHeight);
         BuildFloatingSkyPage(CreatePage("Page Cielo", panel, padding, pageTop, pageWidth, PageHeight), pageWidth, PageHeight);
         BuildFloatingPlacePage(CreatePage("Page Lugar", panel, padding, pageTop, pageWidth, PageHeight), pageWidth);
         BuildFloatingTimePage(CreatePage("Page Hora", panel, padding, pageTop, pageWidth, PageHeight), pageWidth, PageHeight);
-        BuildFloatingControlsPage(CreatePage("Page Controles", panel, padding, pageTop, pageWidth, PageHeight), pageWidth);
+        BuildFloatingControlsPage(CreatePage("Page Controles", panel, padding, pageTop, pageWidth, PageHeight), pageWidth, PageHeight);
         ShowPage(0);
 
         VrFloatingMenu menu = canvasObject.AddComponent<VrFloatingMenu>();
@@ -455,20 +474,30 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         VrDesktopPreview.Register(root, panel, VrPanelSlot.Menu);
     }
 
+    private float MenuTabLeft(int index)
+    {
+        return style.Padding + index * (MenuTabWidth + MenuTabGap);
+    }
+
     private RectTransform CreatePage(string name, RectTransform parent, float left, float top, float width, float height)
     {
-        GameObject pageObject = new GameObject(name, typeof(RectTransform));
+        GameObject pageObject = new GameObject(name, typeof(RectTransform), typeof(CanvasGroup), typeof(UiAppear));
         pageObject.transform.SetParent(parent, false);
         RectTransform rect = pageObject.GetComponent<RectTransform>();
         SetTopRect(rect, left, top, width, height);
+        // A page that opens rises a little into place and fades in.
+        pageObject.GetComponent<UiAppear>().Initialize(0.985f, 18f, pageObject.GetComponent<CanvasGroup>());
         pages.Add(pageObject);
         return rect;
     }
 
     public void ShowPage(int page)
     {
-        // A tab always opens its page as it starts: the mission, not the list of acts.
+        // A tab always opens its page as it starts: the mission, not the list of acts; the
+        // calendar belongs to the Hora page.
         HideActs();
+        HideCalendar();
+        HideEvents();
         for (int index = 0; index < pages.Count; index++)
         {
             pages[index].SetActive(index == page);
@@ -476,7 +505,40 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
 
         for (int index = 0; index < pageTabs.Count; index++)
         {
-            SetButtonLook(pageTabs[index], index == page);
+            Button tab = pageTabs[index];
+            bool open = index == page;
+            if (!VrRuntime.UsesHeadsetUi || menuFolder == null)
+            {
+                SetButtonLook(tab, open);
+                continue;
+            }
+
+            // The open tab is taller and reaches into the menu, where the folder's own outline
+            // draws it; the others stand on the edge, a step back.
+            float tabHeight = open ? MenuOpenTabHeight + MenuTabOverlap : MenuTabHeight;
+            SetTopRect((RectTransform)tab.transform, MenuTabLeft(index), open ? -MenuOpenTabHeight : -MenuTabHeight, MenuTabWidth, tabHeight);
+            Text label = tab.GetComponentInChildren<Text>(true);
+            UiTheme.PlaceSectionTabContent(tab, open ? MenuTabOverlap : 0f);
+            UiTheme.SetSectionTabState(tab, open, label, false);
+        }
+
+        if (menuFolder != null && page >= 0 && page < pageTabs.Count)
+        {
+            float centre = MenuTabLeft(page) + MenuTabWidth * 0.5f - MenuWidth * 0.5f;
+            menuFolder.SetFolderTab(centre, MenuTabWidth, MenuOpenTabHeight, MenuTabRadius);
+            if (menuCharm != null)
+            {
+                UiGlide glide = menuCharm.GetComponent<UiGlide>();
+                Vector2 place = new Vector2(MenuTabLeft(page) + MenuTabWidth - 30f, MenuOpenTabHeight + 4f);
+                if (glide != null)
+                {
+                    glide.MoveTo(place);
+                }
+                else
+                {
+                    menuCharm.anchoredPosition = place;
+                }
+            }
         }
     }
 
@@ -547,39 +609,28 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         UiBinding.OnClick(actsButton, ShowActs);
         UiTheme.AddIconToButton(actsButton, UiIcon.Constellation, 34f, 10f);
 
-        RectTransform actsView = CreateStretchedLayer("Mission Acts", missionPanel);
-        missionActsView = actsView.gameObject;
-        BuildActsView(actsView, width, height, Inset);
-        missionActsView.SetActive(false);
     }
 
     /// <summary>
-    /// The list of acts: a title with "Empezar de nuevo" and "Volver", then one button per act,
-    /// the general and Greek ones on the left and the Mexican ones on the right, each with its
-    /// number, its title and how many of its missions are done.
+    /// The drawer of acts, behind the menu's right side: a starry card that slides out when
+    /// «Actos» is pressed, with a title and «Volver», the general and Greek acts, then the
+    /// Mexican ones, two to a row, and «Empezar de nuevo» at the bottom. Each act shows its
+    /// numeral, its title and how many of its missions are done.
     /// </summary>
-    private void BuildActsView(RectTransform view, float width, float height, float inset)
+    private void BuildActsDrawer(RectTransform root, float menuHeight)
     {
+        const float DrawerWidth = 720f;
+        const float Inset = 26f;
+        const float HeaderHeight = 62f;
+        const float LabelHeight = 38f;
+        const float RowHeight = 70f;
+        const float Gap = 8f;
+        const float FooterHeight = 64f;
+
         actButtons.Clear();
         actTitleTexts.Clear();
         actNumberTexts.Clear();
         actCountTexts.Clear();
-        float inner = width - inset * 2f;
-        const float HeaderTop = 20f;
-        const float HeaderHeight = 64f;
-        const float BackWidth = 220f;
-        const float RestartWidth = 390f;
-        Text title = CreateText("Acts Title", view, style.TitleSize - 4, FontStyle.Bold, TextAnchor.MiddleLeft, UiTheme.Accent);
-        SetTopRect(title.rectTransform, inset, HeaderTop, inner - BackWidth - RestartWidth - 40f, HeaderHeight);
-        title.text = "Elige un acto";
-        Button restartButton = CreateButton(RestartLabel, view, inset + inner - BackWidth - RestartWidth - 20f, HeaderTop, RestartWidth, HeaderHeight, TextAnchor.MiddleCenter);
-        restartButton.gameObject.name = "Restart Button";
-        UiBinding.OnClick(restartButton, RequestRestartMissions);
-        missionRestartControl = new ControlButton(restartButton, restartButton.GetComponentInChildren<Text>(true));
-        Button backButton = CreateButton("Volver", view, inset + inner - BackWidth, HeaderTop, BackWidth, HeaderHeight, TextAnchor.MiddleCenter);
-        backButton.gameObject.name = "Back Button";
-        UiBinding.OnClick(backButton, HideActs);
-
         int count = missionController != null ? missionController.ActCount : 0;
         List<int> general = new List<int>();
         List<int> mexican = new List<int>();
@@ -588,70 +639,105 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
             (missionController.ActIsMexican(act) ? mexican : general).Add(act);
         }
 
-        // Two rows; the general acts take as many columns as they need, the Mexican ones the rest.
-        const float Gap = 12f;
-        const float GroupGap = 34f;
-        int generalColumns = Mathf.Max(1, Mathf.CeilToInt(general.Count / 2f));
-        int mexicanColumns = mexican.Count > 0 ? Mathf.CeilToInt(mexican.Count / 2f) : 0;
-        int columns = generalColumns + mexicanColumns;
-        float usable = inner - Gap * (columns - 1) - (mexicanColumns > 0 ? GroupGap - Gap : 0f);
-        float cellWidth = usable / Mathf.Max(1, columns);
-        float labelTop = HeaderTop + HeaderHeight + 10f;
-        float labelHeight = style.SmallSize + 10f;
-        float gridTop = labelTop + labelHeight + 6f;
-        float cellHeight = (height - inset - gridTop - Gap) * 0.5f;
+        int generalRows = Mathf.Max(1, Mathf.CeilToInt(general.Count / 2f));
+        int mexicanRows = Mathf.CeilToInt(mexican.Count / 2f);
+        float contentHeight = Inset + HeaderHeight + 12f
+                              + LabelHeight + generalRows * (RowHeight + Gap)
+                              + (mexicanRows > 0 ? LabelHeight + mexicanRows * (RowHeight + Gap) : 0f)
+                              + 8f + FooterHeight + Inset;
+        // As tall as the menu with its tabs, its top level with theirs.
+        float drawerHeight = Mathf.Max(menuHeight + MenuOpenTabHeight, contentHeight);
 
-        Text generalLabel = CreateText("General Acts Label", view, style.SmallSize, FontStyle.Normal, TextAnchor.MiddleLeft, MutedTextColor);
-        SetTopRect(generalLabel.rectTransform, inset, labelTop, generalColumns * (cellWidth + Gap), labelHeight);
-        generalLabel.text = "El cielo de todos y los mitos griegos";
-        float mexicanLeft = inset + generalColumns * (cellWidth + Gap) - Gap + GroupGap;
-        if (mexicanColumns > 0)
+        GameObject drawerObject = new GameObject("Mission Acts Drawer", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(CanvasGroup), typeof(UiDrawer));
+        drawerObject.transform.SetParent(root, false);
+        RectTransform drawer = (RectTransform)drawerObject.transform;
+        drawer.anchorMin = drawer.anchorMax = new Vector2(1f, 1f);
+        drawer.pivot = new Vector2(0f, 1f);
+        drawer.sizeDelta = new Vector2(DrawerWidth, drawerHeight);
+        // A little deeper than the menu, as if it came out from behind it.
+        drawer.localPosition = new Vector3(drawer.localPosition.x, drawer.localPosition.y, 12f);
+        Image background = drawerObject.GetComponent<Image>();
+        UiTheme.StylePanel(background, style.PanelRadius);
+        background.raycastTarget = true;
+
+        float inner = DrawerWidth - Inset * 2f;
+        const float BackWidth = 190f;
+        Text title = CreateText("Acts Title", drawer, style.TitleSize - 4, FontStyle.Bold, TextAnchor.MiddleLeft, UiTheme.Accent);
+        SetTopRect(title.rectTransform, Inset, Inset, inner - BackWidth - 16f, HeaderHeight);
+        title.text = "Elige un acto";
+        Button backButton = CreateButton("Volver", drawer, Inset + inner - BackWidth, Inset, BackWidth, HeaderHeight, TextAnchor.MiddleCenter);
+        backButton.gameObject.name = "Back Button";
+        UiBinding.OnClick(backButton, HideActs);
+
+        float cellWidth = (inner - Gap) * 0.5f;
+        float top = Inset + HeaderHeight + 12f;
+        top = BuildActGroup(drawer, "El cielo de todos y los mitos griegos", general, false, Inset, top, cellWidth, RowHeight, Gap, LabelHeight);
+        if (mexican.Count > 0)
         {
-            Text mexicanLabel = CreateText("Mexican Acts Label", view, style.SmallSize, FontStyle.Normal, TextAnchor.MiddleLeft, MutedTextColor);
-            SetTopRect(mexicanLabel.rectTransform, mexicanLeft, labelTop, mexicanColumns * (cellWidth + Gap), labelHeight);
-            mexicanLabel.text = "El cielo de México";
+            top = BuildActGroup(drawer, "El cielo de México", mexican, true, Inset, top, cellWidth, RowHeight, Gap, LabelHeight);
         }
 
-        for (int act = 0; act < count; act++)
+        Button restartButton = CreateButton(RestartLabel, drawer, Inset, drawerHeight - Inset - FooterHeight, inner, FooterHeight, TextAnchor.MiddleCenter);
+        restartButton.gameObject.name = "Restart Button";
+        UiBinding.OnClick(restartButton, RequestRestartMissions);
+        missionRestartControl = new ControlButton(restartButton, restartButton.GetComponentInChildren<Text>(true));
+
+        actsDrawer = drawerObject.GetComponent<UiDrawer>();
+        // Open just right of the menu; hidden, tucked behind it.
+        actsDrawer.Initialize(new Vector2(18f, MenuOpenTabHeight), new Vector2(-DrawerWidth, MenuOpenTabHeight));
+        missionActsView = drawerObject;
+        drawerObject.SetActive(false);
+    }
+
+    private float BuildActGroup(RectTransform drawer, string heading, List<int> acts, bool isMexican, float inset, float top, float cellWidth, float rowHeight, float gap, float labelHeight)
+    {
+        Text label = CreateText(isMexican ? "Mexican Acts Label" : "General Acts Label", drawer, style.SmallSize, FontStyle.Normal, TextAnchor.MiddleLeft, MutedTextColor);
+        SetTopRect(label.rectTransform, inset, top, cellWidth * 2f + gap, labelHeight);
+        label.text = heading;
+        top += labelHeight;
+        for (int place = 0; place < acts.Count; place++)
         {
-            bool isMexican = missionController.ActIsMexican(act);
-            List<int> group = isMexican ? mexican : general;
-            int place = group.IndexOf(act);
-            int column = place / 2;
-            int row = place % 2;
-            float left = (isMexican ? mexicanLeft : inset) + column * (cellWidth + Gap);
-            float top = gridTop + row * (cellHeight + Gap);
-            BuildActButton(view, act, isMexican, left, top, cellWidth, cellHeight);
+            int column = place % 2;
+            int row = place / 2;
+            BuildActButton(drawer, acts[place], isMexican, inset + column * (cellWidth + gap), top + row * (rowHeight + gap), cellWidth, rowHeight);
         }
+
+        return top + Mathf.CeilToInt(acts.Count / 2f) * (rowHeight + gap);
     }
 
     private void BuildActButton(RectTransform parent, int act, bool isMexican, float left, float top, float width, float height)
     {
-        Button button = CreateButton(string.Empty, parent, left, top, width, height, TextAnchor.UpperLeft);
+        Button button = CreateButton(string.Empty, parent, left, top, width, height, TextAnchor.MiddleCenter);
         button.gameObject.name = $"Act {act + 1}";
         UiBinding.OnClick(button, ChooseAct, act);
         const float Pad = 14f;
+        const float NumeralWidth = 62f;
+        // The act's numeral, big, at the left; its title and count beside it.
         Text number = button.GetComponentInChildren<Text>(true);
         number.gameObject.name = "Number";
-        number.fontSize = style.SmallSize;
+        number.fontSize = style.TitleSize - 10;
         number.fontStyle = FontStyle.Bold;
-        number.alignment = TextAnchor.UpperLeft;
-        number.rectTransform.anchorMin = new Vector2(0f, 1f);
-        number.rectTransform.anchorMax = new Vector2(1f, 1f);
-        number.rectTransform.pivot = new Vector2(0.5f, 1f);
-        number.rectTransform.offsetMin = new Vector2(Pad, -style.SmallSize - 14f);
-        number.rectTransform.offsetMax = new Vector2(-Pad - 40f, -8f);
-        Image icon = UiTheme.CreateIcon(button.transform, isMexican ? UiIcon.Sun : UiIcon.Constellation, 34f, TextColor);
+        number.alignment = TextAnchor.MiddleCenter;
+        number.rectTransform.anchorMin = new Vector2(0f, 0f);
+        number.rectTransform.anchorMax = new Vector2(0f, 1f);
+        number.rectTransform.pivot = new Vector2(0f, 0.5f);
+        number.rectTransform.offsetMin = new Vector2(Pad - 4f, 6f);
+        number.rectTransform.offsetMax = new Vector2(Pad - 4f + NumeralWidth, -4f);
+        Image icon = UiTheme.CreateIcon(button.transform, isMexican ? UiIcon.Sun : UiIcon.Constellation, 26f, TextColor);
         icon.gameObject.name = "Icon Act";
-        SetTopRect(icon.rectTransform, width - Pad - 34f, 10f, 34f, 34f);
+        SetTopRect(icon.rectTransform, width - Pad - 26f, 10f, 26f, 26f);
 
-        Text actTitle = CreateText("Title", button.transform, style.SmallSize - 3, FontStyle.Bold, TextAnchor.MiddleLeft, TextColor);
-        SetTopRect(actTitle.rectTransform, Pad, style.SmallSize + 14f, width - Pad * 2f, height - (style.SmallSize + 14f) - style.SmallSize - 12f);
+        // The title may take two lines; how many missions are done sits under the icon.
+        const float CountWidth = 74f;
+        float textLeft = Pad + NumeralWidth;
+        Text actTitle = CreateText("Title", button.transform, style.SmallSize - 4, FontStyle.Bold, TextAnchor.MiddleLeft, TextColor);
+        SetTopRect(actTitle.rectTransform, textLeft, 5f, width - textLeft - CountWidth - 6f, height - 12f);
         actTitle.resizeTextForBestFit = true;
         actTitle.resizeTextMinSize = Mathf.Max(10, style.SmallSize - 10);
-        actTitle.resizeTextMaxSize = style.SmallSize - 3;
-        Text countText = CreateText("Count", button.transform, style.SmallSize - 5, FontStyle.Normal, TextAnchor.LowerLeft, MutedTextColor);
-        SetTopRect(countText.rectTransform, Pad, height - style.SmallSize - 10f, width - Pad * 2f, style.SmallSize);
+        actTitle.resizeTextMaxSize = style.SmallSize - 4;
+        actTitle.lineSpacing = 0.9f;
+        Text countText = CreateText("Count", button.transform, style.SmallSize - 7, FontStyle.Normal, TextAnchor.LowerRight, MutedTextColor);
+        SetTopRect(countText.rectTransform, width - Pad - CountWidth, height * 0.45f, CountWidth, height * 0.55f - 10f);
         actButtons.Add(button);
         actNumberTexts.Add(number);
         actTitleTexts.Add(actTitle);
@@ -667,7 +753,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
     [SerializeField, HideInInspector] private List<Text> actCountTexts = new List<Text>();
     private string shownActsSignature;
 
-    /// <summary>The "Actos" button: the list of acts takes the mission's place on the page.</summary>
+    /// <summary>The "Actos" button: the drawer of acts slides out of the menu's right side (again: it closes).</summary>
     public void ShowActs()
     {
         if (missionActsView == null)
@@ -675,28 +761,38 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
             return;
         }
 
-        ShowPage(0);
-        missionActsView.SetActive(true);
-        if (missionMainView != null)
+        if (actsDrawer != null && actsDrawer.IsOpen && Application.isPlaying)
         {
-            missionMainView.SetActive(false);
+            HideActs();
+            return;
+        }
+
+        ShowPage(0);
+        HideCalendar();
+        HideEvents();
+        if (actsDrawer != null)
+        {
+            actsDrawer.Open();
+        }
+        else
+        {
+            missionActsView.SetActive(true);
         }
 
         shownActsSignature = null;
         RefreshActs();
     }
 
-    /// <summary>The acts view's "Volver": back to the active mission.</summary>
+    /// <summary>The drawer's "Volver": it slides back behind the menu.</summary>
     public void HideActs()
     {
-        if (missionActsView != null)
+        if (actsDrawer != null)
+        {
+            actsDrawer.Close();
+        }
+        else if (missionActsView != null)
         {
             missionActsView.SetActive(false);
-        }
-
-        if (missionMainView != null)
-        {
-            missionMainView.SetActive(true);
         }
     }
 
@@ -749,7 +845,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
             Color words = open ? UiTheme.TextOnGold : TextColor;
             if (number != null)
             {
-                number.text = CelestialMissionController.ActLabel(index);
+                number.text = CelestialMissionController.ActNumeral(index);
                 number.color = words;
             }
 
@@ -867,78 +963,282 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
     }
 
     /// <summary>The sky switches, two per row; the tracing game reports under them.</summary>
+    /// <summary>
+    /// The sky's switches as six big tiles, two per row: an icon, what the switch is and how it
+    /// is set, and a line on what it does. Only what changes the sky for a child is here: the
+    /// tracing hints («Ayuda»), the star zoom and the air (an atmosphere switch) left the page
+    /// (exploring, stars always open up close; missions switch on what they need).
+    /// </summary>
     private void BuildFloatingSkyPage(RectTransform page, float width, float height)
     {
         const float Gap = 24f;
+        const float TileHeight = 116f;
+        const float TileStep = TileHeight + 16f;
         float column = (width - Gap) * 0.5f;
         float right = column + Gap;
-        float step = style.RowStep;
-        linesControl = CreateControl("Líneas", page, 0f, 0f, column, CycleConstellationMode);
-        artControl = CreateControl("Dibujos", page, right, 0f, column, ToggleConstellationArt);
-        cultureControl = CreateControl("Cielo", page, 0f, step, column, CycleSkyCulture);
-        drawingControl = CreateControl("Dibujar", page, right, step, column, ToggleConstellationDrawing);
-        hintControl = CreateControl("Ayuda", page, 0f, step * 2f, column, ToggleConstellationHardMode);
-        starZoomControl = CreateControl("Zoom estrella", page, right, step * 2f, column, ToggleStarZoom);
-        atmosphereControl = CreateControl("Aire", page, 0f, step * 3f, column, ToggleAtmosphere);
-        groundControl = CreateControl("Suelo", page, right, step * 3f, column, ToggleGround);
+        linesControl = CreateTile("Líneas", UiIcon.Constellation, "Une las estrellas de cada figura", page, 0f, 0f, column, TileHeight, CycleConstellationMode);
+        artControl = CreateTile("Dibujos", UiIcon.Sparkle, "Las figuras dibujadas en el cielo", page, right, 0f, column, TileHeight, ToggleConstellationArt);
+        cultureControl = CreateTile("Cultura", UiIcon.Pyramid, "Mira el cielo como otro pueblo", page, 0f, TileStep, column, TileHeight, CycleSkyCulture);
+        drawingControl = CreateTile("Dibujar", UiIcon.Pencil, "Traza tú las constelaciones", page, right, TileStep, column, TileHeight, ToggleConstellationDrawing);
+        groundControl = CreateTile("Mar", UiIcon.Wave, "El mar refleja el cielo", page, 0f, TileStep * 2f, column, TileHeight, ToggleGround);
+        // The headset's frame-rate read-out (VrPerformanceHud), on from the start.
+        fpsControl = CreateTile("FPS", UiIcon.Gauge, "Cuadros por segundo del visor", page, right, TileStep * 2f, column, TileHeight, TogglePerformanceReadout);
 
-        float statusTop = step * 4f + 10f;
+        float statusTop = TileStep * 2f + TileHeight + 14f;
         constellationDrawingStatusText = CreateText("Constellation Drawing Status", CreateDynamicLayer(page), style.SmallSize, FontStyle.Italic, TextAnchor.UpperLeft, MutedTextColor);
         SetTopRect(constellationDrawingStatusText.rectTransform, 8f, statusTop, width - 16f, height - statusTop);
     }
 
-    /// <summary>Where the sky is seen from, and the places to choose, two per row.</summary>
+    /// <summary>
+    /// Where the sky is seen from: the place's name, where it is on the globe and what that means
+    /// for the sky (how high the Pole Star stands), then the places in two groups, Mexico first
+    /// (Mazatlán, SAMAZ's home, leading) and the world from north to south, three per row, each
+    /// with a line on what makes its sky different.
+    /// </summary>
     private void BuildFloatingPlacePage(RectTransform page, float width)
     {
-        locationText = CreateText("Location", page, style.SmallSize, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
-        SetTopRect(locationText.rectTransform, 8f, 0f, width - 16f, 40f);
-        const float Gap = 24f;
-        float column = (width - Gap) * 0.5f;
+        locationText = CreateText("Location", page, style.TextSize + 7, FontStyle.Bold, TextAnchor.UpperLeft, UiTheme.TitleColor);
+        SetTopRect(locationText.rectTransform, 8f, 0f, width - 16f, 50f);
+        placeFactsText = CreateText("Place Facts", page, style.HintSize - 2, FontStyle.Normal, TextAnchor.UpperLeft, MutedTextColor);
+        SetTopRect(placeFactsText.rectTransform, 8f, 54f, width - 16f, 72f);
+
         IReadOnlyList<BuiltInSkyLocationDefinition> locations = BuiltInSkyLocations.All;
+        List<int> mexico = new List<int>();
+        List<int> world = new List<int>();
         for (int index = 0; index < locations.Count; index++)
         {
-            BuiltInSkyLocationDefinition definition = locations[index];
-            float left = index % 2 == 0 ? 0f : column + Gap;
-            float top = 50f + index / 2 * style.RowStep;
-            Button button = CreateButton(definition.DisplayName, page, left, top, column, style.RowHeight, TextAnchor.MiddleCenter);
+            (IsInMexico(locations[index].Id) ? mexico : world).Add(index);
+        }
+
+        mexico.Sort((a, b) => MexicoOrder(locations[a].Id).CompareTo(MexicoOrder(locations[b].Id)));
+        world.Sort((a, b) => locations[b].Coordinate.LatitudeDegrees.CompareTo(locations[a].Coordinate.LatitudeDegrees));
+
+        const float Gap = 20f;
+        const float RowHeight = 74f;
+        float column = (width - Gap * 2f) / 3f;
+        float top = 134f;
+        CreatePageHeader(page, UiIcon.Pin, "México", top, width);
+        top = CreatePlaceRows(page, mexico, top + 40f, column, Gap, RowHeight) + 12f;
+        CreatePageHeader(page, UiIcon.Globe, "El mundo, de norte a sur", top, width);
+        CreatePlaceRows(page, world, top + 40f, column, Gap, RowHeight);
+    }
+
+    private float CreatePlaceRows(RectTransform page, List<int> indices, float top, float column, float gap, float rowHeight)
+    {
+        const float RowGap = 10f;
+        for (int slot = 0; slot < indices.Count; slot++)
+        {
+            int index = indices[slot];
+            BuiltInSkyLocationDefinition definition = BuiltInSkyLocations.All[index];
+            float left = slot % 3 * (column + gap);
+            float rowTop = top + slot / 3 * (rowHeight + RowGap);
+            Button button = CreateButton(definition.ShortName, page, left, rowTop, column, rowHeight, TextAnchor.LowerLeft);
             UiBinding.OnClick(button, SelectLocationIndex, index);
+            DressAsTile(button, null, PlaceHint(definition.Id), style.ButtonSize - 3, style.HintSize - 6);
             locationButtons.Add(new LocationButton(index, button));
         }
+
+        int rows = (indices.Count + 2) / 3;
+        return top + rows * rowHeight + Mathf.Max(0, rows - 1) * RowGap;
     }
 
-    /// <summary>Each controller's buttons, one per line.</summary>
-    private void BuildFloatingControlsPage(RectTransform page, float width)
+    private void CreatePageHeader(RectTransform page, UiIcon icon, string title, float top, float width)
     {
-        const float Gap = 40f;
-        float column = (width - Gap) * 0.5f;
-        CreateControlsColumn(page, VrRuntime.LeftControllerName, VrRuntime.LeftControllerLegend, 0f, column);
-        CreateControlsColumn(page, VrRuntime.RightControllerName, VrRuntime.RightControllerLegend, column + Gap, column);
+        Image image = UiTheme.CreateIcon(page, icon, 32f, UiTheme.Accent);
+        RectTransform rect = image.rectTransform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+        rect.pivot = new Vector2(0f, 1f);
+        rect.anchoredPosition = new Vector2(8f, -top - 1f);
+        Text text = CreateText(title + " Header", page, style.HintSize, FontStyle.Bold, TextAnchor.UpperLeft, UiTheme.Accent);
+        text.text = title;
+        SetTopRect(text.rectTransform, 50f, top, width - 58f, 36f);
     }
 
-    private void CreateControlsColumn(RectTransform page, string controller, string[] legend, float left, float width)
+    private static bool IsInMexico(BuiltInSkyLocation id)
     {
-        Text header = CreateText(controller, page, style.TextSize, FontStyle.Bold, TextAnchor.UpperLeft, UiTheme.Accent);
-        SetTopRect(header.rectTransform, left + 8f, 0f, width, 46f);
-        header.text = controller;
+        return id == BuiltInSkyLocation.MazatlanMexico || id == BuiltInSkyLocation.GuanajuatoMexico || id == BuiltInSkyLocation.MexicoCityMexico;
+    }
 
-        System.Text.StringBuilder lines = new System.Text.StringBuilder();
-        foreach (string line in legend)
+    private static int MexicoOrder(BuiltInSkyLocation id)
+    {
+        return id == BuiltInSkyLocation.MazatlanMexico ? 0 : id == BuiltInSkyLocation.GuanajuatoMexico ? 1 : 2;
+    }
+
+    /// <summary>What makes each place's sky different, in a child's words.</summary>
+    private static string PlaceHint(BuiltInSkyLocation id)
+    {
+        switch (id)
         {
-            foreach (string item in line.Split('·'))
-            {
-                if (lines.Length > 0)
-                {
-                    lines.Append('\n');
-                }
+            case BuiltInSkyLocation.MazatlanMexico: return "Junto al mar, casa de SAMAZ";
+            case BuiltInSkyLocation.GuanajuatoMexico: return "Una ciudad entre montañas";
+            case BuiltInSkyLocation.MexicoCityMexico: return "La capital, muy en alto";
+            case BuiltInSkyLocation.TromsoNorway: return "Cerca del polo norte";
+            case BuiltInSkyLocation.GreenwichUnitedKingdom: return "Donde la longitud es 0°";
+            case BuiltInSkyLocation.TokyoJapan: return "Al otro lado del Pacífico";
+            case BuiltInSkyLocation.QuitoEcuador: return "Justo en el ecuador";
+            case BuiltInSkyLocation.SydneyAustralia: return "El cielo del sur";
+            case BuiltInSkyLocation.UshuaiaArgentina: return "En la punta de Sudamérica";
+            default: return string.Empty;
+        }
+    }
 
-                lines.Append(item.Trim());
-            }
+    /// <summary>
+    /// Where the place is on the globe and what that means for its sky: the Pole Star stands as
+    /// high as the place's latitude (it is 0.7° from the pole), and south of the equator it never
+    /// rises while the sky's south pole stands that high instead.
+    /// </summary>
+    private static string PlaceFacts(GeoCoordinate location)
+    {
+        double latitude = location.LatitudeDegrees;
+        double longitude = location.LongitudeDegrees;
+        string where = string.Format(
+            CultureInfo.InvariantCulture,
+            "{0:0.0}° {1} · {2:0.0}° {3} · {4:0} m sobre el mar",
+            System.Math.Abs(latitude),
+            latitude >= 0d ? "N" : "S",
+            System.Math.Abs(longitude),
+            longitude >= 0d ? "E" : "O",
+            location.ElevationMeters);
+        string pole = latitude >= 1d
+            ? string.Format(CultureInfo.InvariantCulture, "La Estrella Polar está a {0:0}° de altura, hacia el norte.", latitude)
+            : latitude > -1d
+                ? "La Estrella Polar se asoma justo en el horizonte, hacia el norte."
+                : string.Format(CultureInfo.InvariantCulture, "No se ve la Estrella Polar; el polo sur del cielo está a {0:0}° de altura.", -latitude);
+        return where + "\n" + pole;
+    }
+
+    /// <summary>
+    /// Each controller as a card: its name, then one line per button, the button as a keycap
+    /// (round for the letters, as on the controller) and what it does beside it.
+    /// </summary>
+    private void BuildFloatingControlsPage(RectTransform page, float width, float height)
+    {
+        const float Gap = 28f;
+        float column = (width - Gap) * 0.5f;
+        // The same line spacing on both cards, so their rows line up.
+        int lines = Mathf.Max(VrRuntime.LeftControllerButtons.Length, VrRuntime.RightControllerButtons.Length);
+        CreateControllerCard(page, VrRuntime.LeftControllerName, VrRuntime.LeftControllerButtons, lines, 0f, column, height);
+        CreateControllerCard(page, VrRuntime.RightControllerName, VrRuntime.RightControllerButtons, lines, column + Gap, column, height);
+    }
+
+    private void CreateControllerCard(RectTransform page, string controller, (string Button, string Action)[] rows, int lines, float left, float width, float height)
+    {
+        RectTransform card = CreateTopPanel(controller + " Card", page, left, 0f, width, height, Color.white);
+        UiTheme.StyleInset(card.GetComponent<Image>(), style.InsetRadius);
+
+        const float Inset = 24f;
+        Image icon = UiTheme.CreateIcon(card, UiIcon.Gamepad, 46f, UiTheme.Accent);
+        RectTransform iconRect = icon.rectTransform;
+        iconRect.anchorMin = iconRect.anchorMax = new Vector2(0f, 1f);
+        iconRect.pivot = new Vector2(0f, 1f);
+        iconRect.anchoredPosition = new Vector2(Inset, -20f);
+        Text header = CreateText(controller, card, style.TextSize, FontStyle.Bold, TextAnchor.MiddleLeft, UiTheme.Accent);
+        header.text = controller;
+        SetTopRect(header.rectTransform, Inset + 62f, 16f, width - Inset * 2f - 62f, 54f);
+
+        const float KeyWidth = 150f;
+        const float KeyHeight = 52f;
+        const float TextGap = 18f;
+        float top = 84f;
+        float step = (height - top - 14f) / Mathf.Max(1, lines);
+        for (int row = 0; row < rows.Length; row++)
+        {
+            float rowTop = top + row * step;
+            bool letter = rows[row].Button.Length == 1;
+            float keyWidth = letter ? KeyHeight : KeyWidth;
+            RectTransform key = CreateTopPanel(rows[row].Button + " Key", card, Inset + (KeyWidth - keyWidth) * 0.5f, rowTop + (step - KeyHeight) * 0.5f, keyWidth, KeyHeight, Color.white);
+            Image keyImage = key.GetComponent<Image>();
+            UiTheme.MakeRaised(keyImage, KeyHeight * 0.5f);
+            keyImage.color = UiTheme.ButtonIdle;
+            keyImage.raycastTarget = false;
+            Text keyLabel = CreateText("Label", key, letter ? 28 : 24, FontStyle.Bold, TextAnchor.MiddleCenter, UiTheme.TextColor);
+            keyLabel.text = rows[row].Button;
+            RectTransform keyLabelRect = keyLabel.rectTransform;
+            keyLabelRect.anchorMin = Vector2.zero;
+            keyLabelRect.anchorMax = Vector2.one;
+            keyLabelRect.offsetMin = new Vector2(0f, 4f);
+            keyLabelRect.offsetMax = Vector2.zero;
+
+            Text action = CreateText(rows[row].Action, card, style.HintSize - 2, FontStyle.Normal, TextAnchor.MiddleLeft, UiTheme.TextColor);
+            action.text = rows[row].Action;
+            action.resizeTextForBestFit = true;
+            action.resizeTextMinSize = 20;
+            action.resizeTextMaxSize = style.HintSize - 2;
+            float textLeft = Inset + KeyWidth + TextGap;
+            SetTopRect(action.rectTransform, textLeft, rowTop, width - textLeft - Inset, step);
+        }
+    }
+
+    /// <summary>A big switch: <see cref="DressAsTile"/> on a button that runs <paramref name="action"/>.</summary>
+    private ControlButton CreateTile(string title, UiIcon icon, string description, RectTransform parent, float left, float top, float width, float height, UnityEngine.Events.UnityAction action)
+    {
+        Button button = CreateButton(title, parent, left, top, width, height, TextAnchor.LowerLeft);
+        UiBinding.OnClick(button, action);
+        Text label = button.GetComponentInChildren<Text>(true);
+        DressAsTile(button, icon, description, style.ButtonSize, style.HintSize - 4);
+        return new ControlButton(button, label);
+    }
+
+    /// <summary>
+    /// Lays a button out as a tile: an optional icon at the left, its label on the upper line and
+    /// a short line on what it does under it, in smaller letters (a child named "Description",
+    /// coloured with the label by <see cref="SetButtonLook"/>).
+    /// </summary>
+    private Text DressAsTile(Button button, UiIcon? icon, string description, int titleSize, int descriptionSize)
+    {
+        const float Inset = 26f;
+        const float IconSize = 58f;
+        Text label = button.GetComponentInChildren<Text>(true);
+        float textLeft = Inset;
+        if (icon.HasValue)
+        {
+            Image image = UiTheme.CreateIcon(button.transform, icon.Value, IconSize, label.color);
+            RectTransform iconRect = image.rectTransform;
+            iconRect.anchorMin = iconRect.anchorMax = new Vector2(0f, 0.5f);
+            iconRect.pivot = new Vector2(0f, 0.5f);
+            iconRect.anchoredPosition = new Vector2(Inset, 3f);
+            textLeft += IconSize + 20f;
         }
 
-        Text body = CreateText(controller + " Buttons", page, style.SmallSize, FontStyle.Normal, TextAnchor.UpperLeft, TextColor);
-        SetTopRect(body.rectTransform, left + 8f, 58f, width - 16f, 400f);
-        body.lineSpacing = 1.25f;
-        body.text = lines.ToString();
+        label.fontSize = titleSize;
+        label.fontStyle = FontStyle.Bold;
+        label.alignment = TextAnchor.LowerLeft;
+        label.horizontalOverflow = HorizontalWrapMode.Wrap;
+        label.verticalOverflow = VerticalWrapMode.Truncate;
+        label.resizeTextForBestFit = true;
+        label.resizeTextMinSize = Mathf.Max(18, titleSize - 10);
+        label.resizeTextMaxSize = titleSize;
+        RectTransform labelRect = label.rectTransform;
+        labelRect.anchorMin = new Vector2(0f, 0.5f);
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(textLeft, 0f);
+        labelRect.offsetMax = new Vector2(-Inset, -6f);
+
+        Text line = CreateText("Description", button.transform, descriptionSize, FontStyle.Normal, TextAnchor.UpperLeft, label.color);
+        line.text = description;
+        line.horizontalOverflow = HorizontalWrapMode.Wrap;
+        line.verticalOverflow = VerticalWrapMode.Truncate;
+        RectTransform lineRect = line.rectTransform;
+        lineRect.anchorMin = Vector2.zero;
+        lineRect.anchorMax = new Vector2(1f, 0.5f);
+        lineRect.offsetMin = new Vector2(textLeft, 6f);
+        lineRect.offsetMax = new Vector2(-Inset, -4f);
+        return line;
+    }
+
+    /// <summary>Changes the small line under a tile's label (the «Mar» tile says what it shows).</summary>
+    private static void SetTileDescription(ControlButton control, string description)
+    {
+        if (!IsBuilt(control))
+        {
+            return;
+        }
+
+        Transform child = control.Button.transform.Find("Description");
+        if (child != null && child.TryGetComponent(out Text line) && line.text != description)
+        {
+            line.text = description;
+        }
     }
 
     // ───────────────────────────── Shared sections ─────────────────────────────
@@ -1127,12 +1427,12 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         RefreshClock();
     }
 
+    /// <summary>The «Mar» switch: the sea under the sky, or dark ground without reflections.</summary>
     private void RefreshGround()
     {
-        string label = skyBackgroundRenderer == null
-            ? "Suelo: -"
-            : skyBackgroundRenderer.GroundStyle == SkyGroundStyle.Oceano ? "Suelo: mar abierto" : "Suelo: tierra";
-        SetControl(groundControl, label, false);
+        bool sea = skyBackgroundRenderer != null && skyBackgroundRenderer.GroundStyle == SkyGroundStyle.Oceano;
+        SetControl(groundControl, skyBackgroundRenderer == null ? "Mar: -" : sea ? "Mar: sí" : "Mar: no", sea);
+        SetTileDescription(groundControl, sea ? "El mar refleja el cielo" : "Suelo oscuro, sin mar");
     }
 
     private void RefreshSkyCulture()
@@ -1146,7 +1446,7 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
         if (cultureName != shownCultureName)
         {
             shownCultureName = cultureName;
-            cultureControl.Label.text = cultureName != null ? $"Cielo: {cultureName}" : "Cielo: -";
+            cultureControl.Label.text = cultureName != null ? $"Cultura: {cultureName}" : "Cultura: -";
         }
     }
 
@@ -1154,6 +1454,20 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
     {
         bool enabled = skyBackgroundRenderer != null && skyBackgroundRenderer.AtmosphereEnabled;
         SetControl(atmosphereControl, skyBackgroundRenderer == null ? "Aire: -" : enabled ? "Aire: sí" : "Aire: no", enabled);
+        VrPerformanceHud readout = VrRigController.Current != null ? VrRigController.Current.PerformanceHud : null;
+        SetControl(fpsControl, readout == null ? "FPS: -" : readout.Visible ? "FPS: sí" : "FPS: no", readout != null && readout.Visible);
+    }
+
+    /// <summary>The «FPS» switch: shows or hides the headset's frame-rate read-out.</summary>
+    public void TogglePerformanceReadout()
+    {
+        VrPerformanceHud readout = VrRigController.Current != null ? VrRigController.Current.PerformanceHud : null;
+        if (readout != null)
+        {
+            readout.SetVisible(!readout.Visible);
+        }
+
+        RefreshHud();
     }
 
     private void RefreshOrientation()
@@ -1223,6 +1537,10 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
             FormatLongitude(location.LongitudeDegrees),
             location.ElevationMeters
         );
+        if (placeFactsText != null)
+        {
+            placeFactsText.text = PlaceFacts(location);
+        }
     }
 
     private void RefreshLocationButtons()
@@ -1432,7 +1750,16 @@ public sealed partial class LocalSkyTestHud : MonoBehaviour
     {
         // Glass when off, gold with dark letters when on (UiTheme); a pressed button stays
         // "selected" in the EventSystem and keeps its state colour.
-        UiTheme.SetButtonState(button, active, button.GetComponentInChildren<Text>(true));
+        Text label = button.GetComponentInChildren<Text>(true);
+        UiTheme.SetButtonState(button, active, label);
+        // A tile's second line takes its label's colour (thinner and smaller already; any lighter
+        // and it faded on a lit tile).
+        Transform description = button.transform.Find("Description");
+        if (description != null && label != null && description.TryGetComponent(out Text line))
+        {
+            line.color = label.color;
+            line.fontStyle = FontStyle.Normal;
+        }
     }
 
     private static void StyleDivider(RectTransform divider)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -56,7 +57,10 @@ public static class BuildScript
         "com.meta.openxr.feature.foveation",
         "com.meta.openxr.feature.eyetrackedfoveation",
         "com.meta.openxr.feature.spacewarp",
-        "com.meta.openxr.feature.handtrackingdatasource"
+        "com.meta.openxr.feature.handtrackingdatasource",
+        // Meta's subsampled layout belongs to Meta's foveation, which stays off; it turned on by
+        // itself with the controller profiles' loss on 2026-12-01 (see EnsureQuestFeatures).
+        "com.meta.openxr.feature.subsampledLayout"
     };
 
     [MenuItem("SAMAZ/Quest/Configurar proyecto para Meta Quest")]
@@ -64,6 +68,7 @@ public static class BuildScript
     {
         ConfigurePlayer();
         ConfigureXr();
+        QuestRendererGuard.RestoreRegularPostProcessing();
         MetaQuestSceneSetup.ConfigureProjectConfig();
         AssetDatabase.SaveAssets();
         Debug.Log("Proyecto configurado para Meta Quest (Android, Vulkan, ARM64, OpenXR + Meta XR Core SDK).");
@@ -241,7 +246,23 @@ public static class BuildScript
         // Nothing in the scene needs depth-based reprojection, and submitting depth costs GPU time.
         openXr.depthSubmissionMode = OpenXRSettings.DepthSubmissionMode.None;
         EditorUtility.SetDirty(openXr);
+        EnsureQuestFeatures();
+    }
 
+    /// <summary>
+    /// Turns on the OpenXR features a Quest build needs (<see cref="QuestFeatureIds"/>) and off the
+    /// ones that clash (<see cref="DisabledFeatureIds"/>); returns what it changed (+id / -id).
+    /// Unity 6's Build Profiles rewrite the Android OpenXR settings when a profile is set up: on
+    /// 2026-12-01 the "Meta Quest" profile left Meta Quest Support and the Touch, Touch Plus and
+    /// Touch Pro controller profiles off, and builds that skipped ConfigureQuest (the Build
+    /// Profiles window) had no controller input at all in the headset. QuestFeatureBuildGuard
+    /// runs this before every Android build.
+    /// </summary>
+    public static List<string> EnsureQuestFeatures()
+    {
+        const BuildTargetGroup Group = BuildTargetGroup.Android;
+        List<string> changed = new List<string>();
+        FeatureHelpers.RefreshFeatures(Group);
         foreach (string featureId in QuestFeatureIds)
         {
             OpenXRFeature feature = FeatureHelpers.GetFeatureWithIdForBuildTarget(Group, featureId);
@@ -251,7 +272,12 @@ public static class BuildScript
                 continue;
             }
 
-            feature.enabled = true;
+            if (!feature.enabled)
+            {
+                feature.enabled = true;
+                changed.Add("+" + featureId);
+            }
+
             if (feature is FoveatedRenderingFeature)
             {
                 // Fixed foveation only: the eye-tracked variant adds the EYE_TRACKING permission
@@ -275,8 +301,11 @@ public static class BuildScript
             {
                 feature.enabled = false;
                 EditorUtility.SetDirty(feature);
+                changed.Add("-" + featureId);
             }
         }
+
+        return changed;
     }
 
     private static bool SceneHasMetaRig(string scenePath)
@@ -323,5 +352,30 @@ public static class BuildScript
         }
 
         return settings;
+    }
+}
+
+/// <summary>
+/// Before every Android build, from any window or script: the OpenXR features a Quest build
+/// needs are on (<see cref="BuildScript.EnsureQuestFeatures"/>). Runs before OpenXR's own build
+/// steps read them.
+/// </summary>
+internal sealed class QuestFeatureBuildGuard : IPreprocessBuildWithReport
+{
+    public int callbackOrder => -1000;
+
+    public void OnPreprocessBuild(BuildReport report)
+    {
+        if (report.summary.platform != BuildTarget.Android)
+        {
+            return;
+        }
+
+        List<string> changed = BuildScript.EnsureQuestFeatures();
+        if (changed.Count > 0)
+        {
+            AssetDatabase.SaveAssets();
+            Debug.LogWarning("Características de OpenXR para Quest corregidas antes de compilar (otro proceso, como Build Profiles, las había cambiado): " + string.Join(", ", changed));
+        }
     }
 }

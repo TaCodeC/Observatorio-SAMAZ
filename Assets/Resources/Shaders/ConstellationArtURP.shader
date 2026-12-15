@@ -65,6 +65,7 @@ Shader "Observatorio/ConstellationArtURP"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "SamazTonemap.hlsl"
 
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
@@ -314,7 +315,7 @@ Shader "Observatorio/ConstellationArtURP"
                     * smoothstep(0.0, 0.015, edgeDistance);
 
                 half3 color = drawing * drawingClearance + nebula * nebulaClearance;
-                return half4(color * (_Opacity * cloudEdge), 0.0);
+                return half4(SamazTonemap(color * (_Opacity * cloudEdge)), 0.0);
             }
             ENDHLSL
         }

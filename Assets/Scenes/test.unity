@@ -445,7 +445,17 @@ MonoBehaviour:
   headsetOffsetMeters: {x: 0.42, y: -0.16}
   headsetDistanceMeters: 1.1
   headsetMetersPerUnit: 0.0007
-  headsetPanelWidth: 560
+  headsetCardWidth: 640
+  canvasObject: {fileID: 0}
+  panelObject: {fileID: 0}
+  panelRect: {fileID: 0}
+  titleText: {fileID: 0}
+  detailsText: {fileID: 0}
+  starIcon: {fileID: 0}
+  headset: 0
+  shownWidth: 0
+  shownMinimumHeight: 0
+  shownPadding: 0
 --- !u!114 &330585550
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -460,9 +470,29 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   vaultRenderer: {fileID: 1548335002}
   targetCamera: {fileID: 330585545}
+  drawingController: {fileID: 0}
+  starDetailController: {fileID: 0}
+  infoPanel: {fileID: 0}
+  narrator: {fileID: 0}
+  cultureController: {fileID: 0}
+  localSkyController: {fileID: 0}
   targetAngleDegrees: 1.25
+  starTargetDegrees: 2.2
+  guidedStepSeconds: 0.35
   requiredFocusSeconds: 1.25
+  requiredReadingSeconds: 5
   scanIntervalSeconds: 0.05
+  useMissionCatalog: 1
+  rememberProgress: 1
+  setSkyForActs: 1
+  requiredClockHours: 2
+  unlockAll: 0
+  advanceAutomatically: 0
+  advanceDelaySeconds: 5
+  unobservableGraceSeconds: 2
+  speakMissions: 1
+  voiceVolume: 0.9
+  chimeVolume: 0.35
   missions:
   - id: find-polaris
     title: Localiza Polaris
@@ -470,30 +500,45 @@ MonoBehaviour:
     targetKind: 0
     hipId: 11767
     constellationCode: 
+    tab: 
+    culture: 0
+    success: 
   - id: find-orion
     title: "Localiza Ori\xF3n"
     instruction: "Apunta a cualquier estrella de la constelaci\xF3n de Ori\xF3n y mantenla centrada."
     targetKind: 1
     hipId: 0
     constellationCode: Ori
+    tab: 
+    culture: 0
+    success: 
   - id: find-sirius
     title: Localiza Sirius
     instruction: Busca Sirius, la estrella brillante del Can Mayor, y sostenla en el centro.
     targetKind: 0
     hipId: 32349
     constellationCode: 
+    tab: 
+    culture: 0
+    success: 
   - id: find-ursa-major
     title: Localiza la Osa Mayor
     instruction: Apunta a una estrella de la Osa Mayor y mantenla centrada.
     targetKind: 1
     hipId: 0
     constellationCode: UMa
+    tab: 
+    culture: 0
+    success: 
   - id: find-vega
     title: Localiza Vega
     instruction: Encuentra Vega y mantenla en el centro de tu vista.
     targetKind: 0
     hipId: 91262
     constellationCode: 
+    tab: 
+    culture: 0
+    success: 
 --- !u!114 &330585551
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -506,6 +551,27 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a1b97a521c024d97ab1ea46f5d68ed56, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  clockDial: {fileID: 0}
+  clockTimeText: {fileID: 0}
+  clockPhraseText: {fileID: 0}
+  clockSunText: {fileID: 0}
+  clockSkyText: {fileID: 0}
+  screenClockText: {fileID: 0}
+  clockStopControl:
+    Button: {fileID: 0}
+    Label: {fileID: 0}
+  clockPlayControl:
+    Button: {fileID: 0}
+    Label: {fileID: 0}
+  clockFastControl:
+    Button: {fileID: 0}
+    Label: {fileID: 0}
+  clockNowControl:
+    Button: {fileID: 0}
+    Label: {fileID: 0}
+  screenClockPlayControl:
+    Button: {fileID: 0}
+    Label: {fileID: 0}
   localSkyController: {fileID: 1548335003}
   missionController: {fileID: 330585550}
   constellationOverlayRenderer: {fileID: 1548335004}
@@ -519,6 +585,63 @@ MonoBehaviour:
   menuWidthMeters: 0.62
   enableToggleKey: 1
   refreshIntervalSeconds: 0.1
+  canvasObject: {fileID: 0}
+  locationButtons: []
+  headingText: {fileID: 0}
+  locationText: {fileID: 0}
+  missionTitleText: {fileID: 0}
+  missionInstructionText: {fileID: 0}
+  missionStatusText: {fileID: 0}
+  constellationDrawingStatusText: {fileID: 0}
+  missionProgressFill: {fileID: 0}
+  missionNextLabel: {fileID: 0}
+  starZoomControl:
+    Button: {fileID: 0}
+    Label: {fileID: 0}
+  linesControl:
+    Button: {fileID: 0}
+    Label: {fileID: 0}
+  artControl:
+    Button: {fileID: 0}
+    Label: {fileID: 0}
+  drawingControl:
+    Button: {fileID: 0}
+    Label: {fileID: 0}
+  hintControl:
+    Button: {fileID: 0}
+    Label: {fileID: 0}
+  cultureControl:
+    Button: {fileID: 0}
+    Label: {fileID: 0}
+  atmosphereControl:
+    Button: {fileID: 0}
+    Label: {fileID: 0}
+  groundControl:
+    Button: {fileID: 0}
+    Label: {fileID: 0}
+  canvasIsFloating: 0
+  missionKindIcon: {fileID: 0}
+  missionPicture: {fileID: 0}
+  missionPictureFrame: {fileID: 0}
+  pages: []
+  pageTabs: []
+  missionChapterText: {fileID: 0}
+  menuFolder: {fileID: 0}
+  menuCharm: {fileID: 0}
+  actsDrawer: {fileID: 0}
+  missionMainView: {fileID: 0}
+  missionActsView: {fileID: 0}
+  actButtons: []
+  actNumberTexts: []
+  actTitleTexts: []
+  actCountTexts: []
+  missionRestartControl:
+    Button: {fileID: 0}
+    Label: {fileID: 0}
+  missionStepButtons: []
+  missionModeControl:
+    Button: {fileID: 0}
+    Label: {fileID: 0}
 --- !u!114 &330585552
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -540,6 +663,7 @@ MonoBehaviour:
   gazeSelectionAngleDegrees: 0.5
   gazeFocusSeconds: 2.25
   gazeScanIntervalSeconds: 0.08
+  gazeSelectionInHeadset: 0
   zoomEnabled: 1
   detailDistance: 2.75
   approachDurationSeconds: 1.25
@@ -589,6 +713,7 @@ MonoBehaviour:
   failureColor: {r: 1, g: 0.06, b: 0.08, a: 1}
   emissionStrength: 2.2
   pointerMode: 0
+  useMouseOnDesktop: 1
   pointerSnapAngleDegrees: 1.8
   showPointerCursor: 1
   pointerCursorDiameter: 0.5
@@ -596,8 +721,8 @@ MonoBehaviour:
   pointerCursorOpacity: 0.55
   pointerCursorColor: {r: 0.86, g: 0.94, b: 1, a: 1}
   previewColor: {r: 0.62, g: 0.78, b: 1, a: 0.45}
-  guideColor: {r: 0.55, g: 0.78, b: 1, a: 1}
-  guideOpacity: 0.35
+  guideLineColor: {r: 1, g: 0.84, b: 0.55, a: 1}
+  guideLineOpacity: 0.16
   guideEdgeSoftness: 0.7
   guideCoreBoost: 0.5
   guideWidth: 0.22
@@ -639,12 +764,23 @@ MonoBehaviour:
   panelDistanceMeters: 1.1
   panelOffsetMeters: {x: -0.42, y: -0.2}
   metersPerUnit: 0.0007
-  panelWidth: 680
+  cardWidth: 800
   followAngleDegrees: 22
   followSpeed: 4
   fadeSeconds: 0.25
   autoPlayNarration: 0
   enableRuntimeKeys: 1
+  picture: {fileID: 0}
+  pictureFrame: {fileID: 0}
+  canvasObject: {fileID: 0}
+  canvasGroup: {fileID: 0}
+  panelRect: {fileID: 0}
+  titleText: {fileID: 0}
+  bodyText: {fileID: 0}
+  listenButton: {fileID: 0}
+  listenBackground: {fileID: 0}
+  listenLabel: {fileID: 0}
+  headset: 0
 --- !u!114 &330585555
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1924,7 +2060,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   vaultRenderer: {fileID: 1548335002}
   overlayRenderer: {fileID: 1548335004}
-  artEnabled: 1
+  artOnAtStart: 0
   enableRuntimeToggleKey: 1
   artRadiusInset: 0.1
   gridResolution: 8

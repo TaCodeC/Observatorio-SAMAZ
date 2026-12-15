@@ -37,6 +37,7 @@ public sealed class StellarVaultRenderer : MonoBehaviour
     private static readonly int TwinkleStrengthId = Shader.PropertyToID("_TwinkleStrength");
     private static readonly int TwinkleSpeedId = Shader.PropertyToID("_TwinkleSpeed");
     private static readonly int SizeMultiplierId = Shader.PropertyToID("_SizeMultiplier");
+    private static readonly int PixelPrefilterId = Shader.PropertyToID("_PixelPrefilter");
     private static readonly int SkyCenterId = Shader.PropertyToID("_SkyCenter");
     private static readonly int HorizonClipEnabledId = Shader.PropertyToID("_HorizonClipEnabled");
     private static readonly int HorizonClipHeightId = Shader.PropertyToID("_HorizonClipHeight");
@@ -118,6 +119,8 @@ public sealed class StellarVaultRenderer : MonoBehaviour
     [SerializeField, Min(1f)] private float glareThreshold = 20f;
     [SerializeField, Range(0f, 1f)] private float glareStrength = 0.04f;
     [SerializeField, Range(0.01f, 1f)] private float glareRadiusDegrees = 0.14f;
+    [Tooltip("En el visor, el núcleo de cada estrella se suaviza con una gaussiana de este ancho en píxeles, conservando su luz. Sin él las estrellas tenues (≈1.6 píxeles) se veían como píxeles sueltos que parpadeaban al mover la cabeza. 0.29 (1/√12) equivale a integrar sobre el área de un píxel: lo justo para no parpadear; 0.5 las dejaba más blandas de lo necesario y el usuario pidió más definición.")]
+    [SerializeField, Range(0f, 1f)] private float headsetPixelPrefilter = 0.29f;
 
     [Header("Controles de prueba")]
     [SerializeField] private bool enableRuntimeVisibilityKeys = true;
@@ -505,6 +508,77 @@ public sealed class StellarVaultRenderer : MonoBehaviour
             }
 
             lowestMagnitude = candidate.Magnitude;
+            starInfo = candidate;
+            found = true;
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    /// The star a pointing hand most likely means. Every star within <paramref name="maxAngleDegrees"/>
+    /// of the ray competes on its angle to the ray, and brighter stars count as nearer by up to
+    /// <paramref name="brightnessReachDegrees"/> (stars fainter than magnitude 5.5 get no help):
+    /// with thousands of faint stars around, a child aims at the bright one they see. The star
+    /// already chosen keeps <paramref name="stickyBonusDegrees"/> so the choice does not flicker.
+    /// Returns the star's absolute world position, like the view queries.
+    /// </summary>
+    public bool TryFindPointedStar(
+        Vector3 rayOrigin,
+        Vector3 rayDirection,
+        float maxAngleDegrees,
+        float brightnessReachDegrees,
+        int stickyHipId,
+        float stickyBonusDegrees,
+        out StarInfo starInfo)
+    {
+        starInfo = default;
+        if (!catalogReady || visibleStars.Count == 0 || rayDirection.sqrMagnitude <= 0.0001f)
+        {
+            return false;
+        }
+
+        float minDot = Mathf.Cos(Mathf.Clamp(maxAngleDegrees, 0.05f, 10f) * Mathf.Deg2Rad);
+        Vector3 direction = rayDirection.normalized;
+        Vector3 skyCenter = GetSkyCenter();
+        float bestScore = float.MaxValue;
+        bool found = false;
+        for (int i = 0; i < visibleStars.Count; i++)
+        {
+            StarInfo candidate = visibleStars[i];
+            if (horizonClippingEnabled && !candidate.IsAboveHorizon)
+            {
+                continue;
+            }
+
+            Vector3 worldPosition = skyCenter + candidate.WorldPosition;
+            Vector3 toStar = worldPosition - rayOrigin;
+            if (toStar.sqrMagnitude <= 0.0001f)
+            {
+                continue;
+            }
+
+            float dot = Vector3.Dot(direction, toStar.normalized);
+            if (dot < minDot)
+            {
+                continue;
+            }
+
+            float angle = Mathf.Acos(Mathf.Min(1f, dot)) * Mathf.Rad2Deg;
+            float brightness = Mathf.Clamp01(Mathf.InverseLerp(5.5f, -1.5f, candidate.Magnitude));
+            float score = angle - brightness * brightnessReachDegrees;
+            if (stickyHipId != 0 && candidate.HipId == stickyHipId)
+            {
+                score -= stickyBonusDegrees;
+            }
+
+            if (score >= bestScore)
+            {
+                continue;
+            }
+
+            bestScore = score;
+            candidate.WorldPosition = worldPosition;
             starInfo = candidate;
             found = true;
         }
@@ -967,6 +1041,7 @@ public sealed class StellarVaultRenderer : MonoBehaviour
         runtimeMaterial.SetFloat(TwinkleStrengthId, zenithTwinkleStrength);
         runtimeMaterial.SetFloat(TwinkleSpeedId, twinkleSpeed);
         runtimeMaterial.SetFloat(SizeMultiplierId, starSizeMultiplier);
+        runtimeMaterial.SetFloat(PixelPrefilterId, VrRuntime.IsActive ? headsetPixelPrefilter : 0f);
         runtimeMaterial.SetVector(SkyCenterId, GetSkyCenter());
         runtimeMaterial.SetFloat(HorizonClipEnabledId, horizonClippingEnabled ? 1f : 0f);
         runtimeMaterial.SetFloat(HorizonClipHeightId, GetHorizonClipHeight());

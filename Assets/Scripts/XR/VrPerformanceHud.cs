@@ -1,3 +1,4 @@
+using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -5,9 +6,24 @@ using UnityEngine.UI;
 using UnityEngine.XR;
 
 /// <summary>
-/// In-headset performance read-out for tuning the Quest build. It is hidden until the left
-/// thumbstick is clicked. While visible, the left stick compares rendering costs on the device:
-///   ←/→  quality preset (full → no bloom → no post-processing → no post-processing, dark ground)
+/// In-headset performance read-out for tuning the Quest build. It is on from the start
+/// (VrRigController.showPerformanceReadout); the Cielo page's «FPS» switch or a click of the left
+/// thumbstick hides it. While visible, the left stick compares rendering costs on the device:
+///   ←/→  preset: full → full with the compositor's sharpening → Milky Way one mip softer →
+///        the previous contrast (background lifted, no black point) → background as on the PC
+///        (neither lifted nor black point) → URP's post-processing pass as before (bloom,
+///        tonemapping in the pass) → dark ground instead of the sea → without the compositor's
+///        automatic filtering (on by default, VrRigController.eyeBufferSharpening: Meta picks the
+///        eye buffer's filter itself; the buffer at 1.4 is larger than the panel, and a plain
+///        bilinear reduction can make stars and the Milky Way's fine light shimmer) → the Milky
+///        Way without colour (grey, as the naked eye sees it; at the headset's low brightness its
+///        warm tint read as brown in a recording of the left eye)
+/// Holding the thumbstick click (VrRigController) runs a benchmark: render scales 1.2 to 1.5,
+/// 1.4 with URP's post-processing pass and 1.4 without the compositor's automatic filter, 5 s each, twice, logged as "PERF bench" lines to
+/// read against the VrApi GPU times in logcat; then everything returns as it was. In a
+/// development build it also starts when a file named "samaz_bench" appears in the app's
+/// persistent data folder (adb shell touch /sdcard/Android/data/com.samaz.observatorio/files/samaz_bench),
+/// so it can be run from the computer while the headset is in use.
 ///   ↑/↓  render scale in steps of 0.1
 /// Nothing is saved: presets and scale return to the authored values when the scene unloads.
 /// </summary>
@@ -17,9 +33,14 @@ public sealed class VrPerformanceHud : MonoBehaviour
     private static readonly string[] PresetNames =
     {
         "Completo",
-        "Sin bloom",
-        "Sin posprocesado",
-        "Sin posprocesado, suelo oscuro"
+        "Completo + nitidez del compositor",
+        "Vía Láctea suavizada",
+        "Contraste anterior (fondo aclarado)",
+        "Fondo como en PC",
+        "Posprocesado de Unity (como antes)",
+        "Suelo oscuro (sin mar)",
+        "Sin filtro del compositor (como antes)",
+        "Vía Láctea sin color (como a simple vista)"
     };
 
     private const float SampleWindowSeconds = 0.5f;
@@ -38,6 +59,14 @@ public sealed class VrPerformanceHud : MonoBehaviour
     private bool authoredPostProcessing;
     private float authoredRenderScale;
     private SkyGroundStyle authoredGroundStyle;
+    private OVRPlugin.LayerSharpenType authoredSharpening;
+    private float authoredBackgroundGain;
+    private float authoredMilkyWayLodBias;
+    private float authoredBlackPoint;
+    private float authoredMilkyWaySaturation;
+    private bool authoredAllowHdr;
+    private float authoredInShaderTonemap;
+    private static readonly int InShaderTonemapId = Shader.PropertyToID("_SamazInShaderTonemap");
     private bool authoredStateCaptured;
     private int preset;
     private int frames;
@@ -78,21 +107,40 @@ public sealed class VrPerformanceHud : MonoBehaviour
     public void StepPreset(int direction)
     {
         CaptureAuthoredState();
-        preset = (preset + direction + PresetNames.Length) % PresetNames.Length;
+        ApplyPreset((preset + direction + PresetNames.Length) % PresetNames.Length);
+    }
 
-        if (bloom != null)
-        {
-            bloom.active = authoredBloomActive && preset == 0;
-        }
-
+    private void ApplyPreset(int index)
+    {
+        preset = index;
+        // Preset 5 brings URP's post-processing pass back (bloom and tonemapping in it, HDR).
+        bool unityPost = preset == 5;
         if (cameraData != null)
         {
-            cameraData.renderPostProcessing = authoredPostProcessing && preset < 2;
+            cameraData.renderPostProcessing = unityPost || authoredPostProcessing;
         }
+
+        if (viewCamera != null)
+        {
+            viewCamera.allowHDR = unityPost || authoredAllowHdr;
+        }
+
+        Shader.SetGlobalFloat(InShaderTonemapId, unityPost ? 0f : authoredInShaderTonemap);
 
         if (skyBackground != null)
         {
-            skyBackground.SetGroundStyle(preset == 3 ? SkyGroundStyle.Tierra : authoredGroundStyle);
+            skyBackground.SetGroundStyle(preset == 6 ? SkyGroundStyle.Tierra : authoredGroundStyle);
+            skyBackground.HeadsetMilkyWayLodBias = preset == 2 ? authoredMilkyWayLodBias + 1f : authoredMilkyWayLodBias;
+            skyBackground.HeadsetBackgroundGain = preset == 4 ? 1f : authoredBackgroundGain;
+            skyBackground.HeadsetBlackPoint = preset == 3 || preset == 4 ? 0f : authoredBlackPoint;
+            skyBackground.MilkyWaySaturation = preset == 8 ? 0f : authoredMilkyWaySaturation;
+        }
+
+        if (OVRManager.instance != null)
+        {
+            OVRManager.instance.sharpenType = preset == 1 ? OVRPlugin.LayerSharpenType.Quality
+                : preset == 7 ? OVRPlugin.LayerSharpenType.None
+                : authoredSharpening;
         }
     }
 
@@ -108,8 +156,90 @@ public sealed class VrPerformanceHud : MonoBehaviour
         pipelineAsset.renderScale = Mathf.Clamp(scale, MinRenderScale, MaxRenderScale);
     }
 
+    // ───────────────────────────── Benchmark ─────────────────────────────
+
+    private static readonly (string Name, float Scale, int Preset)[] BenchSteps =
+    {
+        ("escala 1.2", 1.2f, 0),
+        ("escala 1.3", 1.3f, 0),
+        ("escala 1.4", 1.4f, 0),
+        ("escala 1.5", 1.5f, 0),
+        ("1.4 con posprocesado de Unity", 1.4f, 5),
+        // Without the compositor's own filter (on by default): its cost shows as VrApi's TW
+        // (timewarp) time, not App.
+        ("1.4 sin filtro del compositor", 1.4f, 7),
+    };
+
+    private const float BenchStepSeconds = 5f;
+    private const string BenchTriggerFile = "samaz_bench";
+    private const float BenchTriggerCheckSeconds = 2f;
+    private float nextBenchTriggerCheck;
+    private const int BenchRounds = 2;
+    private int benchStep = -1;
+    private float benchStepEnds;
+
+    public bool Benchmarking => benchStep >= 0;
+
+    /// <summary>Starts the benchmark (see the class summary); the player should look at the sky and keep still.</summary>
+    public void StartBenchmark()
+    {
+        CaptureAuthoredState();
+        SetVisible(true);
+        benchStep = 0;
+        ApplyBenchStep();
+    }
+
+    private void ApplyBenchStep()
+    {
+        if (benchStep >= BenchSteps.Length * BenchRounds)
+        {
+            benchStep = -1;
+            ApplyPreset(0);
+            if (pipelineAsset != null)
+            {
+                pipelineAsset.renderScale = authoredRenderScale;
+            }
+
+            Debug.Log("PERF bench end");
+            return;
+        }
+
+        var step = BenchSteps[benchStep % BenchSteps.Length];
+        ApplyPreset(step.Preset);
+        if (pipelineAsset != null)
+        {
+            pipelineAsset.renderScale = step.Scale;
+        }
+
+        benchStepEnds = Time.unscaledTime + BenchStepSeconds;
+        Debug.Log($"PERF bench step={benchStep} cfg={step.Name} scale={step.Scale:0.0} preset={step.Preset}");
+    }
+
+    private void CheckBenchTrigger()
+    {
+        if (!Debug.isDebugBuild || benchStep >= 0 || Time.unscaledTime < nextBenchTriggerCheck)
+        {
+            return;
+        }
+
+        nextBenchTriggerCheck = Time.unscaledTime + BenchTriggerCheckSeconds;
+        string trigger = Path.Combine(Application.persistentDataPath, BenchTriggerFile);
+        if (File.Exists(trigger))
+        {
+            File.Delete(trigger);
+            StartBenchmark();
+        }
+    }
+
     private void Update()
     {
+        CheckBenchTrigger();
+        if (benchStep >= 0 && Time.unscaledTime >= benchStepEnds)
+        {
+            benchStep++;
+            ApplyBenchStep();
+        }
+
         if (!Visible)
         {
             return;
@@ -138,10 +268,13 @@ public sealed class VrPerformanceHud : MonoBehaviour
         string refresh = display != null && display.TryGetDisplayRefreshRate(out float hertz) ? $"{hertz:0} Hz" : "?";
         float renderScale = pipelineAsset != null ? pipelineAsset.renderScale : 1f;
 
+        string hint = benchStep >= 0
+            ? $"Midiendo {benchStep + 1} de {BenchSteps.Length * BenchRounds}: mira el cielo y no te muevas"
+            : "Palanca izquierda: ←/→ calidad, ↑/↓ escala; mantén el clic para medir";
         label.text =
             $"{fps:0} fps (pantalla {refresh})   peor cuadro {worstFrameSeconds * 1000f:0.0} ms   GPU {gpu}\n"
             + $"Escala {renderScale:0.0}  ·  {PresetNames[preset]}\n"
-            + "Palanca izquierda: ←/→ calidad, ↑/↓ escala";
+            + hint;
         label.color = fps >= 71f ? new Color(0.6f, 1f, 0.7f) : fps >= 60f ? new Color(1f, 0.9f, 0.5f) : new Color(1f, 0.55f, 0.5f);
 
         frames = 0;
@@ -161,12 +294,19 @@ public sealed class VrPerformanceHud : MonoBehaviour
         authoredStateCaptured = true;
         cameraData = viewCamera != null ? viewCamera.GetComponent<UniversalAdditionalCameraData>() : null;
         authoredPostProcessing = cameraData != null && cameraData.renderPostProcessing;
+        authoredAllowHdr = viewCamera != null && viewCamera.allowHDR;
+        authoredInShaderTonemap = Shader.GetGlobalFloat(InShaderTonemapId);
 
         pipelineAsset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
         authoredRenderScale = pipelineAsset != null ? pipelineAsset.renderScale : 1f;
 
+        authoredSharpening = OVRManager.instance != null ? OVRManager.instance.sharpenType : OVRPlugin.LayerSharpenType.None;
         skyBackground = FindAnyObjectByType<SkyBackgroundRenderer>();
         authoredGroundStyle = skyBackground != null ? skyBackground.GroundStyle : SkyGroundStyle.Oceano;
+        authoredBackgroundGain = skyBackground != null ? skyBackground.HeadsetBackgroundGain : 2f;
+        authoredMilkyWayLodBias = skyBackground != null ? skyBackground.HeadsetMilkyWayLodBias : 0f;
+        authoredBlackPoint = skyBackground != null ? skyBackground.HeadsetBlackPoint : 0f;
+        authoredMilkyWaySaturation = skyBackground != null ? skyBackground.MilkyWaySaturation : 0f;
 
         foreach (Volume volume in FindObjectsByType<Volume>())
         {
@@ -192,6 +332,31 @@ public sealed class VrPerformanceHud : MonoBehaviour
         {
             pipelineAsset.renderScale = authoredRenderScale;
         }
+
+        if (OVRManager.instance != null)
+        {
+            OVRManager.instance.sharpenType = authoredSharpening;
+        }
+
+        if (skyBackground != null)
+        {
+            skyBackground.HeadsetBackgroundGain = authoredBackgroundGain;
+            skyBackground.HeadsetMilkyWayLodBias = authoredMilkyWayLodBias;
+            skyBackground.HeadsetBlackPoint = authoredBlackPoint;
+            skyBackground.MilkyWaySaturation = authoredMilkyWaySaturation;
+        }
+
+        if (cameraData != null)
+        {
+            cameraData.renderPostProcessing = authoredPostProcessing;
+        }
+
+        if (viewCamera != null)
+        {
+            viewCamera.allowHDR = authoredAllowHdr;
+        }
+
+        Shader.SetGlobalFloat(InShaderTonemapId, authoredInShaderTonemap);
     }
 
     private void BuildLabel()

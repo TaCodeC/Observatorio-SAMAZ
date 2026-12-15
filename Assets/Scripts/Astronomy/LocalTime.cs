@@ -5,12 +5,18 @@ namespace Samaz.Observatory.Astronomy
     /// <summary>When a place moves its clock one hour forward for the summer.</summary>
     public enum DaylightSavingRule
     {
-        /// <summary>The same offset all year (Mexico since 2022, Ecuador, Japan, Argentina).</summary>
+        /// <summary>The same offset all year (Ecuador, Japan, Argentina).</summary>
         None,
         /// <summary>Last Sunday of March to last Sunday of October, at 01:00 UTC (EU, UK, Norway).</summary>
         EuropeanUnion,
         /// <summary>First Sunday of October to first Sunday of April, at 02:00 standard time (New South Wales).</summary>
-        AustraliaSouthEast
+        AustraliaSouthEast,
+        /// <summary>
+        /// Mexico's summer time, 1996 to 2022: first Sunday of April to last Sunday of October at
+        /// 02:00 local (2001: first Sunday of May to last Sunday of September). None before 1996
+        /// nor since the Ley de los Husos Horarios (October 2022).
+        /// </summary>
+        Mexico
     }
 
     /// <summary>
@@ -80,6 +86,21 @@ namespace Samaz.Observatory.Astronomy
                     DateTime end = FirstSunday(utc.Year, 4).AddHours(2d);
                     DateTime start = FirstSunday(utc.Year, 10).AddHours(2d);
                     return standardClock < end || standardClock >= start;
+                }
+
+                case DaylightSavingRule.Mexico:
+                {
+                    DateTime standardClock = utc + standard;
+                    int year = standardClock.Year;
+                    if (year < 1996 || year > 2022)
+                    {
+                        return false;
+                    }
+
+                    // On at 02:00 standard time, off at 02:00 summer time (01:00 standard).
+                    DateTime start = (year == 2001 ? FirstSunday(year, 5) : FirstSunday(year, 4)).AddHours(2d);
+                    DateTime end = (year == 2001 ? LastSunday(year, 9) : LastSunday(year, 10)).AddHours(1d);
+                    return standardClock >= start && standardClock < end;
                 }
 
                 default:

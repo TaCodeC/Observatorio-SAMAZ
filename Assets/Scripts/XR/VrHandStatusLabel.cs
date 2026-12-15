@@ -171,7 +171,8 @@ public sealed class VrHandStatusLabel : MonoBehaviour
         card.pivot = new Vector2(0.5f, 0f);
         card.sizeDelta = new Vector2(WidthUnits, StatusFontSize * 1.6f);
         Image background = cardObject.GetComponent<Image>();
-        UiTheme.StylePanel(background, 30f);
+        // A speech bubble whose tail points down at the controller it talks about.
+        UiTheme.StyleBubble(background, 30f, 56f, 26f);
         background.raycastTarget = false;
 
         GameObject textObject = new GameObject("Text", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));

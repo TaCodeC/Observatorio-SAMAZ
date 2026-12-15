@@ -40,6 +40,7 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
         public GameObject Root;
         public Image Background;
         public Text Label;
+        public Image Icon;
     }
 
     private static readonly string[] MonthNames =
@@ -75,6 +76,10 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
     [Tooltip("Legible a 60-80 cm en el visor; 1.1 m deja ver el cielo detrás.")]
     [SerializeField, Range(0.5f, 3f)] private float panelDistanceMeters = 1.1f;
     [SerializeField] private Vector2 panelOffsetMeters = new Vector2(-0.42f, -0.2f);
+    [Tooltip("Visor: grados a la izquierda (negativo) de hacia donde mira el cuerpo; la tarjeta de estrella queda a la derecha.")]
+    [SerializeField, Range(-90f, 0f)] private float headsetYawDegrees = -32f;
+    [Tooltip("Visor: grados por debajo de la línea de los ojos. La tarjeta queda abajo, fija en el cuarto, y el rayo que apunta al cielo no la cruza.")]
+    [SerializeField, Range(-60f, 0f)] private float headsetElevationDegrees = -28f;
     [SerializeField, Range(0.0003f, 0.002f)] private float metersPerUnit = 0.0007f;
     [SerializeField, Min(400f)] private float cardWidth = 800f;
     [Tooltip("El panel se queda quieto hasta que la cabeza se aleja este ángulo; luego la alcanza.")]
@@ -86,28 +91,35 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
     [SerializeField] private bool autoPlayNarration;
     [SerializeField] private bool enableRuntimeKeys = true;
 
-    // Big letters and few parts: a title, the tabs and the text. Children read it at arm's length.
+    // Big letters and few parts: the section tabs on top of the notebook's sheet, then the
+    // figure, the title, the voice and the text. Children read it at arm's length.
     private const float Padding = 36f;
     private const float TitleFontSize = 56f;
     private const float TitleHeight = 72f;
-    private const float TabFontSize = 30f;
+    private const float TabFontSize = 28f;
     private const float BodyFontSize = 34f;
-    private const float TabHeight = 62f;
-    private const float TabGap = 10f;
-    private const float ListenWidth = 200f;
-    private const float ListenHeight = 64f;
+    // The section tabs stand on the sheet's top edge; the open one is taller and joins the sheet.
+    private const float TabHeight = 82f;
+    private const float OpenTabRise = 12f;
+    private const float OpenTabOverlap = 8f;
+    private const float TabIconSize = 30f;
+    private const float TabGap = 8f;
+    private const float TabInset = 6f;
+    private const float ListenWidth = 220f;
+    private const float ListenHeight = 66f;
+    private const float ListenTop = Padding + TitleHeight + 10f;
     private const float MaxBodyHeight = 820f;
-    private const float TabsTop = Padding + TitleHeight + 18f;
-    private const float BodyTop = TabsTop + TabHeight + 26f;
 
-    // The figure in a box, as tall as the title and the tabs, left of them.
-    private const float PictureSize = TabsTop + TabHeight - Padding;
+    // The figure in a box left of the title and the voice button.
+    private const float PictureSize = 152f;
     private const float PictureGap = 22f;
+    private const float BodyTop = Padding + PictureSize + 26f;
     [SerializeField, HideInInspector] private ConstellationThumbnail picture;
     [SerializeField, HideInInspector] private GameObject pictureFrame;
     private string shownPictureCode;
     private float headerLeft = Padding;
     private VrGrabbable grabbable;
+    private VrWorldPanel worldPanel;
 
     private readonly List<TabButton> tabButtons = new List<TabButton>();
     private readonly List<string> availableTabs = new List<string>();
@@ -282,14 +294,19 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
             return default;
         }
 
-        // In the headset the figure the controller points at wins, as for the star card; with the
-        // beam on a menu or the controller asleep, the view centre is used.
+        // In the headset only the controller's beam points, as for the star card. With the beam on
+        // a panel (this card's tabs and Listen button, for one) the figure stays; with the
+        // controller asleep there is none.
         Vector3 origin = targetCamera.transform.position;
         Vector3 forward = targetCamera.transform.forward;
         if (VrRigController.TryGetSkyPointer(out Ray pointer))
         {
             origin = pointer.origin;
             forward = pointer.direction;
+        }
+        else if (VrRuntime.IsActive)
+        {
+            return VrRigController.IsAimOnPanel ? currentFocus : default;
         }
 
         Vector3 viewDirection = DomeDirection(origin, forward);
@@ -477,6 +494,7 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
         titleText.text = currentFocus.Title;
         RefreshPicture();
         titleText.rectTransform.anchoredPosition = new Vector2(headerLeft, -Padding);
+        ((RectTransform)listenButton.transform).anchoredPosition = new Vector2(headerLeft, -ListenTop);
         LayoutTabs();
         bodyText.text = BuildBody(entry, activeTab);
 
@@ -487,7 +505,7 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
         listenButton.SetActive(hasNarration);
         listenLabel.text = narrating ? "Callar" : "Escuchar";
         UiTheme.SetButtonState(listenButton.GetComponent<Button>(), !narrating, listenLabel);
-        float titleWidth = cardWidth - headerLeft - Padding - (hasNarration ? ListenWidth + 16f : 0f);
+        float titleWidth = cardWidth - headerLeft - Padding;
         titleText.rectTransform.sizeDelta = new Vector2(titleWidth, TitleHeight);
 
         RectTransform bodyRect = bodyText.rectTransform;
@@ -505,7 +523,7 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
         {
             if (!string.IsNullOrWhiteSpace(section.title))
             {
-                builder.Append("<b><color=#").Append(ColorUtility.ToHtmlStringRGB(UiTheme.Accent)).Append('>')
+                builder.Append("<b><color=#").Append(ColorUtility.ToHtmlStringRGB(UiTheme.InkAccent)).Append('>')
                     .Append(section.title).Append("</color></b>\n");
             }
 
@@ -528,7 +546,7 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
             string certainty = section.CertaintyDisplayText;
             if (!string.IsNullOrEmpty(certainty))
             {
-                builder.Append("\n\n<i><color=#").Append(ColorUtility.ToHtmlStringRGB(UiTheme.MutedColor)).Append('>')
+                builder.Append("\n\n<i><color=#").Append(ColorUtility.ToHtmlStringRGB(UiTheme.InkMutedColor)).Append('>')
                     .Append(certainty).Append("</color></i>");
             }
         }
@@ -667,6 +685,32 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
         return (offset + forward * (-b + Mathf.Sqrt(discriminant))).normalized;
     }
 
+    /// <summary>
+    /// In the headset the card lives in the room (<see cref="VrWorldPanel"/>): below the line of
+    /// sight, left of the floating menu, and movable with the controller.
+    /// </summary>
+    private void PlaceInRoom()
+    {
+        if (canvasObject == null || targetCamera == null)
+        {
+            return;
+        }
+
+        grabbable = canvasObject.GetComponent<VrGrabbable>();
+        if (grabbable == null)
+        {
+            grabbable = canvasObject.AddComponent<VrGrabbable>();
+        }
+
+        worldPanel = canvasObject.GetComponent<VrWorldPanel>();
+        if (worldPanel == null)
+        {
+            worldPanel = canvasObject.AddComponent<VrWorldPanel>();
+        }
+
+        worldPanel.Initialize(targetCamera.transform, headsetYawDegrees, headsetElevationDegrees, panelDistanceMeters);
+    }
+
     private void UpdateFadeAndPose()
     {
         if (canvasObject == null)
@@ -692,8 +736,9 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
         }
 
         Transform head = targetCamera.transform;
-        if (grabbable != null && grabbable.IsHeld)
+        if (grabbable != null && grabbable.IsHeld || worldPanel != null && worldPanel.isActiveAndEnabled)
         {
+            // In the headset the card lives in the room (VrWorldPanel places it).
             return;
         }
 
@@ -767,17 +812,9 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
                 }
 #endif
                 VrDesktopPreview.Register(canvasObject.GetComponent<RectTransform>(), panelRect, VrPanelSlot.ConstellationCard);
-                grabbable = canvasObject.GetComponent<VrGrabbable>();
-                if (grabbable != null)
+                if (VrRuntime.UsesHeadsetUi)
                 {
-                    grabbable.Released += head =>
-                    {
-                        if (targetCamera != null)
-                        {
-                            VrGrabbable.ViewOffset(canvasObject.transform.position, targetCamera.transform, out panelOffsetMeters, out panelDistanceMeters);
-                            following = false;
-                        }
-                    };
+                    PlaceInRoom();
                 }
             }
 
@@ -817,39 +854,35 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
         panelRect.pivot = new Vector2(0.5f, 0.5f);
         panelRect.anchoredPosition = Vector2.zero;
         Image background = panelObject.GetComponent<Image>();
-        UiTheme.StylePanel(background, 44f);
+        // An information card: a page of an astronomer's notebook, in ink.
+        UiTheme.StyleNotebook(background, 44f);
         // In the headset the whole card stops the beam: a trigger press between two tabs must
         // not zoom the star hidden behind the panel.
         background.raycastTarget = headset;
         if (headset)
         {
             VrDesktopPreview.Register(root, panelRect, VrPanelSlot.ConstellationCard);
-            // Grip on it to move it; it then follows the view from the new place.
-            grabbable = canvasObject.AddComponent<VrGrabbable>();
-            grabbable.Released += head =>
-            {
-                if (targetCamera != null)
-                {
-                    VrGrabbable.ViewOffset(canvasObject.transform.position, targetCamera.transform, out panelOffsetMeters, out panelDistanceMeters);
-                    following = false;
-                }
-            };
-            Image grip = UiTheme.CreateIcon(panelRect, UiIcon.Grip, 40f, new Color(1f, 1f, 1f, 0.3f));
-            SetTopRect(grip.rectTransform, (cardWidth - 40f) * 0.5f, 4f, 40f, 30f);
+            // Lives in the room, low on the left; the trigger or grip on it moves it.
+            PlaceInRoom();
+            Color ink = UiTheme.InkMutedColor;
+            Image grip = UiTheme.CreateIcon(panelRect, UiIcon.Grip, 40f, new Color(ink.r, ink.g, ink.b, 0.45f));
+            SetTopRect(grip.rectTransform, cardWidth - 40f - 18f, 4f, 40f, 30f);
         }
 
-        titleText = CreateText("Title", panelRect, TitleFontSize, FontStyle.Bold, UiTheme.TitleColor);
+        titleText = CreateText("Title", panelRect, TitleFontSize, FontStyle.Bold, UiTheme.InkColor);
         titleText.alignment = TextAnchor.MiddleLeft;
         titleText.horizontalOverflow = HorizontalWrapMode.Overflow;
         SetTopRect(titleText.rectTransform, Padding, Padding, cardWidth - Padding * 2f, TitleHeight);
-        bodyText = CreateText("Body", panelRect, BodyFontSize, FontStyle.Normal, UiTheme.TextColor);
+        bodyText = CreateText("Body", panelRect, BodyFontSize, FontStyle.Normal, UiTheme.InkColor);
         bodyText.supportRichText = true;
+        // Written onto the page whenever the figure or the tab changes.
+        bodyText.gameObject.AddComponent<UiWriteOn>();
         bodyText.lineSpacing = 1.12f;
         SetTopRect(bodyText.rectTransform, Padding, BodyTop, cardWidth - Padding * 2f, 200f);
 
         listenButton = new GameObject("Listen Button", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
         listenButton.transform.SetParent(panelRect, false);
-        SetTopRect((RectTransform)listenButton.transform, cardWidth - Padding - ListenWidth, Padding + (TitleHeight - ListenHeight) * 0.5f, ListenWidth, ListenHeight);
+        SetTopRect((RectTransform)listenButton.transform, Padding, ListenTop, ListenWidth, ListenHeight);
         listenBackground = listenButton.GetComponent<Image>();
         Button listen = listenButton.GetComponent<Button>();
         listen.targetGraphic = listenBackground;
@@ -888,9 +921,53 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
 
     private void LayoutTabs()
     {
-        // Each tab as wide as its word plus the same margin, the row filling the card: "México
-        // hoy" needs more room than "Maya".
-        float row = cardWidth - headerLeft - Padding - TabGap * (availableTabs.Count - 1);
+        // Section tabs on the sheet's top edge, like a notebook's dividers: each as wide as its
+        // word, left to right from the binder's side. When five do not fit at the usual size
+        // their letters shrink together, never wrapping a word onto two lines.
+        const float Margin = 22f;
+        const float MinimumWidth = 104f;
+        int count = Mathf.Max(1, availableTabs.Count);
+        float row = cardWidth - TabInset * 2f - TabGap * (count - 1);
+        float words = MeasureTabs(Mathf.RoundToInt(TabFontSize));
+        if (words + Margin * 2f * count > row && words > 0f)
+        {
+            int fitting = Mathf.FloorToInt(TabFontSize * (row - Margin * 2f * count) / words);
+            MeasureTabs(Mathf.Max(18, fitting));
+        }
+
+        float left = TabInset;
+        for (int index = 0; index < availableTabs.Count; index++)
+        {
+            TabButton button = tabButtons[index];
+            bool open = button.Tab == activeTab;
+            float width = Mathf.Max(MinimumWidth, button.Label.preferredWidth + Margin * 2f);
+            float height = open ? TabHeight + OpenTabRise + OpenTabOverlap : TabHeight;
+            float top = open ? -(TabHeight + OpenTabRise) : -TabHeight;
+            SetTopRect((RectTransform)button.Root.transform, left, top, width, height);
+            // The words sit low on the tab, the icon above them; the open tab's overlap with
+            // the sheet stays empty.
+            RectTransform labelRect = button.Label.rectTransform;
+            labelRect.anchorMin = new Vector2(0f, 0f);
+            labelRect.anchorMax = new Vector2(1f, 0f);
+            labelRect.pivot = new Vector2(0.5f, 0f);
+            labelRect.sizeDelta = new Vector2(0f, TabFontSize + 8f);
+            labelRect.anchoredPosition = new Vector2(0f, (open ? OpenTabOverlap : 0f) + 6f);
+            if (button.Icon != null)
+            {
+                RectTransform iconRect = button.Icon.rectTransform;
+                iconRect.anchorMin = iconRect.anchorMax = new Vector2(0.5f, 1f);
+                iconRect.pivot = new Vector2(0.5f, 1f);
+                iconRect.anchoredPosition = new Vector2(0f, -10f);
+            }
+
+            UiTheme.SetSectionTabState(button.Root.GetComponent<Button>(), open, button.Label, true);
+            left += width + TabGap;
+        }
+    }
+
+    /// <summary>Shows the tabs of the current figure at <paramref name="fontSize"/>; returns their words' total width.</summary>
+    private float MeasureTabs(int fontSize)
+    {
         float words = 0f;
         for (int index = 0; index < ConstellationInfoTabs.Ordered.Length; index++)
         {
@@ -902,20 +979,35 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
                 button.Tab = availableTabs[index];
                 button.Label.text = ConstellationInfoTabs.DisplayName(button.Tab);
                 button.Label.fontStyle = FontStyle.Bold;
+                button.Label.fontSize = fontSize;
+                button.Label.horizontalOverflow = HorizontalWrapMode.Overflow;
+                if (button.Icon != null)
+                {
+                    button.Icon.sprite = UiTheme.Icon(TabIcon(button.Tab));
+                }
+
                 words += button.Label.preferredWidth;
             }
         }
 
-        float margin = Mathf.Max(0f, (row - words) / Mathf.Max(1, availableTabs.Count));
-        float scale = words > row ? row / words : 1f;
-        float left = headerLeft;
-        for (int index = 0; index < availableTabs.Count; index++)
+        return words;
+    }
+
+    /// <summary>The picture on a section tab: the star, the Greek column, the Mexica sun, the Maya pyramid, the map pin.</summary>
+    private static UiIcon TabIcon(string tab)
+    {
+        switch (tab)
         {
-            TabButton button = tabButtons[index];
-            float width = button.Label.preferredWidth * scale + margin;
-            SetTopRect((RectTransform)button.Root.transform, left, TabsTop, width, TabHeight);
-            left += width + TabGap;
-            UiTheme.SetButtonState(button.Root.GetComponent<Button>(), button.Tab == activeTab, button.Label);
+            case ConstellationInfoTabs.Greek:
+                return UiIcon.Column;
+            case ConstellationInfoTabs.Mexica:
+                return UiIcon.Sun;
+            case ConstellationInfoTabs.Maya:
+                return UiIcon.Pyramid;
+            case ConstellationInfoTabs.MexicoToday:
+                return UiIcon.Pin;
+            default:
+                return UiIcon.Star;
         }
     }
 
@@ -929,18 +1021,14 @@ public sealed class ConstellationInfoPanel : MonoBehaviour
             {
                 Root = root,
                 Background = root.GetComponent<Image>(),
-                Label = CreateText("Label", root.transform, TabFontSize, FontStyle.Bold, UiTheme.TextColor)
+                Label = CreateText("Label", root.transform, TabFontSize, FontStyle.Bold, UiTheme.InkColor)
             };
             tabButton.Label.alignment = TextAnchor.MiddleCenter;
-            RectTransform labelRect = tabButton.Label.rectTransform;
-            labelRect.anchorMin = Vector2.zero;
-            labelRect.anchorMax = Vector2.one;
-            labelRect.offsetMin = Vector2.zero;
-            labelRect.offsetMax = Vector2.zero;
+            tabButton.Icon = UiTheme.CreateIcon(root.transform, UiIcon.Star, TabIconSize, UiTheme.InkMutedColor);
             Button tab = root.GetComponent<Button>();
             tab.targetGraphic = tabButton.Background;
             tab.navigation = new Navigation { mode = Navigation.Mode.None };
-            UiTheme.StyleButton(tab, TabHeight * 0.5f);
+            UiTheme.StyleSectionTab(tab, 24f, false, true);
             tab.onClick.AddListener(() => SelectTab(tabButton.Tab));
             tabButtons.Add(tabButton);
         }

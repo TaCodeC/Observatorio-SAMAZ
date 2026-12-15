@@ -8,6 +8,8 @@ Shader "Observatorio/SkyBackgroundURP"
         _MilkyWayToSkyUnits ("Milky Way To Zenith Airglow Units", Float) = 54.2
         _MilkyWayStrength ("Milky Way Strength", Float) = 1
         _MilkyWaySaturation ("Milky Way Saturation", Range(0, 1)) = 0.35
+        _MilkyWayLodBias ("Milky Way Mip Bias (headset)", Float) = 0
+        _HeadsetBlackPoint ("Black Point (headset, fraction of the zenith airglow)", Float) = 0
         _AirglowStrength ("Airglow Strength", Float) = 1
         _AirglowColor ("Airglow Colour", Color) = (0.8, 0.9, 1.2, 1)
         _ScatteredSkyFactor ("Scattered Sky Factor", Float) = 2
@@ -68,6 +70,14 @@ Shader "Observatorio/SkyBackgroundURP"
             #pragma multi_compile_local _ _SKY_GROUND_OCEAN
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "SamazTonemap.hlsl"
+
+            #include "SkyAtInfinity.hlsl"
+
+            // The Moon's disc as drawn (LunarBodyRenderer): xyz its direction from the sky's
+            // centre, w one minus the cosine of its radius (0: no Moon). The Milky Way behind it is
+            // hidden; the airglow, which lies in front of the Moon, is not.
+            float4 _SamazMoonDisc;
             #include "SkyAtmosphere.hlsl"
 
             #define OCEAN_MAX_GLINT_STARS 8
@@ -79,6 +89,9 @@ Shader "Observatorio/SkyBackgroundURP"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _MilkyWayTex_ST;
+                float4 _MilkyWayTex_TexelSize;
+                float _MilkyWayLodBias;
+                float _HeadsetBlackPoint;
                 float _MilkyWayKnee;
                 float _MilkyWayDecodeScale;
                 float _MilkyWayToSkyUnits;
@@ -143,7 +156,7 @@ Shader "Observatorio/SkyBackgroundURP"
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
-                output.positionHCS = TransformWorldToHClip(output.positionWS);
+                output.positionHCS = TransformWorldToHClip(SamazSkyAtInfinity(output.positionWS));
                 return output;
             }
 
@@ -320,7 +333,7 @@ Shader "Observatorio/SkyBackgroundURP"
                 reflected = normalize(reflected);
                 float3 reflectedTransmission = SamazTransmission(SamazAirMass(reflected.y));
                 // The reflection is blurred over about 2·roughness radians of sky.
-                float blurTexels = 2.0 * roughness * 4096.0 / (2.0 * PI);
+                float blurTexels = 2.0 * roughness * _MilkyWayTex_TexelSize.z / (2.0 * PI);
                 float3 encoded = SAMPLE_TEXTURE2D_LOD(_MilkyWayTex, sampler_MilkyWayTex, MilkyWayUv(reflected), log2(max(blurTexels, 1.0))).rgb;
                 float3 skyReflection = DecodeMilkyWay(encoded) * reflectedTransmission + Airglow(reflected.y, reflectedTransmission);
                 float3 radiance = fresnel * skyReflection;
@@ -378,12 +391,33 @@ Shader "Observatorio/SkyBackgroundURP"
                 // does not pick the smallest mip level along that line.
                 milkyWayDx.x -= round(milkyWayDx.x);
                 milkyWayDy.x -= round(milkyWayDy.x);
+                // Near the celestial poles a row of the plate carrée map shrinks to a point: a pixel
+                // there spans many texels in right ascension, but only cos δ as much sky. Measured
+                // in texels the GPU would pick a coarse mip and smear the pole into radial streaks
+                // that converge on it; scaled by cos δ the mip follows the pixel's real size on the
+                // sky (the map's light is smoothed in angle, so no detail aliases there).
+                float cosDeclination = sin(milkyWayUv.y * PI);
+                milkyWayDx.x *= cosDeclination;
+                milkyWayDy.x *= cosDeclination;
+                // In the headset a coarser mip (SkyBackgroundRenderer.headsetMilkyWayLodBias): the
+                // headset shows the map about one texel per pixel, the PC's Game view reduced, where
+                // the mipmaps average it; the bias gives the headset the PC's softer Milky Way.
+                float milkyWayLodScale = exp2(_MilkyWayLodBias);
+                milkyWayDx *= milkyWayLodScale;
+                milkyWayDy *= milkyWayLodScale;
 #if defined(_SKY_GROUND_OCEAN)
                 // Traced from each eye, so nearby waves get real stereo depth in the headset.
                 float3 cameraPosition = GetCameraPositionWS();
-                float3 ray = normalize(input.positionWS - cameraPosition);
+                float3 ray = normalize(input.positionWS - SamazSkyRayOrigin(input.positionWS));
                 OceanSurface ocean = PrepareOcean(cameraPosition, ray);
 #endif
+
+                // Behind the Moon (derivatives outside the horizon branch, like the others).
+                float fromMoonCentre = 1.0 - dot(direction, _SamazMoonDisc.xyz);
+                float moonEdge = max(fwidth(fromMoonCentre), 1e-7);
+                float behindMoon = _SamazMoonDisc.w > 0.0
+                    ? 1.0 - smoothstep(_SamazMoonDisc.w - moonEdge, _SamazMoonDisc.w + moonEdge, fromMoonCentre)
+                    : 0.0;
 
                 float3 sky;
                 if (_HorizonEnabled > 0.5 && direction.y < _HorizonSin)
@@ -404,14 +438,26 @@ Shader "Observatorio/SkyBackgroundURP"
                     float airMass = SamazAirMassForDirection(direction);
                     float3 transmission = SamazTransmission(airMass);
                     float3 encoded = SAMPLE_TEXTURE2D_GRAD(_MilkyWayTex, sampler_MilkyWayTex, milkyWayUv, milkyWayDx, milkyWayDy).rgb;
-                    sky = DecodeMilkyWay(encoded) * transmission + Airglow(direction.y, transmission);
+                    sky = DecodeMilkyWay(encoded) * transmission * (1.0 - behindMoon) + Airglow(direction.y, transmission);
                 }
 
                 float3 color = sky * _SkyExposure;
+                // The headset's black point (SkyBackgroundRenderer.headsetBlackPoint): the sky's
+                // light minus a share of the zenith airglow, as levels are set on an astrophoto.
+                // The Quest's LCD shows the airglow as a grey veil over everything, so the darkest
+                // sky goes near black while the Milky Way and the glow towards the horizon (the
+                // atmosphere) keep their light above it. Luminance only, so colours do not shift.
+                if (_HeadsetBlackPoint > 0.0)
+                {
+                    float3 zenithAirglow = Airglow(1.0, SamazTransmission(SamazAirMassForDirection(float3(0.0, 1.0, 0.0)))) * _SkyExposure;
+                    float black = _HeadsetBlackPoint * dot(zenithAirglow, float3(0.2126, 0.7152, 0.0722));
+                    float lightLevel = dot(color, float3(0.2126, 0.7152, 0.0722));
+                    color *= max(lightLevel - black, 0.0) / max(lightLevel, 1e-7);
+                }
                 // Break up 8-bit banding in the very dark gradients.
                 float luminance = dot(color, float3(0.2126, 0.7152, 0.0722));
                 color += (InterleavedGradientNoise(input.positionHCS.xy) - 0.5) * (0.0006 + 0.05 * luminance);
-                return half4(max(color, 0.0), 1.0);
+                return half4(SamazTonemap(max(color, 0.0)), 1.0);
             }
             ENDHLSL
         }

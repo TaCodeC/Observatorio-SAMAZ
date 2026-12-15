@@ -5,8 +5,8 @@ using UnityEngine.UI;
 /// <summary>
 /// A constellation in a box: the figure's lines and stars drawn flat inside a UI rectangle, the
 /// way it looks on the sky right now (up is towards the zenith), so a child can match the picture
-/// with what is overhead. Bigger dots are brighter stars; one star can be marked in gold (the one
-/// a mission asks for). Clusters drawn as rings (the Pleiades) get their circle. One mesh, the
+/// with what is overhead. Bigger dots are brighter stars; one star can be marked in a colour of
+/// its own (the one a mission asks for; the palette's second colour in a framed box). Clusters drawn as rings (the Pleiades) get their circle. One mesh, the
 /// default UI shader; refresh with <see cref="Show"/> when the figure or the hour changes.
 /// </summary>
 [RequireComponent(typeof(CanvasRenderer))]
@@ -281,7 +281,7 @@ public sealed class ConstellationThumbnail : MaskableGraphic
         well.offsetMax = new Vector2(-borderWidth, -borderWidth);
         Image wellImage = wellObject.GetComponent<Image>();
         UiTheme.MakeRounded(wellImage, size * 0.12f);
-        // Opaque, or the golden border behind it tints the box brown.
+        // Opaque, or the accent border behind it tints the box.
         Color deep = UiTheme.InsetFill;
         deep.a = 1f;
         wellImage.color = deep;
@@ -296,6 +296,8 @@ public sealed class ConstellationThumbnail : MaskableGraphic
         figureRect.offsetMax = Vector2.zero;
         ConstellationThumbnail thumbnail = figureObject.GetComponent<ConstellationThumbnail>();
         thumbnail.raycastTarget = false;
+        // The star a mission asks for stands out from the white stars and the accent border.
+        thumbnail.highlightColor = UiTheme.Second;
         return thumbnail;
     }
 }

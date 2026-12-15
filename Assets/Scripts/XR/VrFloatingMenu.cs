@@ -20,7 +20,7 @@ public sealed class VrFloatingMenu : MonoBehaviour
     [Tooltip("Distancia de los ojos al centro del menú. El proyecto pide texto legible a 60-80 cm.")]
     [SerializeField, Range(0.4f, 2f)] private float distanceMeters = 0.8f;
     [Tooltip("Grados por debajo de la línea de los ojos; deja libre el cielo cuando el jugador mira al frente.")]
-    [SerializeField, Range(-40f, 10f)] private float elevationDegrees = -12f;
+    [SerializeField, Range(-40f, 10f)] private float elevationDegrees = -20f;
     [Tooltip("El menú se queda quieto hasta que la cabeza gira más que esto respecto a él.")]
     [SerializeField, Range(30f, 180f)] private float recenterAngleDegrees = 120f;
     [SerializeField, Range(0.05f, 2f)] private float recenterSmoothSeconds = 0.25f;
@@ -51,26 +51,37 @@ public sealed class VrFloatingMenu : MonoBehaviour
     /// </summary>
     public static bool IsAnyLookedAt(Transform head, float marginDegrees = 6f)
     {
-        // The 2D preview gives every panel its own corner of the screen, so none hides another.
-        if (head == null || VrRuntime.DesktopPreview)
+        // The simulator's flat layout gives every panel its own corner of the screen, so none
+        // hides another; the simulator proper behaves like the headset.
+        if (head == null || VrRuntime.DesktopPreview && VrRuntime.DesktopPreviewFlat)
         {
             return false;
         }
 
         for (int index = 0; index < Open.Count; index++)
         {
-            VrFloatingMenu menu = Open[index];
-            RectTransform rect = (RectTransform)menu.transform;
-            Vector3 toMenu = rect.position - head.position;
-            float distance = toMenu.magnitude;
-            if (distance < 1e-3f)
+            // Where the line of sight crosses the menu's plane, against the menu's own rectangle
+            // plus the margin: the cards sit just beside the menu (VrWorldPanel), and looking at
+            // one of them must not count as looking at the menu.
+            RectTransform rect = (RectTransform)Open[index].transform;
+            Vector3 normal = rect.forward;
+            float facing = Vector3.Dot(head.forward, normal);
+            if (Mathf.Abs(facing) < 1e-4f)
             {
                 continue;
             }
 
-            float halfWidth = rect.sizeDelta.x * rect.lossyScale.x * 0.5f;
-            float halfAngle = Mathf.Atan2(halfWidth, distance) * Mathf.Rad2Deg;
-            if (Vector3.Angle(head.forward, toMenu) < halfAngle + marginDegrees)
+            float distance = Vector3.Dot(rect.position - head.position, normal) / facing;
+            if (distance <= 0f)
+            {
+                continue;
+            }
+
+            Vector3 local = rect.InverseTransformPoint(head.position + head.forward * distance);
+            float margin = distance * Mathf.Tan(marginDegrees * Mathf.Deg2Rad) / Mathf.Max(1e-6f, rect.lossyScale.x);
+            Rect area = rect.rect;
+            if (local.x >= area.xMin - margin && local.x <= area.xMax + margin
+                && local.y >= area.yMin - margin && local.y <= area.yMax + margin)
             {
                 return true;
             }

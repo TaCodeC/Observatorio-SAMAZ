@@ -58,6 +58,9 @@ Shader "Observatorio/StarCoronaURP"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "SamazTonemap.hlsl"
+
+            #include "SkyAtInfinity.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _HaloColor;
@@ -121,7 +124,7 @@ Shader "Observatorio/StarCoronaURP"
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
-                output.positionHCS = TransformWorldToHClip(positionWS);
+                output.positionHCS = TransformWorldToHClip(SamazSkyAtInfinity(positionWS));
                 output.positionWS = positionWS;
                 return output;
             }
@@ -136,7 +139,7 @@ Shader "Observatorio/StarCoronaURP"
                 float3x3 worldToObject = (float3x3)GetWorldToObjectMatrix();
                 float3 center = objectToWorld._m03_m13_m23;
                 float starRadius = 0.5 * length(objectToWorld._m00_m10_m20) / max(_ShellRadius, 1.0);
-                float3 rayOrigin = GetCameraPositionWS();
+                float3 rayOrigin = SamazSkyRayOrigin(input.positionWS);
                 float3 rayDirection = normalize(input.positionWS - rayOrigin);
                 float3 toCenter = center - rayOrigin;
                 // From the centre to the point where the ray passes closest: the sky-plane offset.
@@ -237,7 +240,7 @@ Shader "Observatorio/StarCoronaURP"
                     + envelopeColor * envelope;
                 // Fade before the shell's edge, so the glow never ends in a visible circle.
                 color *= 1.0 - smoothstep(0.7, 1.0, impact / max(_ShellRadius, 1.0));
-                return half4(color, 1.0);
+                return half4(SamazTonemap(color), 1.0);
             }
             ENDHLSL
         }

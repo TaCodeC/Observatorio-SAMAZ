@@ -33,17 +33,36 @@ public static class VrRuntime
         }
     }
 
-    /// <summary>EditorPrefs key of the 2D preview of the headset's panels (SAMAZ ▸ Vista VR en 2D).</summary>
+    /// <summary>EditorPrefs key of the Editor's VR simulator (SAMAZ ▸ Simulador VR).</summary>
     public const string DesktopPreviewPrefKey = "SAMAZ.VistaVr2D";
 
+    /// <summary>EditorPrefs key of the simulator's flat layout (every panel in its corner of the screen).</summary>
+    public const string DesktopPreviewFlatPrefKey = "SAMAZ.VistaVrPlana";
+
     private static bool desktopPreviewRequested;
+    private static bool desktopPreviewFlat;
 
     /// <summary>
-    /// The Editor's 2D preview of the headset: with no headset, the panels still take their
-    /// headset form (floating menu with tabs, cards, the card above the hand) and
-    /// <see cref="VrDesktopPreview"/> lays them out flat on the Game view, where the mouse presses
-    /// them. Read when the panels are built; F2 or the SAMAZ menu switches it and reloads the scene.
-    /// Never on in a player build.
+    /// The simulator lays the panels flat in their own corners of the Game view instead of
+    /// leaving them where the headset would put them (F3 in Play Mode).
+    /// </summary>
+    public static bool DesktopPreviewFlat => desktopPreviewFlat;
+
+    /// <summary>Remembers the simulator's layout: flat corners or as in the headset.</summary>
+    public static void SetDesktopPreviewFlat(bool value)
+    {
+        desktopPreviewFlat = value;
+#if UNITY_EDITOR
+        UnityEditor.EditorPrefs.SetBool(DesktopPreviewFlatPrefKey, value);
+#endif
+    }
+
+    /// <summary>
+    /// The Editor's VR simulator: with no headset, the panels still take their headset form
+    /// (floating menu with tabs, cards, the card above the hand) and stay where the headset would
+    /// put them around the desktop camera, which plays the head (<see cref="VrDesktopPreview"/>);
+    /// the mouse presses them. Read when the panels are built; F2 or the SAMAZ menu switches it and
+    /// reloads the scene. Never on in a player build.
     /// </summary>
     public static bool DesktopPreview => desktopPreviewRequested && Application.isEditor && !IsActive;
 
@@ -68,8 +87,10 @@ public static class VrRuntime
     {
 #if UNITY_EDITOR
         desktopPreviewRequested = UnityEditor.EditorPrefs.GetBool(DesktopPreviewPrefKey, false);
+        desktopPreviewFlat = UnityEditor.EditorPrefs.GetBool(DesktopPreviewFlatPrefKey, false);
 #else
         desktopPreviewRequested = false;
+        desktopPreviewFlat = false;
 #endif
     }
 
@@ -131,28 +152,32 @@ public static class VrRuntime
     }
 
     /// <summary>
-    /// Touch controller map in plain words, for the floating menu's legend: the controller's
-    /// name, then lines of buttons. Kept to three short lines per hand so the menu stays within
-    /// 30° of the view.
+    /// Touch controller map in plain words, for the floating menu's «Controles» page: each
+    /// controller's name, then its buttons, each with what it does (a keycap and a short line).
     /// </summary>
     public const string LeftControllerName = "Mando izquierdo";
 
     /// <summary>See <see cref="LeftControllerName"/>.</summary>
-    public static readonly string[] LeftControllerLegend =
+    public static readonly (string Button, string Action)[] LeftControllerButtons =
     {
-        "Menú: abrir o cerrar este menú",
-        "X: dibujos · Y: cielo de otra cultura",
-        "Gatillo: escuchar · Grip: fijar el panel",
+        ("Menú", "Abrir o cerrar este menú"),
+        ("X", "Dibujos de las figuras"),
+        ("Y", "Cielo de otra cultura"),
+        ("Gatillo", "Escuchar la tarjeta"),
+        ("Grip", "Fijar la tarjeta"),
+        ("Palanca", "Clic: contador de FPS"),
     };
 
     /// <summary>See <see cref="LeftControllerName"/>.</summary>
     public const string RightControllerName = "Mando derecho";
 
     /// <summary>See <see cref="LeftControllerName"/>.</summary>
-    public static readonly string[] RightControllerLegend =
+    public static readonly (string Button, string Action)[] RightControllerButtons =
     {
-        "Gatillo: elegir estrella o botón",
-        "B: cerrar estrella o deshacer · A: líneas",
-        "Grip sobre un panel: moverlo · Palanca: girar",
+        ("Gatillo", "Elegir estrella o botón"),
+        ("A", "Líneas de las figuras"),
+        ("B", "Cerrar estrella o deshacer"),
+        ("Grip", "Mover un panel"),
+        ("Palanca", "Girar · acercar un panel"),
     };
 }

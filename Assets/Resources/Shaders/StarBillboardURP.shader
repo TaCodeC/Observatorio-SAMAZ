@@ -13,6 +13,7 @@ Shader "Observatorio/StarBillboardURP"
         _TwinkleStrength ("Twinkle Strength", Range(0, 1)) = 0.08
         _TwinkleSpeed ("Twinkle Speed", Float) = 1.1
         _SizeMultiplier ("Size Multiplier", Float) = 1
+        _PixelPrefilter ("Pixel Prefilter (sigma in pixels)", Float) = 0
         _SkyCenter ("Sky Center", Vector) = (0, 0, 0, 0)
         _HorizonClipEnabled ("Horizon Clip Enabled", Float) = 0
         _HorizonClipHeight ("Horizon Clip Height", Float) = 0
@@ -45,6 +46,9 @@ Shader "Observatorio/StarBillboardURP"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "SamazTonemap.hlsl"
+
+            #include "SkyAtInfinity.hlsl"
             #include "SkyAtmosphere.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
@@ -59,6 +63,7 @@ Shader "Observatorio/StarBillboardURP"
                 float _TwinkleStrength;
                 float _TwinkleSpeed;
                 float _SizeMultiplier;
+                float _PixelPrefilter;
                 float4 _SkyCenter;
                 float _HorizonClipEnabled;
                 float _HorizonClipHeight;
@@ -93,6 +98,8 @@ Shader "Observatorio/StarBillboardURP"
                 float halfAngleDegrees : TEXCOORD3;
                 // x = scintillation amplitude, y = chromatic phase spread (both grow with air mass).
                 float2 scintillation : TEXCOORD4;
+                // Angular size of one pixel at the centre of the view, in degrees.
+                float pixelDegrees : TEXCOORD5;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -103,23 +110,35 @@ Shader "Observatorio/StarBillboardURP"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
 
 #if defined(UNITY_INSTANCING_ENABLED)
-                float3 positionOS = input.positionOS.xyz * _SizeMultiplier;
-                float3 centerWS = TransformObjectToWorld(float3(0.0, 0.0, 0.0));
-                float4 starColor = UNITY_ACCESS_INSTANCED_PROP(StarProps, _StarColor);
                 float4 starTwinkle = UNITY_ACCESS_INSTANCED_PROP(StarProps, _StarTwinkle);
 #else
-                float3 positionOS = input.centerOS + (input.positionOS.xyz - input.centerOS) * _SizeMultiplier;
+                float4 starTwinkle = input.twinkle;
+#endif
+                // The core is prefiltered by a Gaussian _PixelPrefilter pixels wide (the headset:
+                // see Frag), so the quad grows to keep 3.2 of the wider sigma inside it.
+                // Clamped in case the screen size is ever unset (a blur of degrees instead of pixels).
+                float pixelDegrees = min(degrees(2.0 / max(abs(GetViewToHClipMatrix()[1][1]) * _ScreenParams.y, 1.0)), 0.2);
+                float halfAngleDegrees = starTwinkle.y * _SizeMultiplier;
+                float prefilterExtent = 3.2 * _PixelPrefilter * pixelDegrees;
+                float grownHalfAngle = sqrt(halfAngleDegrees * halfAngleDegrees + prefilterExtent * prefilterExtent);
+                float quadScale = _SizeMultiplier * grownHalfAngle / max(halfAngleDegrees, 1e-6);
+#if defined(UNITY_INSTANCING_ENABLED)
+                float3 positionOS = input.positionOS.xyz * quadScale;
+                float3 centerWS = TransformObjectToWorld(float3(0.0, 0.0, 0.0));
+                float4 starColor = UNITY_ACCESS_INSTANCED_PROP(StarProps, _StarColor);
+#else
+                float3 positionOS = input.centerOS + (input.positionOS.xyz - input.centerOS) * quadScale;
                 float3 centerWS = TransformObjectToWorld(input.centerOS);
                 float4 starColor = input.color;
-                float4 starTwinkle = input.twinkle;
 #endif
 
                 float3 worldPosition = TransformObjectToWorld(positionOS);
                 output.horizonDistance = worldPosition.y - _HorizonClipHeight;
-                output.positionHCS = TransformWorldToHClip(worldPosition + _SkyCenter.xyz);
+                output.positionHCS = TransformWorldToHClip(SamazSkyAtInfinity(worldPosition + _SkyCenter.xyz));
                 output.uv = input.uv;
                 output.twinkleSeed = starTwinkle.x;
-                output.halfAngleDegrees = starTwinkle.y * _SizeMultiplier;
+                output.halfAngleDegrees = grownHalfAngle;
+                output.pixelDegrees = pixelDegrees;
 
                 // Positions are relative to the sky centre, so the quad centre is the star's direction.
                 float airMass = SamazAirMassForDirection(normalize(centerWS));
@@ -156,7 +175,13 @@ Shader "Observatorio/StarBillboardURP"
                 float surplus = max(1.0, brightness / _SaturationBrightness);
                 float sigma = _CoreSigmaDegrees * _SizeMultiplier * pow(surplus, 0.375);
                 float peak = _FaintStarIntensity * min(brightness, _SaturationBrightness) * pow(surplus, 0.25);
-                float core = peak * exp(-0.5 * (radiusDegrees * radiusDegrees) / (sigma * sigma));
+                // The core as a pixel sees it: convolved with a Gaussian _PixelPrefilter pixels wide,
+                // with the same total light. In the headset the faint stars' cores are only about
+                // 1.6 pixels across; sampled at each pixel's centre they came out as single hard
+                // pixels that flickered from one pixel to four as the head moved.
+                float prefilter = _PixelPrefilter * input.pixelDegrees;
+                float sigmaSquared = sigma * sigma + prefilter * prefilter;
+                float core = peak * (sigma * sigma / sigmaSquared) * exp(-0.5 * (radiusDegrees * radiusDegrees) / sigmaSquared);
 
                 // Glare: light scattered inside the observer's eye around very bright points
                 // (Spencer et al. 1995). Smooth and radial; telescopes' diffraction spikes are omitted.
@@ -176,7 +201,7 @@ Shader "Observatorio/StarBillboardURP"
                 float3 twinkle = max(0.2, 1.0 + noise * input.scintillation.x);
 
                 half3 rgb = input.color.rgb * twinkle * (light * _GlobalIntensity);
-                return half4(rgb, 1.0);
+                return half4(SamazTonemap(rgb), 1.0);
             }
             ENDHLSL
         }

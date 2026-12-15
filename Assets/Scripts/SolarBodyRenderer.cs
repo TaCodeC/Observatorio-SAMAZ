@@ -33,12 +33,19 @@ public sealed class SolarBodyRenderer : MonoBehaviour
     [SerializeField] private StarDetailController starDetailController;
 
     [Header("Presentación solar")]
-    [Tooltip("El disco real mide aproximadamente 0.53°. TEST usa una escala didáctica para que la superficie y la corona sean legibles en VR; usa 0.53 para fidelidad angular.")]
+    [Tooltip("El disco real mide aproximadamente 0.53°. TEST usa una escala didáctica para que la superficie y la corona sean legibles en VR; usa 0.53 para fidelidad angular. La Luna usa el mismo aumento, y los dos vuelven a su tamaño real (el del día, por su distancia) al acercarse uno al otro, para que los eclipses sean exactos (SunMoonSky.DidacticScale).")]
     [SerializeField, Range(0.5f, 4f)] private float visualAngularDiameterDegrees = 2.4f;
+    [Tooltip("En el visor el Sol y la Luna van a su tamaño real (el del día, ~0.5°): agrandados 4.5 veces se sentían «extrañamente cerca», porque un objeto conocido que se ve tan grande parece estar cerca.")]
+    [SerializeField] private bool headsetTrueSize = true;
     [SerializeField] private bool hideBelowHorizon = true;
     [SerializeField, Min(0.02f)] private float refreshIntervalSeconds = 0.15f;
 
+    // The Sun's mean apparent diameter, which visualAngularDiameterDegrees is compared with.
+    private const float MeanSunDiameterDegrees = 0.533f;
+
     private GameObject solarSphereObject;
+    private float shownDiameterDegrees = 2.4f;
+    private int shownSkyVersion = -1;
     private GameObject coronaSphereObject;
     private Material solarMaterial;
     private Material coronaMaterial;
@@ -52,10 +59,18 @@ public sealed class SolarBodyRenderer : MonoBehaviour
 
     public bool IsSunVisible => hasSolarStar && solarSphereObject != null && solarSphereObject.activeInHierarchy;
 
+    /// <summary>How many times larger than life the Sun (and the Moon, LunarBodyRenderer) are drawn while apart.</summary>
+    public float DidacticScale => VrRuntime.IsActive && headsetTrueSize ? 1f : Mathf.Max(1f, visualAngularDiameterDegrees / MeanSunDiameterDegrees);
+
     private void Awake()
     {
         EnsureReferences();
         EnsureSolarObjects();
+        if (Application.isPlaying && GetComponent<LunarBodyRenderer>() == null)
+        {
+            // The Moon lives beside the Sun: same ephemeris, same size rule (eclipses).
+            gameObject.AddComponent<LunarBodyRenderer>();
+        }
     }
 
     private void OnEnable()
@@ -107,11 +122,15 @@ public sealed class SolarBodyRenderer : MonoBehaviour
             return;
         }
 
-        if (Time.unscaledTime < nextRefreshTime)
+        // A new sky frame (the clock moved) is followed at once, in step with the stars; otherwise
+        // every refresh interval, which also re-applies the activity settings.
+        int skyVersion = localSkyController != null ? localSkyController.SkyFrameVersion : -1;
+        if (Time.unscaledTime < nextRefreshTime && skyVersion == shownSkyVersion)
         {
             return;
         }
 
+        shownSkyVersion = skyVersion;
         nextRefreshTime = Time.unscaledTime + refreshIntervalSeconds;
         UpdateSolarPosition();
         // Re-applied with each refresh, so tuning the activity in the inspector reaches the sky too.
@@ -167,7 +186,7 @@ public sealed class SolarBodyRenderer : MonoBehaviour
         // A didactic solar disk can intentionally be larger than the catalogue's ordinary
         // point-star click cone.  Its visible radius must remain clickable across the disk.
         float clampedAngle = Mathf.Clamp(maxAngleDegrees, 0.1f, 10f);
-        float selectionRadius = Mathf.Max(clampedAngle, visualAngularDiameterDegrees * 0.5f);
+        float selectionRadius = Mathf.Max(clampedAngle, shownDiameterDegrees * 0.5f);
         float minimumDot = Mathf.Cos(selectionRadius * Mathf.Deg2Rad);
         if (Vector3.Dot(viewForward.normalized, toSun.normalized) < minimumDot)
         {
@@ -221,8 +240,13 @@ public sealed class SolarBodyRenderer : MonoBehaviour
                 || worldDirection.y >= horizonY;
             Vector3 worldPosition = vaultRenderer.SkyCenterWorldPosition + worldDirection * vaultRenderer.VaultRadius;
 
+            // The day's true size times the didactic enlargement, which eases to 1 as the Moon
+            // comes near, so an eclipse covers the Sun exactly as it does from this place.
+            SunMoonSky sunAndMoon = SunMoonSky.ComputeCached(context.UtcTime, context.Location);
+            shownDiameterDegrees = 2f * sunAndMoon.SunAngularRadiusDegrees
+                * SunMoonSky.DidacticScale(sunAndMoon.SeparationDegrees, DidacticScale);
             float visualDiameter = 2f * vaultRenderer.VaultRadius
-                * Mathf.Tan(visualAngularDiameterDegrees * 0.5f * Mathf.Deg2Rad);
+                * Mathf.Tan(shownDiameterDegrees * 0.5f * Mathf.Deg2Rad);
             solarSphereObject.transform.position = worldPosition;
             solarSphereObject.transform.localScale = Vector3.one * visualDiameter;
             SetSolarVisible(isAboveHorizon);

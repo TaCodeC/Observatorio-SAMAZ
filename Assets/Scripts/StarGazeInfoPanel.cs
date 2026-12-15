@@ -10,7 +10,7 @@ using UnityEngine.InputSystem.UI;
 /// Card with the data of the star in front of the player. On a desktop it sits in the screen's
 /// top-right corner and follows the view centre. In the headset it is a world-space card to the
 /// right of the view, mirrored from the constellation panel, with letters about 1° tall; it shows
-/// the star under the controller's beam, or the one straight ahead when the beam is elsewhere.
+/// only the star under the controller's beam (the view centre never picks one there).
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class StarGazeInfoPanel : MonoBehaviour
@@ -31,10 +31,11 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
     [SerializeField] private Vector2 panelOffset = new Vector2(-32f, -32f);
 
     [Header("Visor")]
-    [Tooltip("Tolerancia al apuntar con el rayo del mando, más amplia que la de la mirada porque la mano tiembla.")]
-    [SerializeField, Range(0.1f, 5f)] private float pointerSelectionAngleDegrees = 1.2f;
-    [Tooltip("Desplazamiento del panel (derecha, arriba) frente a los ojos, en metros; refleja el panel de constelaciones.")]
-    [SerializeField] private Vector2 headsetOffsetMeters = new Vector2(0.42f, -0.16f);
+    // Which star the beam points at is VrSkyCursor's choice (the star in the blue ring).
+    [Tooltip("Grados a la derecha de hacia donde mira el cuerpo; la tarjeta de constelación queda a la izquierda.")]
+    [SerializeField, Range(0f, 90f)] private float headsetYawDegrees = 32f;
+    [Tooltip("Grados por debajo de la línea de los ojos: la tarjeta queda abajo, fija en el cuarto, y el rayo que apunta al cielo no la cruza.")]
+    [SerializeField, Range(-60f, 0f)] private float headsetElevationDegrees = -28f;
     [SerializeField, Range(0.5f, 3f)] private float headsetDistanceMeters = 1.1f;
     [SerializeField, Range(0.0003f, 0.002f)] private float headsetMetersPerUnit = 0.0007f;
     [SerializeField, Min(300f)] private float headsetCardWidth = 640f;
@@ -112,12 +113,21 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
         }
 
         // Reuse the detail controller's query so the HUD recognizes the separately-rendered
-        // solar body as well as catalogue stars. In the headset the star under the beam wins.
+        // solar body as well as catalogue stars. In the headset only the controller's beam
+        // points, and the card shows the star in the beam's ring: the centre of the view never
+        // picks a star there.
         StellarVaultRenderer.StarInfo starInfo;
-        if (headset && starDetailController != null && VrRigController.TryGetSkyPointer(out Ray pointer)
-            && starDetailController.TryGetStarAlongRay(pointer, pointerSelectionAngleDegrees, out starInfo))
+        if (VrRuntime.IsActive)
         {
-            ShowStar(starInfo, false, default, starDetailController.ZoomEnabled);
+            if (starDetailController != null && VrSkyCursor.TryGetPointedStar(out starInfo))
+            {
+                ShowStar(starInfo, false, default, starDetailController.ZoomEnabled);
+            }
+            else if (!VrRigController.IsAimOnPanel)
+            {
+                // With the beam on a panel (this card, to move it) the last star stays.
+                HidePanel();
+            }
         }
         else if (starDetailController != null && starDetailController.TryGetStarAtViewCenter(
                 maxSelectionAngleDegrees,
@@ -195,12 +205,7 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
                     canvasObject.AddComponent<TrackedDeviceRaycaster>();
                 }
 #endif
-                VrLazyFollow follow = canvasObject.GetComponent<VrLazyFollow>();
-                if (follow != null && targetCamera != null)
-                {
-                    follow.Initialize(targetCamera.transform, headsetOffsetMeters, headsetDistanceMeters);
-                }
-
+                PlaceInRoom();
                 VrDesktopPreview.Register((RectTransform)canvasObject.transform, panelRect, VrPanelSlot.StarCard);
             }
 
@@ -256,13 +261,7 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
                 panelImage.raycastTarget = true;
             }
 #endif
-            if (targetCamera != null)
-            {
-                // Grip on it to move it; it then follows the view from the new place.
-                canvasObject.AddComponent<VrGrabbable>();
-                canvasObject.AddComponent<VrLazyFollow>().Initialize(targetCamera.transform, headsetOffsetMeters, headsetDistanceMeters);
-            }
-
+            PlaceInRoom();
             VrDesktopPreview.Register(root, panelRect, VrPanelSlot.StarCard);
         }
         else
@@ -285,11 +284,20 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
         }
 
         panelRect.sizeDelta = new Vector2(shownWidth, shownMinimumHeight);
-        UiTheme.StylePanel(panelImage, headset ? 40f : 16f);
+        if (headset)
+        {
+            // An information card: a page of an astronomer's notebook, in ink.
+            UiTheme.StyleNotebook(panelImage, 40f);
+        }
+        else
+        {
+            UiTheme.StylePanel(panelImage, 16f);
+        }
 
         if (headset)
         {
-            Image grip = UiTheme.CreateIcon(panelRect, UiIcon.Grip, 40f, new Color(1f, 1f, 1f, 0.3f));
+            Color ink = UiTheme.InkMutedColor;
+            Image grip = UiTheme.CreateIcon(panelRect, UiIcon.Grip, 40f, new Color(ink.r, ink.g, ink.b, 0.45f));
             RectTransform gripRect = grip.rectTransform;
             gripRect.anchorMin = gripRect.anchorMax = new Vector2(0.5f, 1f);
             gripRect.pivot = new Vector2(0.5f, 1f);
@@ -298,14 +306,32 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
 
         // A star in the colour of the star: blue, white, yellow, orange or red at a glance.
         float iconSize = titleHeight * 0.9f;
-        starIcon = UiTheme.CreateIcon(panelRect, UiIcon.Star, iconSize, Color.white);
+        if (headset)
+        {
+            // On white paper a white or yellow star needs its own patch of night sky: a round
+            // sticker on the page, the star in its real colour on it.
+            float badgeSize = iconSize * 1.35f;
+            GameObject badgeObject = new GameObject("Star Badge", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            badgeObject.transform.SetParent(panelRect, false);
+            Image badge = badgeObject.GetComponent<Image>();
+            UiTheme.MakeRounded(badge, badgeSize * 0.5f);
+            badge.color = UiTheme.BoardColor;
+            badge.raycastTarget = false;
+            RectTransform badgeRect = badge.rectTransform;
+            badgeRect.anchorMin = badgeRect.anchorMax = new Vector2(0f, 1f);
+            badgeRect.pivot = new Vector2(0.5f, 0.5f);
+            badgeRect.sizeDelta = Vector2.one * badgeSize;
+            badgeRect.anchoredPosition = new Vector2(shownPadding + iconSize * 0.5f, -shownPadding - titleHeight * 0.5f);
+        }
+
+        starIcon = UiTheme.CreateIcon(panelRect, UiIcon.Star, headset ? iconSize * 0.8f : iconSize, Color.white);
         RectTransform iconRect = starIcon.rectTransform;
         iconRect.anchorMin = iconRect.anchorMax = new Vector2(0f, 1f);
-        iconRect.pivot = new Vector2(0f, 1f);
-        iconRect.anchoredPosition = new Vector2(shownPadding, -shownPadding - (titleHeight - iconSize) * 0.5f);
+        iconRect.pivot = new Vector2(0.5f, 0.5f);
+        iconRect.anchoredPosition = new Vector2(shownPadding + iconSize * 0.5f, -shownPadding - titleHeight * 0.5f);
 
         titleText = CreateText("Star Name", panelRect, titleSize, FontStyle.Bold);
-        titleText.color = UiTheme.TitleColor;
+        titleText.color = headset ? UiTheme.InkColor : UiTheme.TitleColor;
         RectTransform titleRect = titleText.rectTransform;
         titleRect.anchorMin = new Vector2(0f, 1f);
         titleRect.anchorMax = new Vector2(1f, 1f);
@@ -315,6 +341,13 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
         titleRect.sizeDelta = new Vector2(-titleLeft - shownPadding, titleHeight);
 
         detailsText = CreateText("Star Details", panelRect, detailsSize, FontStyle.Normal);
+        if (headset)
+        {
+            // Written onto the page as it changes.
+            detailsText.color = UiTheme.InkColor;
+            detailsText.gameObject.AddComponent<UiWriteOn>();
+        }
+
         detailsText.supportRichText = true;
         detailsText.lineSpacing = 1.12f;
         // The panel grows to fit the text; rounding in that measurement must never drop its last line.
@@ -401,6 +434,38 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
         panelObject.SetActive(true);
     }
 
+    /// <summary>
+    /// In the headset the card lives in the room (<see cref="VrWorldPanel"/>): below the line of
+    /// sight, right of the floating menu, and movable with the controller. Cards baked into a
+    /// scene before this still carry the old view-following component; it is switched off.
+    /// </summary>
+    private void PlaceInRoom()
+    {
+        if (canvasObject == null || targetCamera == null)
+        {
+            return;
+        }
+
+        VrLazyFollow viewFollow = canvasObject.GetComponent<VrLazyFollow>();
+        if (viewFollow != null)
+        {
+            viewFollow.enabled = false;
+        }
+
+        if (canvasObject.GetComponent<VrGrabbable>() == null)
+        {
+            canvasObject.AddComponent<VrGrabbable>();
+        }
+
+        VrWorldPanel place = canvasObject.GetComponent<VrWorldPanel>();
+        if (place == null)
+        {
+            place = canvasObject.AddComponent<VrWorldPanel>();
+        }
+
+        place.Initialize(targetCamera.transform, headsetYawDegrees, headsetElevationDegrees, headsetDistanceMeters);
+    }
+
     private void HidePanel()
     {
         lastHipId = int.MinValue;
@@ -426,7 +491,8 @@ public sealed class StarGazeInfoPanel : MonoBehaviour
         bool canZoomWithTrigger)
     {
         StringBuilder builder = new StringBuilder();
-        string accent = ColorUtility.ToHtmlStringRGB(UiTheme.Accent);
+        // On the notebook's paper the light accent would not read: its ink instead.
+        string accent = ColorUtility.ToHtmlStringRGB(headset ? UiTheme.InkAccent : UiTheme.Accent);
         bool isSolarBody = starInfo.HipId < 0
             && starInfo.Magnitude < -10f
             && starInfo.DistanceParsecs <= 0.0001f;

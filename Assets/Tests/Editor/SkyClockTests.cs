@@ -36,6 +36,21 @@ namespace Samaz.Observatory.Astronomy.Tests
         }
 
         [Test]
+        public void MexicoHadSummerTimeFrom1996To2022()
+        {
+            // The 1991 eclipse: no summer time yet. 2010: summer time from April to October.
+            Assert.That(LocalTime.UtcOffset(Mazatlan, Utc(1991, 7, 11, 19)), Is.EqualTo(TimeSpan.FromHours(-7)));
+            Assert.That(LocalTime.UtcOffset(Mazatlan, Utc(2010, 7, 1, 4)), Is.EqualTo(TimeSpan.FromHours(-6)));
+            Assert.That(LocalTime.UtcOffset(Mazatlan, Utc(2010, 12, 1, 4)), Is.EqualTo(TimeSpan.FromHours(-7)));
+            // 2001 ran from 6 May to 30 September.
+            Assert.That(LocalTime.UtcOffset(Mazatlan, Utc(2001, 4, 20, 4)), Is.EqualTo(TimeSpan.FromHours(-7)));
+            Assert.That(LocalTime.UtcOffset(Mazatlan, Utc(2001, 6, 20, 4)), Is.EqualTo(TimeSpan.FromHours(-6)));
+            // The last summer, 2022, and none since.
+            Assert.That(LocalTime.UtcOffset(Mazatlan, Utc(2022, 7, 1, 4)), Is.EqualTo(TimeSpan.FromHours(-6)));
+            Assert.That(LocalTime.UtcOffset(Mazatlan, Utc(2023, 7, 1, 4)), Is.EqualTo(TimeSpan.FromHours(-7)));
+        }
+
+        [Test]
         public void SummerTimeFollowsEachHemisphere()
         {
             // Europe: last Sunday of March 2026 is the 29th, at 01:00 UTC.

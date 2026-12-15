@@ -35,7 +35,8 @@ public sealed class SkyBackgroundRenderer : MonoBehaviour
     // on the 11,929 unsaturated HYG stars of V 5-7 within 60° of the equator, a V = 0 star sums
     // to a pixel value of 106 × sec δ in hiptyc_2020_4k. The SVS stars are stretched by sec δ,
     // so pixels hold surface brightness: with equatorial pixels of 316.4" × 316.4", a value v is
-    // v / (106 × 100,112) V = 0 stars per arcsec².
+    // v / (106 × 100,112) V = 0 stars per arcsec². The 8k map in Resources is written in these
+    // same 4k units (each texel holds the value a 4k pixel of its surface brightness would).
     private const float SvsPixelValuePerZeroMagnitudeStarPerArcsec2 = 106f * 100112f;
 
     private static readonly int MilkyWayTexId = Shader.PropertyToID("_MilkyWayTex");
@@ -44,6 +45,8 @@ public sealed class SkyBackgroundRenderer : MonoBehaviour
     private static readonly int MilkyWayToSkyUnitsId = Shader.PropertyToID("_MilkyWayToSkyUnits");
     private static readonly int MilkyWayStrengthId = Shader.PropertyToID("_MilkyWayStrength");
     private static readonly int MilkyWaySaturationId = Shader.PropertyToID("_MilkyWaySaturation");
+    private static readonly int MilkyWayLodBiasId = Shader.PropertyToID("_MilkyWayLodBias");
+    private static readonly int HeadsetBlackPointId = Shader.PropertyToID("_HeadsetBlackPoint");
     private static readonly int AirglowStrengthId = Shader.PropertyToID("_AirglowStrength");
     private static readonly int AirglowColorId = Shader.PropertyToID("_AirglowColor");
     private static readonly int ScatteredSkyFactorId = Shader.PropertyToID("_ScatteredSkyFactor");
@@ -175,6 +178,12 @@ public sealed class SkyBackgroundRenderer : MonoBehaviour
     [Header("Pantalla")]
     [Tooltip("Valor lineal en pantalla del brillo natural del cielo en el cenit.")]
     [SerializeField, Min(0f)] private float skyExposure = 0.003f;
+    [Tooltip("Solo en el visor: aclara el fondo (resplandor del aire, Vía Láctea y mar), no las estrellas. La pantalla LCD del Quest aplasta los tonos casi negros (el cenit queda en ≈9/255 y el horizonte en ≈20/255), y sin esto la atmósfera que se ve en el monitor desaparece.")]
+    [SerializeField, Range(1f, 4f)] private float headsetBackgroundGain = 2f;
+    [Tooltip("Solo en el visor: punto negro del fondo, como fracción del resplandor del aire en el cenit. Con el aclarado de arriba solo, el cielo era un velo gris (~30/255) y la Vía Láctea apenas sobresalía; restando 0.6 del cenit el cielo queda casi negro y la Vía Láctea y el resplandor del horizonte ganan contraste. 0 lo apaga.")]
+    [SerializeField, Range(0f, 0.95f)] private float headsetBlackPoint = 0.6f;
+    [Tooltip("En el visor la Vía Láctea se lee de un mipmap más grueso (1 = la mitad de resolución). 0: con el grano de Gaia suavizado y el polo corregido, el mapa de 8k se ve limpio a todo detalle, y el usuario pidió más resolución; el panel de rendimiento compara +1.")]
+    [SerializeField, Range(0f, 3f)] private float headsetMilkyWayLodBias = 0f;
     [SerializeField, Min(1f)] private float sphereRadiusScale = 1.05f;
 
     private readonly List<StellarVaultRenderer.StarInfo> glintStars = new List<StellarVaultRenderer.StarInfo>(MaxGlintStars);
@@ -194,6 +203,38 @@ public sealed class SkyBackgroundRenderer : MonoBehaviour
     private Vector3 lanternGlowPosition;
 
     public bool MilkyWayEnabled => milkyWayEnabled;
+
+    /// <summary>Headset only: how much the background is lifted (VrPerformanceHud compares values on the device).</summary>
+    public float HeadsetBackgroundGain
+    {
+        get => headsetBackgroundGain;
+        set => headsetBackgroundGain = Mathf.Clamp(value, 1f, 4f);
+    }
+
+    /// <summary>Headset only: the background's black point, as a fraction of the zenith airglow.</summary>
+    public float HeadsetBlackPoint
+    {
+        get => headsetBlackPoint;
+        set => headsetBlackPoint = Mathf.Clamp(value, 0f, 0.95f);
+    }
+
+    /// <summary>
+    /// The Milky Way's colour, 0 (grey, as the naked eye sees it at night) to 1 (the map's own
+    /// colours). VrPerformanceHud compares 0 in the headset, where the map's warm tint at its
+    /// low brightness read as brown.
+    /// </summary>
+    public float MilkyWaySaturation
+    {
+        get => milkyWaySaturation;
+        set => milkyWaySaturation = Mathf.Clamp01(value);
+    }
+
+    /// <summary>Headset only: how many mip levels coarser the Milky Way is read.</summary>
+    public float HeadsetMilkyWayLodBias
+    {
+        get => headsetMilkyWayLodBias;
+        set => headsetMilkyWayLodBias = Mathf.Clamp(value, 0f, 3f);
+    }
     public bool AtmosphereEnabled => atmosphereEnabled;
     public SkyGroundStyle GroundStyle => groundStyle;
 
@@ -336,12 +377,14 @@ public sealed class SkyBackgroundRenderer : MonoBehaviour
         runtimeMaterial.SetFloat(MilkyWayToSkyUnitsId, milkyWayToSkyUnits);
         runtimeMaterial.SetFloat(MilkyWayStrengthId, milkyWayEnabled && milkyWayTexture != null ? milkyWayStrength : 0f);
         runtimeMaterial.SetFloat(MilkyWaySaturationId, milkyWaySaturation);
+        runtimeMaterial.SetFloat(MilkyWayLodBiasId, VrRuntime.IsActive ? headsetMilkyWayLodBias : 0f);
         runtimeMaterial.SetFloat(AirglowStrengthId, airglowStrength);
         runtimeMaterial.SetColor(AirglowColorId, airglowColor);
         runtimeMaterial.SetFloat(ScatteredSkyFactorId, scatteredSkyFactor);
         runtimeMaterial.SetFloat(GroundAlbedoId, groundAlbedo);
         runtimeMaterial.SetColor(GroundColorId, groundColor);
-        runtimeMaterial.SetFloat(SkyExposureId, skyExposure);
+        runtimeMaterial.SetFloat(SkyExposureId, skyExposure * (VrRuntime.IsActive ? headsetBackgroundGain : 1f));
+        runtimeMaterial.SetFloat(HeadsetBlackPointId, VrRuntime.IsActive ? headsetBlackPoint : 0f);
         runtimeMaterial.SetVector(SkyCenterId, vaultRenderer.SkyCenterWorldPosition);
         runtimeMaterial.SetFloat(HorizonEnabledId, vaultRenderer.HorizonClippingEnabled ? 1f : 0f);
         runtimeMaterial.SetFloat(HorizonSinId, Mathf.Sin(vaultRenderer.HorizonAltitudeDegrees * Mathf.Deg2Rad));

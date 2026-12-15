@@ -42,6 +42,8 @@ Material:
     - _UseUIAlphaClip: 0
     m_Colors:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
-    - _StarColor: {r: 1, g: 0.982353, b: 0.95490193, a: 1}
+    - _EdgeColor: {r: 0.42352942, g: 0.78431374, b: 0.98039216, a: 0.9}
+    - _PageColor: {r: 0.827451, g: 0.8, b: 0.96862745, a: 1}
+    - _StarColor: {r: 0.98039216, g: 0.9764706, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

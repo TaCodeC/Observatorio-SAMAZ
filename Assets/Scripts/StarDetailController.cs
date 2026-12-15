@@ -40,6 +40,10 @@ public sealed class StarDetailController : MonoBehaviour
     [SerializeField] private StellarFlyCameraController flyCameraController;
     [SerializeField] private Camera targetCamera;
     [SerializeField] private SolarBodyRenderer solarBodyRenderer;
+    private LunarBodyRenderer lunarBodyRenderer;
+    // The Moon in the Sun's zoom during an eclipse: magnified as much as the Sun, where it really is.
+    private GameObject eclipseMoonObject;
+    private Material eclipseMoonMaterial;
 
     [Header("Selección")]
     [SerializeField, Range(0.1f, 5f)] private float clickSelectionAngleDegrees = 0.75f;
@@ -54,6 +58,8 @@ public sealed class StarDetailController : MonoBehaviour
     [Tooltip("Permite abrir la estrella seleccionada en primer plano. Se alterna con J en la escena TEST.")]
     [SerializeField] private bool zoomEnabled = true;
     [SerializeField, Min(0.5f)] private float detailDistance = 2.75f;
+    [Tooltip("En el visor la estrella en zoom se pone a esta distancia y crece en proporción, así que ocupa el mismo ángulo que a detailDistance. A 2.75 m se sentía como una pelota dentro del cuarto (el Sol, «anticlimático»); más allá de 30 m los dos ojos la ven como al cielo (SkyAtInfinity) y se siente enorme y lejana.")]
+    [SerializeField, Min(0.5f)] private float headsetDetailDistance = 40f;
     [SerializeField, Min(0.05f)] private float approachDurationSeconds = 1.25f;
     [SerializeField, Min(0.001f)] private float minimumStartDiameter = 0.015f;
     [Tooltip("En el visor la estrella queda quieta en el espacio, para verla con la cabeza sin que se pegue a la vista. Vuelve al frente si la mirada se aleja más que esto.")]
@@ -153,6 +159,34 @@ public sealed class StarDetailController : MonoBehaviour
     }
 
     /// <summary>
+    /// The star a controller's beam points at, with the bright-star preference and stickiness of
+    /// <see cref="StellarVaultRenderer.TryFindPointedStar"/>; the Sun wins when the beam is on it.
+    /// </summary>
+    public bool TryGetPointedStar(
+        Ray ray,
+        float maxAngleDegrees,
+        float brightnessReachDegrees,
+        int stickyHipId,
+        float stickyBonusDegrees,
+        out StellarVaultRenderer.StarInfo starInfo)
+    {
+        EnsureReferences();
+        if (solarBodyRenderer != null && solarBodyRenderer.TryFindSunInView(ray.origin, ray.direction, maxAngleDegrees, out starInfo))
+        {
+            return true;
+        }
+
+        if (vaultRenderer == null)
+        {
+            starInfo = default;
+            return false;
+        }
+
+        return vaultRenderer.TryFindPointedStar(
+            ray.origin, ray.direction, maxAngleDegrees, brightnessReachDegrees, stickyHipId, stickyBonusDegrees, out starInfo);
+    }
+
+    /// <summary>
     /// The star the player is looking straight at: the screen centre on desktop, the head's
     /// forward axis in the headset.
     /// </summary>
@@ -226,6 +260,16 @@ public sealed class StarDetailController : MonoBehaviour
             Destroy(coronaMaterial);
         }
 
+        if (eclipseMoonObject != null)
+        {
+            Destroy(eclipseMoonObject);
+        }
+
+        if (eclipseMoonMaterial != null)
+        {
+            Destroy(eclipseMoonMaterial);
+        }
+
     }
 
     private void OnValidate()
@@ -272,6 +316,12 @@ public sealed class StarDetailController : MonoBehaviour
         }
     }
 
+    /// <summary>How far the zoomed star rests from the eyes: farther in the headset (see headsetDetailDistance).</summary>
+    private float DetailDistance => VrRuntime.IsActive ? Mathf.Max(0.5f, headsetDetailDistance) : detailDistance;
+
+    /// <summary>The zoomed star's size grows with its distance, so it fills the same angle.</summary>
+    private float DetailScale => DetailDistance / Mathf.Max(0.5f, detailDistance);
+
     private void LateUpdate()
     {
         if (!Application.isPlaying || !hasSelectedStar || detailSphereObject == null || targetCamera == null)
@@ -281,13 +331,13 @@ public sealed class StarDetailController : MonoBehaviour
 
         Vector3 targetPosition = VrRuntime.IsActive
             ? UpdateHeadsetAnchor()
-            : targetCamera.transform.position + targetCamera.transform.forward * detailDistance;
+            : targetCamera.transform.position + targetCamera.transform.forward * DetailDistance;
         if (detailState == DetailState.Approaching)
         {
             float elapsed = Time.unscaledTime - approachStartedAt;
             float progress = Mathf.Clamp01(elapsed / approachDurationSeconds);
             float smoothProgress = progress * progress * (3f - 2f * progress);
-            float diameter = Mathf.Lerp(approachStartDiameter, selectedAppearance.VisualDiameter, smoothProgress);
+            float diameter = Mathf.Lerp(approachStartDiameter, selectedAppearance.VisualDiameter * DetailScale, smoothProgress);
 
             detailSphereObject.transform.position = Vector3.Lerp(approachStartPosition, targetPosition, smoothProgress);
             detailSphereObject.transform.localScale = Vector3.one * diameter;
@@ -300,10 +350,88 @@ public sealed class StarDetailController : MonoBehaviour
         else if (detailState == DetailState.Inspecting)
         {
             detailSphereObject.transform.position = targetPosition;
-            detailSphereObject.transform.localScale = Vector3.one * selectedAppearance.VisualDiameter;
+            detailSphereObject.transform.localScale = Vector3.one * selectedAppearance.VisualDiameter * DetailScale;
         }
 
         RefreshActivityState();
+        UpdateEclipseOverlay();
+    }
+
+    /// <summary>
+    /// In the Sun's zoom, the Moon too, as through a telescope: magnified as much as the Sun and
+    /// offset from it by the same factor, so an eclipse shows as it really happens there (the
+    /// bite of a partial one, the ring of an annular one, the corona round a total one). On the
+    /// sky both keep their true sizes, where an eclipse spans a dozen pixels.
+    /// </summary>
+    private void UpdateEclipseOverlay()
+    {
+        bool show = false;
+        bool isSun = hasSelectedStar && selectedStar.HipId == -1 && selectedStar.DisplayName == "Sol";
+        if (isSun && lunarBodyRenderer == null)
+        {
+            lunarBodyRenderer = FindFirstObjectByType<LunarBodyRenderer>();
+        }
+
+        if (isSun && lunarBodyRenderer != null && targetCamera != null
+            && lunarBodyRenderer.TryGetEclipseView(out Vector3 sun, out Vector3 moon, out float sunRadius, out float moonRadius,
+                out Vector3 north, out Material skyMoon, out Mesh quad))
+        {
+            Transform head = targetCamera.transform;
+            Vector3 toCentre = detailSphereObject.transform.position - head.position;
+            float distance = toCentre.magnitude;
+            Vector3 forward = toCentre / Mathf.Max(distance, 1e-4f);
+            float sunRadiusMeters = detailSphereObject.transform.localScale.x * 0.5f;
+            float magnification = Mathf.Atan2(sunRadiusMeters, distance) * Mathf.Rad2Deg / Mathf.Max(sunRadius, 1e-4f);
+
+            // The Moon's offset from the Sun on the sky, in the Sun's frame (up towards the zenith),
+            // carried over to the zoom's frame and magnified.
+            Vector3 skyUp = Vector3.ProjectOnPlane(Vector3.up, sun).normalized;
+            Vector3 skyRight = Vector3.Cross(skyUp, sun).normalized;
+            Vector3 offset = moon - sun;
+            float dx = Vector3.Dot(offset, skyRight);
+            float dy = Vector3.Dot(offset, skyUp);
+            float offsetDegrees = Mathf.Sqrt(dx * dx + dy * dy) * Mathf.Rad2Deg * magnification;
+            if (offsetDegrees < 75f)
+            {
+                Vector3 zoomUp = Vector3.ProjectOnPlane(Vector3.up, forward).normalized;
+                Vector3 zoomRight = Vector3.Cross(zoomUp, forward).normalized;
+                Vector3 towards = zoomRight * dx + zoomUp * dy;
+                Vector3 direction = towards.sqrMagnitude < 1e-12f
+                    ? forward
+                    : Quaternion.AngleAxis(offsetDegrees, Vector3.Cross(forward, towards.normalized)) * forward;
+                // In front of the zoomed Sun's mesh (4 % beyond its surface), so it hides it by depth.
+                float overlayDistance = Mathf.Max(1f, distance - sunRadiusMeters * 1.2f - 1.5f);
+                float overlayRadius = overlayDistance * Mathf.Tan(Mathf.Min(moonRadius * magnification, 80f) * Mathf.Deg2Rad);
+                if (eclipseMoonObject == null)
+                {
+                    eclipseMoonMaterial = new Material(skyMoon) { name = "Eclipse Moon (Runtime)" };
+                    eclipseMoonObject = new GameObject("Eclipse Moon", typeof(MeshFilter), typeof(MeshRenderer));
+                    eclipseMoonObject.GetComponent<MeshFilter>().sharedMesh = quad;
+                    MeshRenderer renderer = eclipseMoonObject.GetComponent<MeshRenderer>();
+                    renderer.sharedMaterial = eclipseMoonMaterial;
+                    renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    renderer.receiveShadows = false;
+                }
+
+                eclipseMoonMaterial.CopyPropertiesFromMaterial(skyMoon);
+                // Near the player the sky's horizon clip would cut it at the wrong height.
+                eclipseMoonMaterial.SetFloat("_HorizonClipEnabled", 0f);
+                Vector3 up = Vector3.ProjectOnPlane(north, direction);
+                if (up.sqrMagnitude < 1e-6f)
+                {
+                    up = Vector3.ProjectOnPlane(Vector3.up, direction);
+                }
+
+                eclipseMoonObject.transform.SetPositionAndRotation(head.position + direction * overlayDistance, Quaternion.LookRotation(direction, up.normalized));
+                eclipseMoonObject.transform.localScale = Vector3.one * overlayRadius * 2f;
+                show = true;
+            }
+        }
+
+        if (eclipseMoonObject != null && eclipseMoonObject.activeSelf != show)
+        {
+            eclipseMoonObject.SetActive(show);
+        }
     }
 
     /// <summary>
@@ -331,7 +459,7 @@ public sealed class StarDetailController : MonoBehaviour
     private Vector3 UpdateHeadsetAnchor()
     {
         Transform head = targetCamera.transform;
-        Vector3 inFront = head.position + head.forward * detailDistance;
+        Vector3 inFront = head.position + head.forward * DetailDistance;
         Vector3 toAnchor = headsetAnchor - head.position;
         float angle = Vector3.Angle(toAnchor, head.forward);
         if (angle > headsetRecenterDegrees)
@@ -387,7 +515,7 @@ public sealed class StarDetailController : MonoBehaviour
         {
             // In the headset the star comes to rest where the player was looking when choosing it.
             Transform head = targetCamera.transform;
-            headsetAnchor = head.position + head.forward * detailDistance;
+            headsetAnchor = head.position + head.forward * DetailDistance;
             headsetRecentering = false;
         }
 
@@ -409,6 +537,11 @@ public sealed class StarDetailController : MonoBehaviour
         if (detailSphereObject != null)
         {
             detailSphereObject.SetActive(false);
+        }
+
+        if (eclipseMoonObject != null)
+        {
+            eclipseMoonObject.SetActive(false);
         }
     }
 

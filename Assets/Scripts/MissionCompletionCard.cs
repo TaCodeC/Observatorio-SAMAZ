@@ -325,19 +325,16 @@ public sealed class MissionCompletionCard : MonoBehaviour
         panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 1f);
         panel.pivot = new Vector2(0.5f, 1f);
         Image background = panelObject.GetComponent<Image>();
-        UiTheme.StylePanel(background, 52f);
+        // The crest with the star just earned, like a medal on top of the card (it can still be
+        // grabbed anywhere with the grip).
+        UiTheme.StyleCrest(background, 52f, UiIcon.Star);
         // The whole card stops the beam, so a press on it never selects a star behind it.
         background.raycastTarget = true;
 
-        Image grip = UiTheme.CreateIcon(panel, UiIcon.Grip, 44f, new Color(1f, 1f, 1f, 0.35f));
-        Place(grip.rectTransform, (Width - 44f) * 0.5f, 6f, 44f, 30f);
-
-        Image star = UiTheme.CreateIcon(panel, UiIcon.Star, 92f, UiTheme.Accent);
-        Place(star.rectTransform, Padding, 38f, 92f, 92f);
         titleText = UiTheme.CreateText("Title", panel, 50, FontStyle.Bold, UiTheme.TitleColor, TextAnchor.UpperLeft);
-        Place(titleText.rectTransform, Padding + 112f, 34f, Width - Padding * 2f - 112f - 90f, 60f);
+        Place(titleText.rectTransform, Padding, 34f, Width - Padding * 2f - 90f, 60f);
         missionText = UiTheme.CreateText("Mission", panel, 34, FontStyle.Bold, UiTheme.Accent, TextAnchor.UpperLeft);
-        Place(missionText.rectTransform, Padding + 112f, 94f, Width - Padding * 2f - 112f - 90f, 44f);
+        Place(missionText.rectTransform, Padding, 94f, Width - Padding * 2f - 90f, 44f);
 
         Button close = CreateButton("Close Button", "×", Width - Padding - 72f, 34f, 72f, 72f, false, Close);
         close.GetComponentInChildren<Text>().fontSize = 48;

@@ -130,3 +130,6 @@ Assets/Resources/DevAgentSettings.asset.meta
 # Placeholder voices parked outside Resources while a final APK builds (ReleaseBuildGuards).
 /[Aa]ssets/NarrationFueraDelApk/
 /[Aa]ssets/NarrationFueraDelApk.meta
+
+# IL2CPP backup that every Android build leaves next to the project (never ship or commit it)
+*_BackUpThisFolder_ButDontShipItWithYourGame/

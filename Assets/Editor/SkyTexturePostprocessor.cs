@@ -10,11 +10,11 @@ using UnityEngine;
 public sealed class SkyTexturePostprocessor : AssetPostprocessor
 {
     private const string SkyFolder = "Assets/Resources/Sky/";
-    private const int MaxSkyTextureSize = 4096;
+    private const int MaxSkyTextureSize = 8192;
 
     public override uint GetVersion()
     {
-        return 1;
+        return 3;
     }
 
     private void OnPreprocessTexture()
@@ -40,8 +40,11 @@ public sealed class SkyTexturePostprocessor : AssetPostprocessor
         importer.maxTextureSize = MaxSkyTextureSize;
         importer.textureCompression = TextureImporterCompression.CompressedHQ;
 
-        // About 8 MB with mipmaps on Quest; the map is smooth, so ASTC 6x6 blocks do not show.
-        SetPlatform(importer, "Android", TextureImporterFormat.ASTC_6x6);
+        // ASTC 4x4 (1 byte per texel, about 43 MB with mipmaps for the 8k map). The 8k map has
+        // ≈22.8 px per degree, the Quest 3S's density at render scale 1.2: the 4k map showed
+        // each of its texels twice as large in the headset (soft, blotchy), and 6x6 blocks had
+        // covered some 11 screen pixels each.
+        SetPlatform(importer, "Android", TextureImporterFormat.ASTC_4x4);
         SetPlatform(importer, "Standalone", TextureImporterFormat.BC7);
     }
 

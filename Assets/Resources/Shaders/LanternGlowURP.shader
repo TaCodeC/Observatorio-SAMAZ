@@ -34,6 +34,7 @@ Shader "Observatorio/LanternGlowURP"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "SamazTonemap.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _GlowColor;
@@ -78,7 +79,7 @@ Shader "Observatorio/LanternGlowURP"
                 // A small bright flame inside a soft halo that fades out before the quad's edge.
                 float core = exp(-(r * r) / (_CoreFraction * _CoreFraction));
                 float halo = 0.12 * exp(-(r * r) / 0.12) * saturate(1.0 - r);
-                return half4(_GlowColor.rgb * (core + halo), 1.0);
+                return half4(SamazTonemap(_GlowColor.rgb * (core + halo)), 1.0);
             }
             ENDHLSL
         }

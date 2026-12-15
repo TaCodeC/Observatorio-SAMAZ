@@ -64,7 +64,8 @@ namespace Samaz.Observatory.Astronomy
 
     public static class BuiltInSkyLocations
     {
-        // Mexico has kept standard time all year since October 2022 (Ley de los Husos Horarios).
+        // Mexico kept summer time from 1996 to 2022 and standard time all year since October 2022
+        // (Ley de los Husos Horarios): the clock of past dates, eclipses included, reads as it did.
         private static readonly BuiltInSkyLocationDefinition[] Definitions =
         {
             new BuiltInSkyLocationDefinition(
@@ -72,19 +73,22 @@ namespace Samaz.Observatory.Astronomy
                 "Guanajuato, México",
                 "Altitud elevada del altiplano mexicano.",
                 new GeoCoordinate(21.0160975d, -101.2536214d, 2020d),
-                -6d),
+                -6d,
+                DaylightSavingRule.Mexico),
             new BuiltInSkyLocationDefinition(
                 BuiltInSkyLocation.MazatlanMexico,
                 "Mazatlán, México",
                 "Costa del Pacífico y sede de SAMAZ.",
                 new GeoCoordinate(23.2003158d, -106.4222214d, 10d),
-                -7d),
+                -7d,
+                DaylightSavingRule.Mexico),
             new BuiltInSkyLocationDefinition(
                 BuiltInSkyLocation.MexicoCityMexico,
                 "Ciudad de México, México",
                 "Comparación con otra ciudad mexicana de gran altitud.",
                 new GeoCoordinate(19.4333333d, -99.1333333d, 2240d),
-                -6d),
+                -6d,
+                DaylightSavingRule.Mexico),
             new BuiltInSkyLocationDefinition(
                 BuiltInSkyLocation.GreenwichUnitedKingdom,
                 "Greenwich, Reino Unido",

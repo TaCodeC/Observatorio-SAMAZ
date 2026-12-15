@@ -122,12 +122,15 @@ namespace Samaz.Observatory.Astronomy.Tests
                 Assert.That(canvasObject, Is.Not.Null);
                 Assert.That(canvasObject.GetComponent<Canvas>().renderMode, Is.EqualTo(RenderMode.WorldSpace));
                 Assert.That(canvasObject.GetComponent(MenuType), Is.Not.Null);
-                // Locations, eight sky switches, four mission buttons (back, next, acts, missions or
+                // Locations, six sky tiles (FPS among them), four mission buttons (back, next, acts, missions or
                 // exploring), the acts view (start over, back and one button per act), the close
-                // button, five page tabs and the clock's nine buttons.
+                // button, five page tabs, the clock's eight buttons and the calendar's 71 (back,
+                // four arrows, the month that opens the years, 42 days, 20 years, today, the next
+                // full Moon and the next eclipse), and the events catalogue's 20 (its button on the
+                // Hora page, back, three lists, two arrows, 13 rows).
                 Assert.That(
                     canvasObject.GetComponentsInChildren(buttonType, true).Length,
-                    Is.EqualTo(BuiltInSkyLocations.All.Count + 29 + ActCount()));
+                    Is.EqualTo(BuiltInSkyLocations.All.Count + 26 + 71 + 20 + ActCount()));
                 Transform timePage = canvasObject.transform.Find("Floating Menu Panel/Page Hora");
                 Assert.That(timePage, Is.Not.Null);
                 Assert.That(timePage.GetComponentInChildren(Type.GetType("SkyClockDial, Assembly-CSharp"), true), Is.Not.Null);
@@ -160,6 +163,80 @@ namespace Samaz.Observatory.Astronomy.Tests
                 ((UnityEvent)buttonType.GetProperty("onClick").GetValue(closeButton)).Invoke();
                 Assert.That(canvasObject.activeSelf, Is.False);
                 Assert.That((bool)hudType.GetProperty("HudVisible").GetValue(hud), Is.False);
+            }
+            finally
+            {
+                presentation.SetValue(hud, authored);
+                if (canvasObject != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(canvasObject);
+                }
+            }
+        }
+
+        [Test]
+        public void TheCalendarPicksADayAndKeepsTheHour()
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/test.unity");
+            Type hudType = Type.GetType("LocalSkyTestHud, Assembly-CSharp");
+            Type presentationType = Type.GetType("TestHudPresentation, Assembly-CSharp");
+            Component hud = Camera.main.gameObject.GetComponent(hudType);
+            FieldInfo presentation = hudType.GetField("presentation", Instance);
+            object authored = presentation.GetValue(hud);
+            presentation.SetValue(hud, Enum.Parse(presentationType, "MenuFlotante"));
+            Type skyType = Type.GetType("Samaz.Observatory.Astronomy.LocalSkyController, Assembly-CSharp");
+            Type textType = Type.GetType("UnityEngine.UI.Text, UnityEngine.UI");
+            UnityEngine.Object sky = UnityEngine.Object.FindAnyObjectByType(skyType);
+            Assert.That(sky, Is.Not.Null);
+            Func<DateTime> skyTime = () => (DateTime)skyType.GetProperty("CurrentUtcTime").GetValue(sky);
+            Func<Transform, string> textOf = t => (string)textType.GetProperty("text").GetValue(t.GetComponent(textType));
+
+            GameObject canvasObject = null;
+            try
+            {
+                skyType.GetMethod("SetBuiltInLocation").Invoke(sky, new object[] { BuiltInSkyLocation.MazatlanMexico });
+                // 21:00 on 15 February 2026 in Mazatlán (UTC-7, no summer time).
+                skyType.GetMethod("SetFixedUtcTime").Invoke(sky, new object[] { new DateTime(2026, 2, 16, 4, 0, 0, DateTimeKind.Utc) });
+                hudType.GetMethod("EnsureReferences", Instance).Invoke(hud, null);
+                hudType.GetMethod("BuildHud", Instance).Invoke(hud, null);
+                canvasObject = GameObject.Find("Local Sky Test HUD");
+
+                hudType.GetMethod("ToggleCalendar").Invoke(hud, null);
+                Transform drawer = canvasObject.transform.Find("Date Drawer");
+                Assert.That(drawer, Is.Not.Null);
+                Assert.That(drawer.gameObject.activeSelf, Is.True);
+                Assert.That(textOf(drawer.Find("Calendar Month/Label")), Is.EqualTo("Febrero de 2026"));
+                // 1 February 2026 is a Sunday, so it is the first cell; February has 28 days.
+                Assert.That(drawer.Find("Day 0").gameObject.activeSelf, Is.True);
+                Assert.That(drawer.Find("Day 27").gameObject.activeSelf, Is.True);
+                Assert.That(drawer.Find("Day 28").gameObject.activeSelf, Is.False);
+
+                // The 20th (cell 19): the same 21:00, now on 20 February.
+                hudType.GetMethod("ClockPickCalendarDay").Invoke(hud, new object[] { 19 });
+                Assert.That(skyTime(), Is.EqualTo(new DateTime(2026, 2, 21, 4, 0, 0, DateTimeKind.Utc)));
+
+                // A month on: March 2026 also starts on a Sunday and has 31 days.
+                hudType.GetMethod("CalendarStep").Invoke(hud, new object[] { 1 });
+                Assert.That(textOf(drawer.Find("Calendar Month/Label")), Is.EqualTo("Marzo de 2026"));
+                Assert.That(drawer.Find("Day 30").gameObject.activeSelf, Is.True);
+                Assert.That(drawer.Find("Day 31").gameObject.activeSelf, Is.False);
+
+                // The month's name opens twenty years (2020-2039); two pages back, 1991.
+                hudType.GetMethod("ToggleCalendarYears").Invoke(hud, null);
+                Assert.That(drawer.Find("Day 0").gameObject.activeSelf, Is.False);
+                Assert.That(textOf(drawer.Find("Calendar Month/Label")), Is.EqualTo("2020 – 2039"));
+                hudType.GetMethod("CalendarArrow").Invoke(hud, new object[] { -1 });
+                hudType.GetMethod("CalendarArrow").Invoke(hud, new object[] { -1 });
+                Assert.That(textOf(drawer.Find("Year 11/Label")), Is.EqualTo("1991"));
+                hudType.GetMethod("PickCalendarYear").Invoke(hud, new object[] { 11 });
+                Assert.That(textOf(drawer.Find("Calendar Month/Label")), Is.EqualTo("Marzo de 1991"));
+                // 1 March 1991 was a Friday: the week's first five cells stay empty.
+                Assert.That(drawer.Find("Day 4").gameObject.activeSelf, Is.False);
+                Assert.That(drawer.Find("Day 5").gameObject.activeSelf, Is.True);
+
+                // Nothing before 1900: the sky is only exact from 1900 to 2100.
+                hudType.GetMethod("CalendarStep").Invoke(hud, new object[] { -12 * 300 });
+                Assert.That(textOf(drawer.Find("Calendar Month/Label")), Is.EqualTo("Enero de 1900"));
             }
             finally
             {

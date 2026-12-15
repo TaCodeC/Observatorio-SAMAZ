@@ -85,6 +85,13 @@ namespace Samaz.Observatory.Astronomy
         /// Returns the exact frame currently applied to the catalogue. Solar-system bodies use
         /// it so they share the observer, time, horizon, and north calibration of the star vault.
         /// </summary>
+        /// <summary>
+        /// Goes up by one each time a new frame is applied to the catalogue. The Sun and the Moon
+        /// recompute when it changes, so they move in the same frame as the stars instead of on
+        /// their own clock (which made them stutter against the sky while it turned).
+        /// </summary>
+        public int SkyFrameVersion { get; private set; }
+
         public bool TryGetCurrentSkyFrame(out SkyFrame skyFrame)
         {
             skyFrame = currentSkyFrame;
@@ -293,6 +300,7 @@ namespace Samaz.Observatory.Astronomy
                 SkyFrame skyFrame = skyTransform.CreateFrame(context).WithNorthYaw(northYawDegrees);
                 currentSkyFrame = skyFrame;
                 hasCurrentSkyFrame = true;
+                SkyFrameVersion++;
                 vaultRenderer.SetCelestialFrame(
                     skyFrame.EquatorialJ2000ToWorld,
                     hideBelowHorizon,

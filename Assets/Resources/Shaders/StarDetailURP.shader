@@ -53,6 +53,9 @@ Shader "Observatorio/StarDetailURP"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "SamazTonemap.hlsl"
+
+            #include "SkyAtInfinity.hlsl"
 
             // The mesh is only a proxy for the star: it is inflated so its facets enclose the true
             // sphere, and every pixel traces the exact sphere inside it. The limb is then perfectly
@@ -247,7 +250,7 @@ Shader "Observatorio/StarDetailURP"
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz * MESH_INFLATION);
-                output.positionHCS = TransformWorldToHClip(positionWS);
+                output.positionHCS = TransformWorldToHClip(SamazSkyAtInfinity(positionWS));
                 output.positionWS = positionWS;
                 return output;
             }
@@ -261,7 +264,7 @@ Shader "Observatorio/StarDetailURP"
                 float4x4 objectToWorld = GetObjectToWorldMatrix();
                 float3 center = objectToWorld._m03_m13_m23;
                 float radius = 0.5 * length(objectToWorld._m00_m10_m20);
-                float3 rayOrigin = GetCameraPositionWS();
+                float3 rayOrigin = SamazSkyRayOrigin(input.positionWS);
                 float3 rayDirection = normalize(input.positionWS - rayOrigin);
                 float3 toCenter = center - rayOrigin;
                 float along = dot(toCenter, rayDirection);
@@ -365,7 +368,7 @@ Shader "Observatorio/StarDetailURP"
                     emitted += _ChromosphereColor.rgb * (filament * _ProminenceBrightness * 0.06);
                 }
 
-                return half4(emitted, 1.0);
+                return half4(SamazTonemap(emitted), 1.0);
             }
             ENDHLSL
         }

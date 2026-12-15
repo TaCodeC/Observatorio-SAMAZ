@@ -1,14 +1,16 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Samaz.Observatory.Astronomy;
 using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// The "Hora" page: a sky clock (<see cref="SkyClockDial"/>) to pick the hour, the date, a play
-/// button that makes the sky turn, "Ahora" (the real clock) and "Esta noche". Times are the wall
-/// clock of the chosen place (<see cref="LocalTime"/>); the sky itself is always computed in UTC.
-/// The desktop panel gets a compact row with the same actions.
+/// The "Hora" page: a sky clock (<see cref="SkyClockDial"/>) to pick the hour, the date (a day
+/// back or forward, or a calendar that slides out of the menu's side like the list of acts), a
+/// play button that makes the sky turn, "Ahora" (the real clock) and "Esta noche". Times are the
+/// wall clock of the chosen place (<see cref="LocalTime"/>); the sky itself is always computed in
+/// UTC. The desktop panel gets a compact row with the same actions.
 /// </summary>
 public sealed partial class LocalSkyTestHud
 {
@@ -18,6 +20,23 @@ public sealed partial class LocalSkyTestHud
     private const double ClockFastSpeed = 3600d;
     private const int ClockSnapMinutes = 5;
     private const int TonightHour = 21;
+
+    private const int CalendarCells = 42;
+    // The calendar and the clock stay within 1900-2100: there the ephemeris is exact (ΔT known
+    // since 1900, extrapolated by at most a couple of minutes to 2100, which an eclipse can
+    // stand) and the stars, drawn at their J2000 places without proper motion, are off by less
+    // than 0.1°; farther away both drift (a degree in a thousand years for the fastest stars).
+    private const int FirstSimulatedYear = 1900;
+    private const int LastSimulatedYear = 2100;
+    private const int CalendarYearCells = 20;
+    private static readonly DateTime FirstSimulatedTime = new DateTime(FirstSimulatedYear, 1, 1, 0, 0, 0);
+    private static readonly DateTime LastSimulatedTime = new DateTime(LastSimulatedYear, 12, 31, 23, 59, 0);
+    // Mexican calendars start the week on Sunday.
+    private static readonly string[] WeekdayInitials = { "D", "L", "M", "M", "J", "V", "S" };
+    private static readonly string[] ShortMonthNames =
+    {
+        "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"
+    };
 
     private static readonly string[] MonthNames =
     {
@@ -37,9 +56,25 @@ public sealed partial class LocalSkyTestHud
     [SerializeField, HideInInspector] private ControlButton clockFastControl;
     [SerializeField, HideInInspector] private ControlButton clockNowControl;
     [SerializeField, HideInInspector] private ControlButton screenClockPlayControl;
+    [SerializeField, HideInInspector] private ControlButton clockDateControl;
+    [SerializeField, HideInInspector] private UiDrawer dateDrawer;
+    [SerializeField, HideInInspector] private Text calendarMonthText;
+    [SerializeField, HideInInspector] private ControlButton calendarTitleControl;
+    [SerializeField, HideInInspector] private List<ControlButton> calendarDayControls = new List<ControlButton>();
+    [SerializeField, HideInInspector] private List<ControlButton> calendarYearControls = new List<ControlButton>();
+    [SerializeField, HideInInspector] private List<GameObject> calendarWeekdayObjects = new List<GameObject>();
+    // First day of the month the calendar shows, whether it shows years instead of days (and
+    // from which year), and what it last drew.
+    private DateTime calendarMonth = DateTime.MinValue;
+    private bool calendarShowsYears;
+    private int calendarYearPage = FirstSimulatedYear;
+    private string shownCalendarSignature;
     private DateTime shownClockDay = DateTime.MinValue;
     private GeoCoordinate shownClockLocation;
     private string shownClockSunLine = string.Empty;
+    private string shownMoonLine = string.Empty;
+    private DateTime shownMoonMinute = DateTime.MinValue;
+    [SerializeField, HideInInspector] private Text calendarHeadingText;
 
     // ───────────────────────────── Layout ─────────────────────────────
 
@@ -71,21 +106,25 @@ public sealed partial class LocalSkyTestHud
         clockSkyText = CreateText("Clock Sky", dynamicLayer, 25, FontStyle.Normal, TextAnchor.UpperLeft, TextColor);
         SetTopRect(clockSkyText.rectTransform, left, 148f, column, 88f);
 
-        float quarter = (column - Gap * 3f) / 4f;
         float third = (column - Gap * 2f) / 3f;
         float half = (column - Gap) * 0.5f;
         float top = 240f;
-        CreateClockButton("-1 día", page, left, top, quarter, RowHeight, ClockStepDays, -1);
-        CreateClockButton("+1 día", page, left + (quarter + Gap), top, quarter, RowHeight, ClockStepDays, 1);
-        CreateClockButton("-1 mes", page, left + (quarter + Gap) * 2f, top, quarter, RowHeight, ClockStepMonths, -1);
-        CreateClockButton("+1 mes", page, left + (quarter + Gap) * 3f, top, quarter, RowHeight, ClockStepMonths, 1);
+        // The date: a day back, the calendar (it opens beside the menu), a day forward.
+        const float StepWidth = 130f;
+        CreateClockButton("‹ día", page, left, top, StepWidth, RowHeight, ClockStepDays, -1);
+        clockDateControl = CreateClockButton("Fecha", page, left + StepWidth + Gap, top, column - (StepWidth + Gap) * 2f, RowHeight, ToggleCalendar);
+        clockDateControl.Button.gameObject.name = "Calendar Button";
+        CreateClockButton("día ›", page, left + column - StepWidth, top, StepWidth, RowHeight, ClockStepDays, 1);
         top += RowStep;
         clockStopControl = CreateClockButton("Detener", page, left, top, third, RowHeight, ClockSpeedPreset, 0);
         clockPlayControl = CreateClockButton("Avanzar", page, left + third + Gap, top, third, RowHeight, ClockSpeedPreset, 1);
         clockFastControl = CreateClockButton("Muy rápido", page, left + (third + Gap) * 2f, top, third, RowHeight, ClockSpeedPreset, 2);
         top += RowStep;
-        clockNowControl = CreateClockButton("Ahora", page, left, top, half, RowHeight, ClockNow);
-        CreateClockButton("Esta noche", page, left + half + Gap, top, half, RowHeight, ClockTonight);
+        clockNowControl = CreateClockButton("Ahora", page, left, top, third, RowHeight, ClockNow);
+        CreateClockButton("Esta noche", page, left + third + Gap, top, third, RowHeight, ClockTonight);
+        // The catalogue of eclipses and full Moons, a third drawer beside the menu.
+        eventsControl = CreateClockButton("Eventos", page, left + (third + Gap) * 2f, top, third, RowHeight, ToggleEvents);
+        eventsControl.Button.gameObject.name = "Events Button";
     }
 
     /// <summary>The desktop panel's clock: one line of text and four small buttons.</summary>
@@ -126,6 +165,111 @@ public sealed partial class LocalSkyTestHud
         return new ControlButton(button, text);
     }
 
+    /// <summary>
+    /// The calendar: a drawer that slides out of the menu's right side (like the list of acts)
+    /// with the month and year to step through, the days in weeks from Sunday, the chosen day lit
+    /// and today in bold, and "Hoy". Picking a day keeps the hour. The month's name opens a grid
+    /// of twenty years (the arrows then turn twenty or a hundred at a time), 1900 to 2100.
+    /// </summary>
+    private void BuildDateDrawer(RectTransform root, float menuHeight)
+    {
+        const float DrawerWidth = 720f;
+        const float Inset = 26f;
+        const float HeaderHeight = 62f;
+        const float NavHeight = 70f;
+        const float WeekHeight = 40f;
+        const float CellHeight = 64f;
+        const float Gap = 8f;
+        const float FooterHeight = 66f;
+        float inner = DrawerWidth - Inset * 2f;
+        float contentHeight = Inset + HeaderHeight + 12f + NavHeight + 10f + WeekHeight + 6f * (CellHeight + Gap) + 6f + FooterHeight + Inset;
+        float drawerHeight = Mathf.Max(menuHeight + MenuOpenTabHeight, contentHeight);
+
+        GameObject drawerObject = new GameObject("Date Drawer", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(CanvasGroup), typeof(UiDrawer));
+        drawerObject.transform.SetParent(root, false);
+        RectTransform drawer = (RectTransform)drawerObject.transform;
+        drawer.anchorMin = drawer.anchorMax = new Vector2(1f, 1f);
+        drawer.pivot = new Vector2(0f, 1f);
+        drawer.sizeDelta = new Vector2(DrawerWidth, drawerHeight);
+        // A little deeper than the menu, as if it came out from behind it.
+        drawer.localPosition = new Vector3(drawer.localPosition.x, drawer.localPosition.y, 12f);
+        Image background = drawerObject.GetComponent<Image>();
+        UiTheme.StylePanel(background, style.PanelRadius);
+        background.raycastTarget = true;
+
+        const float BackWidth = 190f;
+        Text title = CreateText("Calendar Title", drawer, style.TitleSize - 4, FontStyle.Bold, TextAnchor.MiddleLeft, UiTheme.Accent);
+        SetTopRect(title.rectTransform, Inset, Inset, inner - BackWidth - 16f, HeaderHeight);
+        title.text = "Elige el día";
+        calendarHeadingText = title;
+        Button backButton = CreateButton("Volver", drawer, Inset + inner - BackWidth, Inset, BackWidth, HeaderHeight, TextAnchor.MiddleCenter);
+        backButton.gameObject.name = "Back Button";
+        UiBinding.OnClick(backButton, HideCalendar);
+
+        // « year  ‹ month  [month of year: opens the years]  month ›  year »
+        float top = Inset + HeaderHeight + 12f;
+        const float NavWidth = 84f;
+        CreateClockButton("«", drawer, Inset, top, NavWidth, NavHeight, CalendarArrow, -2);
+        CreateClockButton("‹", drawer, Inset + NavWidth + Gap, top, NavWidth, NavHeight, CalendarArrow, -1);
+        CreateClockButton("›", drawer, Inset + inner - NavWidth * 2f - Gap, top, NavWidth, NavHeight, CalendarArrow, 1);
+        CreateClockButton("»", drawer, Inset + inner - NavWidth, top, NavWidth, NavHeight, CalendarArrow, 2);
+        float monthLeft = Inset + (NavWidth + Gap) * 2f;
+        calendarTitleControl = CreateClockButton("Mes", drawer, monthLeft, top, inner - (NavWidth + Gap) * 4f, NavHeight, ToggleCalendarYears);
+        calendarTitleControl.Button.gameObject.name = "Calendar Month";
+        calendarMonthText = calendarTitleControl.Label;
+        calendarMonthText.fontStyle = FontStyle.Bold;
+        top += NavHeight + 10f;
+
+        float cellWidth = (inner - Gap * 6f) / 7f;
+        calendarWeekdayObjects.Clear();
+        for (int day = 0; day < 7; day++)
+        {
+            Text initial = CreateText("Weekday " + day, drawer, style.SmallSize, FontStyle.Bold, TextAnchor.MiddleCenter, MutedTextColor);
+            SetTopRect(initial.rectTransform, Inset + day * (cellWidth + Gap), top, cellWidth, WeekHeight);
+            initial.text = WeekdayInitials[day];
+            calendarWeekdayObjects.Add(initial.gameObject);
+        }
+
+        // The years: five across, four down, over the days' place.
+        float gridHeight = WeekHeight + 6f * (CellHeight + Gap) - Gap;
+        float yearWidth = (inner - Gap * 4f) / 5f;
+        float yearHeight = (gridHeight - Gap * 3f) / 4f;
+        calendarYearControls.Clear();
+        for (int cell = 0; cell < CalendarYearCells; cell++)
+        {
+            float x = Inset + cell % 5 * (yearWidth + Gap);
+            float y = top + cell / 5 * (yearHeight + Gap);
+            ControlButton control = CreateClockButton(" ", drawer, x, y, yearWidth, yearHeight, PickCalendarYear, cell);
+            control.Button.gameObject.name = "Year " + cell;
+            control.Button.gameObject.SetActive(false);
+            calendarYearControls.Add(control);
+        }
+
+        top += WeekHeight;
+        calendarDayControls.Clear();
+        for (int cell = 0; cell < CalendarCells; cell++)
+        {
+            float x = Inset + cell % 7 * (cellWidth + Gap);
+            float y = top + cell / 7 * (CellHeight + Gap);
+            ControlButton control = CreateClockButton(" ", drawer, x, y, cellWidth, CellHeight, ClockPickCalendarDay, cell);
+            control.Button.gameObject.name = "Day " + cell;
+            control.Label.supportRichText = true;
+            calendarDayControls.Add(control);
+        }
+
+        // Today, and jumps to what is worth seeing: the next full Moon, the next eclipse seen from here.
+        float footerTop = drawerHeight - Inset - FooterHeight;
+        float footerWidth = (inner - Gap * 2f) / 3f;
+        CreateClockButton("Hoy", drawer, Inset, footerTop, footerWidth, FooterHeight, CalendarToday);
+        CreateClockButton("Luna llena ›", drawer, Inset + footerWidth + Gap, footerTop, footerWidth, FooterHeight, CalendarFullMoon);
+        CreateClockButton("Eclipse ›", drawer, Inset + (footerWidth + Gap) * 2f, footerTop, footerWidth, FooterHeight, CalendarNextEclipse);
+
+        dateDrawer = drawerObject.GetComponent<UiDrawer>();
+        // Open just right of the menu; hidden, tucked behind it.
+        dateDrawer.Initialize(new Vector2(18f, MenuOpenTabHeight), new Vector2(-DrawerWidth, MenuOpenTabHeight));
+        drawerObject.SetActive(false);
+    }
+
     /// <summary>The dial's event is not saved with a scene: it is connected again whenever the menu is taken.</summary>
     private void WireClock()
     {
@@ -154,6 +298,14 @@ public sealed partial class LocalSkyTestHud
         GeoCoordinate location = localSkyController.ActiveLocation;
         DateTime utc = localSkyController.CurrentUtcTime;
         DateTime local = LocalTime.ToLocal(utc, location);
+        if (local < FirstSimulatedTime || local > LastSimulatedTime)
+        {
+            // A running clock stops at the edge of the dates the sky is exact for.
+            localSkyController.SetFixedUtcTime(LocalTime.ToUtc(ClampToSimulatedRange(local), location));
+            utc = localSkyController.CurrentUtcTime;
+            local = LocalTime.ToLocal(utc, location);
+        }
+
         float sunAltitude = (float)SolarDay.SunAltitudeDegrees(location, utc);
         SkyLight light = SolarDay.Classify(sunAltitude);
         bool morning = local.Hour < 12;
@@ -181,7 +333,16 @@ public sealed partial class LocalSkyTestHud
 
         string time = local.ToString("HH:mm", CultureInfo.InvariantCulture);
         string phrase = $"{SpokenHour(local)} · {local.Day} de {MonthNames[local.Month - 1]} de {local.Year}";
-        string sky = SkySentence(light, morning) + (running ? " El cielo gira porque la Tierra da vueltas." : string.Empty);
+        DateTime minute = new DateTime(local.Year, local.Month, local.Day, local.Hour, local.Minute, 0);
+        if (minute != shownMoonMinute || location != shownClockLocation)
+        {
+            shownMoonMinute = minute;
+            shownMoonLine = DescribeMoon(location, utc);
+        }
+
+        // The Moon first: the line cut when the text runs long is the last one.
+        string sky = (shownMoonLine.Length > 0 ? shownMoonLine + "\n" : string.Empty)
+                     + SkySentence(light, morning) + (running ? " El cielo gira porque la Tierra da vueltas." : string.Empty);
         string screen = $"Hora: {time}, {local.Day} {MonthNames[local.Month - 1].Substring(0, 3)} · {SkyWord(light, morning).ToLowerInvariant()}";
         SetClockTexts(time, phrase, shownClockSunLine, sky, screen);
 
@@ -192,6 +353,96 @@ public sealed partial class LocalSkyTestHud
         SetControl(clockFastControl, null, running && Math.Abs(speed - ClockFastSpeed) < 1d);
         SetControl(clockNowControl, null, mode == SkyTimeMode.SystemUtc);
         SetControl(screenClockPlayControl, running ? "Detener" : "Avanzar", running);
+        SetControl(clockDateControl, $"Fecha: {local.Day} {ShortMonthNames[local.Month - 1]} {local.Year}", dateDrawer != null && dateDrawer.IsOpen);
+        SetControl(eventsControl, null, eventsDrawer != null && eventsDrawer.IsOpen);
+        RefreshCalendar(location, local);
+        RefreshEvents(location, local);
+    }
+
+    /// <summary>The month's days on the calendar, the chosen one lit and today in bold, when any of them changes.</summary>
+    private void RefreshCalendar(GeoCoordinate location, DateTime local)
+    {
+        if (dateDrawer == null || !dateDrawer.gameObject.activeSelf || calendarMonthText == null)
+        {
+            return;
+        }
+
+        if (calendarMonth == DateTime.MinValue)
+        {
+            calendarMonth = new DateTime(local.Year, local.Month, 1);
+        }
+
+        DateTime today = LocalTime.ToLocal(DateTime.UtcNow, location).Date;
+        string signature = calendarMonth.ToString("yyyyMM", CultureInfo.InvariantCulture)
+                           + local.ToString("yyyyMMdd", CultureInfo.InvariantCulture)
+                           + today.ToString("yyyyMMdd", CultureInfo.InvariantCulture)
+                           + (calendarShowsYears ? "Y" + calendarYearPage : "D");
+        if (signature == shownCalendarSignature)
+        {
+            return;
+        }
+
+        shownCalendarSignature = signature;
+        foreach (GameObject weekday in calendarWeekdayObjects)
+        {
+            if (weekday != null)
+            {
+                weekday.SetActive(!calendarShowsYears);
+            }
+        }
+
+        for (int cell = 0; cell < calendarYearControls.Count; cell++)
+        {
+            ControlButton control = calendarYearControls[cell];
+            if (!IsBuilt(control))
+            {
+                continue;
+            }
+
+            int year = calendarYearPage + cell;
+            bool shown = calendarShowsYears && year <= LastSimulatedYear;
+            control.Button.gameObject.SetActive(shown);
+            if (shown)
+            {
+                SetControl(control, year.ToString(CultureInfo.InvariantCulture), year == calendarMonth.Year);
+            }
+        }
+
+        if (calendarShowsYears)
+        {
+            int lastYear = Mathf.Min(calendarYearPage + CalendarYearCells - 1, LastSimulatedYear);
+            SetControl(calendarTitleControl, $"{calendarYearPage} – {lastYear}", true);
+        }
+        else
+        {
+            string month = MonthNames[calendarMonth.Month - 1];
+            SetControl(calendarTitleControl, char.ToUpperInvariant(month[0]) + month.Substring(1) + " de " + calendarMonth.Year, false);
+        }
+
+        DateTime first = CalendarFirstCell();
+        for (int cell = 0; cell < calendarDayControls.Count; cell++)
+        {
+            ControlButton control = calendarDayControls[cell];
+            if (!IsBuilt(control))
+            {
+                continue;
+            }
+
+            DateTime day = first.AddDays(cell);
+            bool inMonth = !calendarShowsYears && day.Month == calendarMonth.Month;
+            control.Button.gameObject.SetActive(inMonth);
+            if (inMonth)
+            {
+                string number = day.Day.ToString(CultureInfo.InvariantCulture);
+                SetControl(control, day == today ? "<b>" + number + "</b>" : number, day == local.Date);
+            }
+        }
+    }
+
+    /// <summary>The Sunday on or before the first of the calendar's month: the first cell of its grid.</summary>
+    private DateTime CalendarFirstCell()
+    {
+        return calendarMonth.AddDays(-(int)calendarMonth.DayOfWeek);
     }
 
     private void SetClockTexts(string time, string phrase, string sun, string sky, string screen)
@@ -238,7 +489,7 @@ public sealed partial class LocalSkyTestHud
             return;
         }
 
-        DateTime utc = LocalTime.ToUtc(local, location);
+        DateTime utc = LocalTime.ToUtc(ClampToSimulatedRange(local), location);
         if (localSkyController.TimeMode == SkyTimeMode.AcceleratedUtc)
         {
             localSkyController.SetAcceleratedUtcTime(utc, localSkyController.SimulationSpeed);
@@ -284,6 +535,212 @@ public sealed partial class LocalSkyTestHud
         {
             SetClockLocalTime(local.AddMonths(months));
         }
+    }
+
+    /// <summary>The date button: opens the calendar on the shown day's month (or closes it).</summary>
+    public void ToggleCalendar()
+    {
+        if (dateDrawer == null)
+        {
+            return;
+        }
+
+        if (dateDrawer.IsOpen && Application.isPlaying)
+        {
+            HideCalendar();
+            return;
+        }
+
+        HideActs();
+        HideEvents();
+        calendarShowsYears = false;
+        SetCalendarHeading(null);
+        if (TryGetClock(out _, out DateTime local))
+        {
+            calendarMonth = new DateTime(local.Year, local.Month, 1);
+        }
+
+        dateDrawer.Open();
+        shownCalendarSignature = null;
+        RefreshHud();
+    }
+
+    /// <summary>The calendar's "Volver": it slides back behind the menu.</summary>
+    public void HideCalendar()
+    {
+        if (dateDrawer != null)
+        {
+            dateDrawer.Close();
+        }
+    }
+
+    /// <summary>The calendar's arrows: a month (±1) or a year (±12) back or forward.</summary>
+    public void CalendarStep(int months)
+    {
+        if (calendarMonth == DateTime.MinValue)
+        {
+            return;
+        }
+
+        DateTime next = calendarMonth.AddMonths(months);
+        DateTime firstMonth = new DateTime(FirstSimulatedYear, 1, 1);
+        DateTime lastMonth = new DateTime(LastSimulatedYear, 12, 1);
+        calendarMonth = next < firstMonth ? firstMonth : next > lastMonth ? lastMonth : next;
+        RefreshHud();
+    }
+
+    /// <summary>
+    /// The calendar's arrows (±1 the near ones, ±2 the outer ones): a month or a year among the
+    /// days; twenty or a hundred years among the years.
+    /// </summary>
+    public void CalendarArrow(int direction)
+    {
+        int sign = Math.Sign(direction);
+        bool far = Math.Abs(direction) > 1;
+        if (!calendarShowsYears)
+        {
+            CalendarStep(sign * (far ? 12 : 1));
+            return;
+        }
+
+        int page = calendarYearPage + sign * (far ? 100 : CalendarYearCells);
+        calendarYearPage = Mathf.Clamp(page, FirstSimulatedYear, YearPageOf(LastSimulatedYear));
+        RefreshHud();
+    }
+
+    /// <summary>The month's name: shows the twenty years around the calendar's year, or the days again.</summary>
+    public void ToggleCalendarYears()
+    {
+        if (calendarMonth == DateTime.MinValue)
+        {
+            return;
+        }
+
+        calendarShowsYears = !calendarShowsYears;
+        calendarYearPage = YearPageOf(calendarMonth.Year);
+        RefreshHud();
+    }
+
+    /// <summary>A year of the grid (<paramref name="cell"/> from its top left): its days, same month.</summary>
+    public void PickCalendarYear(int cell)
+    {
+        int year = calendarYearPage + cell;
+        if (calendarMonth == DateTime.MinValue || year < FirstSimulatedYear || year > LastSimulatedYear)
+        {
+            return;
+        }
+
+        calendarMonth = new DateTime(year, calendarMonth.Month, 1);
+        calendarShowsYears = false;
+        RefreshHud();
+    }
+
+    private static int YearPageOf(int year)
+    {
+        return FirstSimulatedYear + (year - FirstSimulatedYear) / CalendarYearCells * CalendarYearCells;
+    }
+
+    private static DateTime ClampToSimulatedRange(DateTime local)
+    {
+        return local < FirstSimulatedTime ? FirstSimulatedTime : local > LastSimulatedTime ? LastSimulatedTime : local;
+    }
+
+    /// <summary>A day of the calendar (<paramref name="cell"/> counted from its top left): the sky on that day, at the same hour.</summary>
+    public void ClockPickCalendarDay(int cell)
+    {
+        if (calendarMonth == DateTime.MinValue || !TryGetClock(out _, out DateTime local))
+        {
+            return;
+        }
+
+        DateTime day = CalendarFirstCell().AddDays(cell);
+        calendarMonth = new DateTime(day.Year, day.Month, 1);
+        SetClockLocalTime(day.Date + local.TimeOfDay);
+    }
+
+    /// <summary>
+    /// The calendar's "Luna llena": the evening of the next full Moon (nine at night on the
+    /// place's clock, when it is up in the east), the clock standing still.
+    /// </summary>
+    public void CalendarFullMoon()
+    {
+        if (!TryGetClock(out GeoCoordinate location, out DateTime local))
+        {
+            return;
+        }
+
+        DateTime search = localSkyController.CurrentUtcTime;
+        for (int tries = 0; tries < 3; tries++)
+        {
+            DateTime fullLocal = LocalTime.ToLocal(SunMoonSky.NextFullMoon(search), location);
+            // Full in the small hours: the evening before shows it rising round.
+            DateTime evening = (fullLocal.Hour < 12 ? fullLocal.Date.AddDays(-1d) : fullLocal.Date).AddHours(TonightHour);
+            if (evening > local.AddHours(1d))
+            {
+                JumpTo(location, evening, $"Luna llena\n{evening.Day} de {MonthNames[evening.Month - 1]} de {evening.Year}");
+                return;
+            }
+
+            search = LocalTime.ToUtc(fullLocal, location).AddDays(2d);
+        }
+    }
+
+    /// <summary>The calendar's "Eclipse": the peak of the next eclipse seen from this place, the clock standing still.</summary>
+    public void CalendarNextEclipse()
+    {
+        if (!TryGetClock(out GeoCoordinate location, out _))
+        {
+            return;
+        }
+
+        DateTime from = localSkyController.CurrentUtcTime.AddHours(6d);
+        DateTime limit = LocalTime.ToUtc(LastSimulatedTime, location);
+        if (SunMoonSky.TryFindNextEclipse(from, location, limit, out DateTime peakUtc, out string name))
+        {
+            DateTime peak = LocalTime.ToLocal(peakUtc, location);
+            string title = char.ToUpperInvariant(name[0]) + name.Substring(1);
+            JumpTo(location, peak, $"{title}\n{peak.Day} de {MonthNames[peak.Month - 1]} de {peak.Year}, {peak.ToString("H:mm", CultureInfo.InvariantCulture)}");
+        }
+        else
+        {
+            SetCalendarHeading("No hay más eclipses\nvisibles aquí hasta 2100");
+        }
+    }
+
+    private void JumpTo(GeoCoordinate location, DateTime local, string heading)
+    {
+        DateTime target = ClampToSimulatedRange(local);
+        localSkyController.SetFixedUtcTime(LocalTime.ToUtc(target, location));
+        calendarMonth = new DateTime(target.Year, target.Month, 1);
+        calendarShowsYears = false;
+        SetCalendarHeading(heading);
+        RefreshHud();
+    }
+
+    /// <summary>The calendar's heading: "Elige el día", or what a jump found, smaller and on two lines.</summary>
+    private void SetCalendarHeading(string text)
+    {
+        if (calendarHeadingText == null)
+        {
+            return;
+        }
+
+        bool plain = text == null;
+        calendarHeadingText.text = plain ? "Elige el día" : text;
+        calendarHeadingText.fontSize = plain ? style.TitleSize - 4 : style.SmallSize;
+    }
+
+    /// <summary>The calendar's "Hoy": today's sky at the same hour.</summary>
+    public void CalendarToday()
+    {
+        if (!TryGetClock(out GeoCoordinate location, out DateTime local))
+        {
+            return;
+        }
+
+        DateTime today = LocalTime.ToLocal(DateTime.UtcNow, location).Date;
+        calendarMonth = new DateTime(today.Year, today.Month, 1);
+        SetClockLocalTime(today + local.TimeOfDay);
     }
 
     /// <summary>The speed buttons: 0 stops the clock, 1 "Avanzar", 2 "Muy rápido".</summary>
@@ -405,6 +862,44 @@ public sealed partial class LocalSkyTestHud
             default:
                 return "Es de noche: la mejor hora para ver estrellas.";
         }
+    }
+
+    /// <summary>
+    /// Where the Moon is now, in a child's words: its phase and direction and height if it is up,
+    /// when it rises if not; at new Moon, that it stands by the Sun and does not show.
+    /// </summary>
+    private static string DescribeMoon(GeoCoordinate location, DateTime utc)
+    {
+        try
+        {
+            string phase = SunMoonSky.PhaseName(utc);
+            if (phase == "nueva")
+            {
+                return "Luna nueva: está junto al Sol y no se ve.";
+            }
+
+            string moon = phase.StartsWith("cuarto", StringComparison.Ordinal) ? "La Luna en " + phase : "La Luna " + phase;
+            SunMoonSky.MoonAltitudeAzimuth(utc, location, out double altitude, out double azimuth);
+            if (altitude > 0d)
+            {
+                return string.Format(CultureInfo.InvariantCulture, "{0} está al {1}, a {2:0}° de altura.", moon, CompassWord(azimuth), altitude);
+            }
+
+            return SunMoonSky.TryFindMoonRiseOrSet(utc, location, true, 1.5d, out DateTime rise)
+                ? $"{moon} sale a las {ClockText(rise, location)}."
+                : $"{moon} no sale hoy.";
+        }
+        catch (Exception)
+        {
+            return string.Empty;
+        }
+    }
+
+    private static string CompassWord(double azimuthDegrees)
+    {
+        string[] words = { "norte", "noreste", "este", "sureste", "sur", "suroeste", "oeste", "noroeste" };
+        int sector = (int)Math.Round(((azimuthDegrees % 360d) + 360d) % 360d / 45d) % 8;
+        return words[sector];
     }
 
     private static string DescribeSunriseAndSunset(GeoCoordinate location, DateTime midnightUtc, DateTime day)

@@ -34,6 +34,9 @@ Shader "Observatorio/ConstellationTargetHintURP"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "SamazTonemap.hlsl"
+
+            #include "SkyAtInfinity.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
@@ -63,7 +66,7 @@ Shader "Observatorio/ConstellationTargetHintURP"
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 VertexPositionInputs positionInputs = GetVertexPositionInputs(input.positionOS.xyz);
-                output.positionHCS = positionInputs.positionCS;
+                output.positionHCS = TransformWorldToHClip(SamazSkyAtInfinity(positionInputs.positionWS));
                 output.uv = input.uv;
                 return output;
             }
@@ -80,7 +83,7 @@ Shader "Observatorio/ConstellationTargetHintURP"
                 float ring = 1.0 - smoothstep(0.035, 0.075, abs(radius - ringRadius));
                 float intensity = (softCore + ring * 0.78) * outerFade;
                 float alpha = intensity * _Opacity;
-                return half4(_Tint.rgb * (0.55 + ring * 0.7), alpha);
+                return half4(SamazTonemap(_Tint.rgb * (0.55 + ring * 0.7)), alpha);
             }
             ENDHLSL
         }

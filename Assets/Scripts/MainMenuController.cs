@@ -26,7 +26,7 @@ public sealed class MainMenuController : MonoBehaviour
     [Header("Panel")]
     [SerializeField, Range(0.4f, 1.2f)] private float panelWidthMeters = 0.6f;
     [Tooltip("Colores de todos los paneles (menú, misiones, tarjetas). Se aplica al arrancar el menú y sigue en el observatorio.")]
-    [SerializeField] private UiPaletteName palette = UiPaletteName.Cempasuchil;
+    [SerializeField] private UiPaletteName palette = UiPaletteName.AzulMaya;
 
     [Header("Transición")]
     [SerializeField, Range(0.2f, 3f)] private float fadeOutSeconds = 1.1f;
@@ -331,7 +331,8 @@ public sealed class MainMenuController : MonoBehaviour
 
         Image panel = CreateImage("Panel", root, UiTheme.PanelFill);
         Stretch(panel.rectTransform);
-        UiTheme.StylePanel(panel, 64f);
+        // The title screen is the main menu: its card wears the crest with the big star.
+        UiTheme.StyleCrest(panel, 64f);
         // The whole card stops the beam.
         panel.raycastTarget = true;
 
@@ -341,14 +342,7 @@ public sealed class MainMenuController : MonoBehaviour
         Place(title.rectTransform, Padding, Padding, Width - Padding * 2f, 104f);
         title.text = "Observatorio Estelar";
 
-        // Three dots on top: the card can be moved with the controller's grip.
-        Image grip = UiTheme.CreateIcon(view, UiIcon.Grip, 52f, new Color(1f, 1f, 1f, 0.3f));
-        Place(grip.rectTransform, (Width - 52f) * 0.5f, 10f, 52f, 30f);
-        // Two small stars around the line about the trip.
-        Image leftStar = UiTheme.CreateIcon(view, UiIcon.Sparkle, 40f, UiTheme.Accent);
-        Place(leftStar.rectTransform, Padding + 90f, Padding + 120f, 40f, 40f);
-        Image rightStar = UiTheme.CreateIcon(view, UiIcon.Star, 36f, UiTheme.Accent);
-        Place(rightStar.rectTransform, Width - Padding - 130f, Padding + 122f, 36f, 36f);
+        // The crest's stars are the card's only ornament (and it can still be grabbed anywhere).
         Text subtitle = UiTheme.CreateText("Subtitle", view, 40, FontStyle.Normal, UiTheme.Accent, TextAnchor.UpperCenter);
         Place(subtitle.rectTransform, Padding, Padding + 112f, Width - Padding * 2f, 56f);
         subtitle.text = "Un viaje por el cielo de México";

@@ -24,12 +24,15 @@ public enum VrPanelSlot
 }
 
 /// <summary>
-/// The Editor's 2D preview of the headset (<see cref="VrRuntime.DesktopPreview"/>). The panels are
-/// built exactly as in the headset; this component, last in every frame, lays each one flat in
-/// its own region of the Game view, parallel to the screen one metre in front of the camera, so
-/// they read like a 2D layout and the mouse presses their buttons. The sky stays behind them and
-/// the desktop camera controls keep working. F2 (or SAMAZ ▸ Vista VR en 2D) switches the preview
-/// and reloads the scene, because every panel picks its form when it is built.
+/// The Editor's VR simulator (<see cref="VrRuntime.DesktopPreview"/>). The panels are built exactly
+/// as in the headset and the desktop camera plays the head: the floating menus open in front of
+/// it and stay put until it turns past 120°, the star card and the constellation card follow
+/// the view on their sides, the card above the hand rides on a simulated right controller low
+/// on the right, and the camera's field of view is the Quest's (about 107° across), so what fits
+/// in the Game view is what fits in the headset. Drag with the mouse to look around, click to
+/// press. F3 switches to the flat layout, which lays each panel in its own region of the Game
+/// view instead, parallel to the screen one metre ahead. F2 (or SAMAZ ▸ Simulador VR) switches
+/// the simulator; both keys reload the scene, because every panel picks its form when it is built.
 /// </summary>
 [DefaultExecutionOrder(10000)]
 [DisallowMultipleComponent]
@@ -37,7 +40,13 @@ public enum VrPanelSlot
 public sealed class VrDesktopPreview : MonoBehaviour
 {
     private const float PanelDistanceMeters = 1f;
-    private const string BannerText = "Vista VR en 2D: así se ven los menús en el visor (los textos hablan de los mandos).  F2: volver a la vista de escritorio  ·  M: menú";
+    private const string BannerText = "Simulador VR: los menús están donde estarían en el visor. Arrastra con el ratón para mirar, clic para apretar.  M: menú  ·  F3: vista plana  ·  F2: salir del simulador";
+    private const string FlatBannerText = "Simulador VR, vista plana: cada menú en su rincón de la pantalla.  M: menú  ·  F3: como en el visor  ·  F2: salir del simulador";
+    // The Quest 3's view, about 107° across at 16:9: what fits in the Game view fits in the headset.
+    private const float SimulatedFieldOfView = 75f;
+    // Where a right hand holding the controller rests, from the head, turned with the body only:
+    // right, down and forward, in metres. Looking up at the sky leaves it below the view, as in VR.
+    private static readonly Vector3 SimulatedHand = new Vector3(0.22f, -0.3f, 0.45f);
 
     private struct Entry
     {
@@ -50,6 +59,8 @@ public sealed class VrDesktopPreview : MonoBehaviour
 
     private Camera viewCamera;
     private VrHandStatusLabel handStatus;
+    private Transform rightController;
+    private Transform leftController;
     private ConstellationDrawingController drawing;
     private CelestialMissionController missions;
     private GameObject banner;
@@ -75,7 +86,7 @@ public sealed class VrDesktopPreview : MonoBehaviour
     {
         VrRuntime.SetDesktopPreviewRequested(!VrRuntime.DesktopPreviewRequested);
         Debug.Log(VrRuntime.DesktopPreview
-            ? "Vista VR en 2D: los paneles del visor se muestran planos en la ventana Game."
+            ? "Simulador VR: los menús del visor, en la ventana Game."
             : "Vista de escritorio.");
         if (Application.isPlaying)
         {
@@ -125,9 +136,24 @@ public sealed class VrDesktopPreview : MonoBehaviour
         }
 
         handStatus = VrHandStatusLabel.Create(null, transform);
-        handStatus.Pin();
-        Register((RectTransform)handStatus.transform, handStatus.Card, VrPanelSlot.HandStatus);
-        banner = BuildBanner();
+        if (VrRuntime.DesktopPreviewFlat)
+        {
+            handStatus.Pin();
+            Register((RectTransform)handStatus.transform, handStatus.Card, VrPanelSlot.HandStatus);
+        }
+        else if (viewCamera != null)
+        {
+            // The Meta rig's controller models stay at the eyes on a desktop; the simulator holds
+            // them in the hands instead (they are found by name, so any rig without them is fine).
+            rightController = FindChild(viewCamera.transform.root, "RightControllerAnchor");
+            leftController = FindChild(viewCamera.transform.root, "LeftControllerAnchor");
+            viewCamera.fieldOfView = SimulatedFieldOfView;
+            // As in the headset (VrRigController): a panel held close, or the card above the
+            // hand, must not be cut by the near plane.
+            viewCamera.nearClipPlane = Mathf.Min(viewCamera.nearClipPlane, 0.05f);
+        }
+
+        banner = BuildBanner(VrRuntime.DesktopPreviewFlat ? FlatBannerText : BannerText);
     }
 
     private void OnDestroy()
@@ -145,9 +171,27 @@ public sealed class VrDesktopPreview : MonoBehaviour
 
     private void Update()
     {
-        if (TogglePressed())
+        if (KeyPressed(false))
         {
             Toggle();
+        }
+        else if (VrRuntime.DesktopPreview && KeyPressed(true))
+        {
+            ToggleFlat();
+        }
+    }
+
+    /// <summary>Switches the simulator between the headset's layout and the flat one, and reloads the scene.</summary>
+    public static void ToggleFlat()
+    {
+        VrRuntime.SetDesktopPreviewFlat(!VrRuntime.DesktopPreviewFlat);
+        Debug.Log(VrRuntime.DesktopPreviewFlat
+            ? "Simulador VR en vista plana: cada menú en su rincón de la ventana Game."
+            : "Simulador VR: los menús donde estarían en el visor.");
+        if (Application.isPlaying)
+        {
+            Scene scene = SceneManager.GetActiveScene();
+            SceneManager.LoadScene(scene.path);
         }
     }
 
@@ -161,6 +205,34 @@ public sealed class VrDesktopPreview : MonoBehaviour
         if (handStatus != null)
         {
             handStatus.UpdateFromGame(drawing, missions);
+        }
+
+        if (!VrRuntime.DesktopPreviewFlat)
+        {
+            // As in the headset: every panel places itself around the head; only the hands are
+            // simulated, holding the controllers and the card that rides above the right one.
+            Transform head = viewCamera.transform;
+            VrFloatingMenu.TryGetHeadYaw(head.rotation, out float yaw);
+            Quaternion body = Quaternion.Euler(0f, yaw, 0f);
+            Quaternion grip = body * Quaternion.Euler(15f, 0f, 0f);
+            Vector3 rightHand = head.position + body * SimulatedHand;
+            Vector3 leftHand = head.position + body * new Vector3(-SimulatedHand.x, SimulatedHand.y, SimulatedHand.z);
+            if (rightController != null)
+            {
+                rightController.SetPositionAndRotation(rightHand, grip);
+            }
+
+            if (leftController != null)
+            {
+                leftController.SetPositionAndRotation(leftHand, grip);
+            }
+
+            if (handStatus != null)
+            {
+                handStatus.Follow(new Ray(rightHand, body * Quaternion.Euler(-20f, 0f, 0f) * Vector3.forward), true);
+            }
+
+            return;
         }
 
         for (int index = Panels.Count - 1; index >= 0; index--)
@@ -253,7 +325,7 @@ public sealed class VrDesktopPreview : MonoBehaviour
         entry.Root.position = centreWorld - eye.rotation * (contentCentre * metersPerUnit);
     }
 
-    private static GameObject BuildBanner()
+    private static GameObject BuildBanner(string message)
     {
         GameObject canvasObject = new GameObject("VR 2D Preview Banner", typeof(Canvas), typeof(CanvasScaler));
         Canvas canvas = canvasObject.GetComponent<Canvas>();
@@ -271,21 +343,40 @@ public sealed class VrDesktopPreview : MonoBehaviour
         rect.pivot = new Vector2(0.5f, 1f);
         rect.anchoredPosition = new Vector2(0f, -6f);
         rect.sizeDelta = new Vector2(-40f, 28f);
-        text.text = BannerText;
+        text.text = message;
         return canvasObject;
     }
 
-    private static bool TogglePressed()
+    private static Transform FindChild(Transform root, string name)
+    {
+        if (root == null)
+        {
+            return null;
+        }
+
+        foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+        {
+            if (child.name == name)
+            {
+                return child;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>F2 (the simulator) or, with <paramref name="flat"/>, F3 (its flat layout) this frame.</summary>
+    private static bool KeyPressed(bool flat)
     {
 #if ENABLE_INPUT_SYSTEM
         Keyboard keyboard = Keyboard.current;
         if (keyboard != null)
         {
-            return keyboard.f2Key.wasPressedThisFrame;
+            return flat ? keyboard.f3Key.wasPressedThisFrame : keyboard.f2Key.wasPressedThisFrame;
         }
 #endif
 #if ENABLE_LEGACY_INPUT_MANAGER
-        return Input.GetKeyDown(KeyCode.F2);
+        return Input.GetKeyDown(flat ? KeyCode.F3 : KeyCode.F2);
 #else
         return false;
 #endif
