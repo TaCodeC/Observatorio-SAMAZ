@@ -18,8 +18,8 @@ using UnityEngine.XR;
 ///        bilinear reduction can make stars and the Milky Way's fine light shimmer) → the Milky
 ///        Way without colour (grey, as the naked eye sees it; at the headset's low brightness its
 ///        warm tint read as brown in a recording of the left eye)
-/// Holding the thumbstick click (VrRigController) runs a benchmark: render scales 1.2 to 1.5,
-/// 1.4 with URP's post-processing pass and 1.4 without the compositor's automatic filter, 5 s each, twice, logged as "PERF bench" lines to
+/// Holding the thumbstick click (VrRigController) runs a benchmark: render scales 1.4, 1.5 and
+/// 1.6, each with the authored fixed foveation and without it, 5 s each, twice, logged as "PERF bench" lines to
 /// read against the VrApi GPU times in logcat; then everything returns as it was. In a
 /// development build it also starts when a file named "samaz_bench" appears in the app's
 /// persistent data folder (adb shell touch /sdcard/Android/data/com.samaz.observatorio/files/samaz_bench),
@@ -45,7 +45,7 @@ public sealed class VrPerformanceHud : MonoBehaviour
 
     private const float SampleWindowSeconds = 0.5f;
     private const float MinRenderScale = 0.5f;
-    private const float MaxRenderScale = 1.5f;
+    private const float MaxRenderScale = 1.6f;
 
     private readonly FrameTiming[] frameTimings = new FrameTiming[1];
     private GameObject canvasObject;
@@ -58,6 +58,7 @@ public sealed class VrPerformanceHud : MonoBehaviour
     private bool authoredBloomActive;
     private bool authoredPostProcessing;
     private float authoredRenderScale;
+    private float authoredFoveation = -1f;
     private SkyGroundStyle authoredGroundStyle;
     private OVRPlugin.LayerSharpenType authoredSharpening;
     private float authoredBackgroundGain;
@@ -158,16 +159,18 @@ public sealed class VrPerformanceHud : MonoBehaviour
 
     // ───────────────────────────── Benchmark ─────────────────────────────
 
-    private static readonly (string Name, float Scale, int Preset)[] BenchSteps =
+    // How much headroom is left above the shipped 1.4 with low foveation: higher scales, and
+    // each without fixed foveation (sharper at the edge of the view). Foveation -1 keeps the
+    // authored level. The lower scales, URP's post-processing (13.7 ms at 1.4) and the
+    // compositor's filter (no cost) were measured on 2026-12-07.
+    private static readonly (string Name, float Scale, int Preset, float Foveation)[] BenchSteps =
     {
-        ("escala 1.2", 1.2f, 0),
-        ("escala 1.3", 1.3f, 0),
-        ("escala 1.4", 1.4f, 0),
-        ("escala 1.5", 1.5f, 0),
-        ("1.4 con posprocesado de Unity", 1.4f, 5),
-        // Without the compositor's own filter (on by default): its cost shows as VrApi's TW
-        // (timewarp) time, not App.
-        ("1.4 sin filtro del compositor", 1.4f, 7),
+        ("escala 1.4", 1.4f, 0, -1f),
+        ("1.4 sin foveado", 1.4f, 0, 0f),
+        ("escala 1.5", 1.5f, 0, -1f),
+        ("1.5 sin foveado", 1.5f, 0, 0f),
+        ("escala 1.6", 1.6f, 0, -1f),
+        ("1.6 sin foveado", 1.6f, 0, 0f),
     };
 
     private const float BenchStepSeconds = 5f;
@@ -200,6 +203,7 @@ public sealed class VrPerformanceHud : MonoBehaviour
                 pipelineAsset.renderScale = authoredRenderScale;
             }
 
+            SetFoveation(authoredFoveation);
             Debug.Log("PERF bench end");
             return;
         }
@@ -211,8 +215,20 @@ public sealed class VrPerformanceHud : MonoBehaviour
             pipelineAsset.renderScale = step.Scale;
         }
 
+        SetFoveation(step.Foveation >= 0f ? step.Foveation : authoredFoveation);
         benchStepEnds = Time.unscaledTime + BenchStepSeconds;
-        Debug.Log($"PERF bench step={benchStep} cfg={step.Name} scale={step.Scale:0.0} preset={step.Preset}");
+        Debug.Log($"PERF bench step={benchStep} cfg={step.Name} scale={step.Scale:0.0} preset={step.Preset} foveado={(step.Foveation >= 0f ? step.Foveation : authoredFoveation):0.00}");
+    }
+
+    /// <summary>Fixed foveation for a benchmark step (0 = off); a negative level leaves it alone.</summary>
+    private static void SetFoveation(float level)
+    {
+        XRDisplaySubsystem display = VrRuntime.Display;
+        if (display != null && level >= 0f)
+        {
+            display.foveatedRenderingFlags = XRDisplaySubsystem.FoveatedRenderingFlags.None;
+            display.foveatedRenderingLevel = level;
+        }
     }
 
     private void CheckBenchTrigger()
@@ -301,6 +317,8 @@ public sealed class VrPerformanceHud : MonoBehaviour
         authoredRenderScale = pipelineAsset != null ? pipelineAsset.renderScale : 1f;
 
         authoredSharpening = OVRManager.instance != null ? OVRManager.instance.sharpenType : OVRPlugin.LayerSharpenType.None;
+        XRDisplaySubsystem foveationDisplay = VrRuntime.Display;
+        authoredFoveation = foveationDisplay != null ? foveationDisplay.foveatedRenderingLevel : -1f;
         skyBackground = FindAnyObjectByType<SkyBackgroundRenderer>();
         authoredGroundStyle = skyBackground != null ? skyBackground.GroundStyle : SkyGroundStyle.Oceano;
         authoredBackgroundGain = skyBackground != null ? skyBackground.HeadsetBackgroundGain : 2f;
@@ -332,6 +350,8 @@ public sealed class VrPerformanceHud : MonoBehaviour
         {
             pipelineAsset.renderScale = authoredRenderScale;
         }
+
+        SetFoveation(authoredFoveation);
 
         if (OVRManager.instance != null)
         {
